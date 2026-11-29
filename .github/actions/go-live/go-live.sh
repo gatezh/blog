@@ -10,8 +10,9 @@
 #            deploy each new version at 0% beside it, api first. Outputs
 #            api_live and www_live.
 #   wait     Send the version override until www's build-id and the api's
-#            Worker-Version name the new versions: an override that is not
-#            applied falls back to the live version without an error. Outputs
+#            Worker-Version name the new versions, three answers in a row: an
+#            override that is not applied falls back to the live version
+#            without an error, and it reaches edge locations one by one. Outputs
 #            headers, a `curl -H @file` with what it sent, for the checks.
 #   promote  Deploy both new versions at 100%, api first, then wait until
 #            plain requests reach them.
@@ -115,15 +116,26 @@ wait_for() {
   local what="${DEPLOY_LABEL} serves"
   [ "$1" = override ] && what="the override reaches"
   headers=$(headers_file "$1")
-  for attempt in $(seq 1 12); do
+  # One matching answer is not enough: the next request can land on an edge
+  # location the change hasn't reached yet, and the checks that follow then
+  # see the old build (a sibling repo's release failed that way). Require
+  # $stable matching answers in a row; a miss restarts the count.
+  local streak=0 stable=3
+  for attempt in $(seq 1 20); do
     www=$(curl -sf --max-time 20 -H @"${headers}" "${WWW_URL}/" | grep -o 'build-id[^>]*' | grep -oE '[0-9]+-[0-9]+' | head -1 || true)
     api=""
     [ -z "${API_URL}" ] || api=$(curl -sf -o /dev/null -D - --max-time 20 -H @"${headers}" "${API_URL}" | tr -d '\r' | grep -i '^worker-version:' | cut -d' ' -f2 || true)
     if [ "${www}" = "${EXPECT_BUILD}" ] && [ "${api}" = "${want_api}" ]; then
-      echo "headers=${headers}" >> "$GITHUB_OUTPUT"
-      echo "Now ${what} www build ${www} and api ${api:-(not checked)}."
-      return 0
+      streak=$((streak + 1))
+      if [ "${streak}" -ge "${stable}" ]; then
+        echo "headers=${headers}" >> "$GITHUB_OUTPUT"
+        echo "Now ${what} www build ${www} and api ${api:-(not checked)}."
+        return 0
+      fi
+      sleep 2
+      continue
     fi
+    streak=0
     echo "Attempt ${attempt}: ${what} www build '${www}' and api '${api}'; waiting for ${EXPECT_BUILD} and '${want_api}'."
     sleep 5
   done

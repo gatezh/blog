@@ -61,8 +61,11 @@ upload`: new versions that serve no traffic.
    is not applied falls back to the live version without any error, so the
    checks first wait until www's `build-id` meta (the run id and attempt that
    built it) and the api's `Worker-Version` header (its `version_metadata`
-   binding) both name the new versions. Not the commit: a redeploy of the live
-   commit would let the live version pass for the new one. Only
+   binding) both name the new versions, three answers in a row: the override
+   reaches edge locations one by one, and after a single match the next
+   request can still land on one serving the old build. Not the commit: a
+   redeploy of the live commit would let the live version pass for the new
+   one. Only
    when every check passes does it promote both to 100%, api first, and confirm
    that plain requests reach them.
 5. A failed check promotes nothing: visitors stay on what they had, and a
