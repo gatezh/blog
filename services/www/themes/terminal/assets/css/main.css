@@ -1435,6 +1435,68 @@
     min-height: 150px;
   }
 
+  /* -------------------------------------------------------------------------
+     Contact form (layouts/contact.html, js/contact.ts): nothing below the
+     form moves while it loads, fails or sends.
+     ------------------------------------------------------------------------- */
+  /* The form and the sent panel share one grid cell. On success the form
+     is hidden with visibility (and made inert), so the cell keeps its
+     height and the footer stays where it was. */
+  .contact-stack {
+    display: grid;
+  }
+
+  .contact-stack > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .contact-stack[data-state="sent"] #contact-form {
+    visibility: hidden;
+  }
+
+  #contact-success {
+    align-self: start;
+  }
+
+  #contact-success:focus {
+    outline: none;
+  }
+
+  /* Exactly the flexible Turnstile widget's height, reserved before api.js
+     renders it; line-height 0 keeps the inline iframe from adding a line
+     box's descender below it. */
+  .contact-turnstile {
+    inline-size: 100%;
+    block-size: 65px;
+    line-height: 0;
+  }
+
+  /* Always two lines tall (three on narrow screens), the longest message
+     the form or the API returns, so showing one moves nothing. */
+  .contact-status {
+    min-block-size: 2lh;
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-terminal-muted);
+
+    @variant max-sm {
+      min-block-size: 3lh;
+    }
+  }
+
+  .contact-status[data-tone="error"] {
+    color: var(--color-red-500, #ef4444);
+  }
+
+  /* Decorative: the alt text after the slash is empty, so screen readers
+     read only the message. */
+  .contact-status[data-tone="error"]::before {
+    content: "! " / "";
+    font-weight: 600;
+  }
+
   /* Prose - for rendered markdown content */
   .prose > *:first-child {
     margin-top: 0;
