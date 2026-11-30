@@ -141,21 +141,65 @@ test.describe("Contact form", () => {
     await page.locator("#contact-submit").click();
   }
 
+  // Where the footer starts, in page coordinates: everything the form does
+  // happens above it, so it moves if anything in the form changes height.
+  const footerTop = (page: Page) =>
+    page.locator("footer").evaluate((f) => f.getBoundingClientRect().top + window.scrollY);
+
   test("a sent message replaces the form with the confirmation", async ({ page }) => {
     const success = page.locator("#contact-success");
     await page.goto("/contact/");
     await expect(success).toBeHidden();
-    await expect(page.locator("#contact-error")).toBeHidden();
+    await expect(page.locator("#contact-status")).toBeEmpty();
 
     await fillAndSend(page, { status: 200, body: { success: true } });
     await expect(success).toBeVisible();
+    await expect(success).toBeFocused();
     await expect(page.locator("#contact-form")).toBeHidden();
   });
 
+  test("the confirmation takes the form's place without moving the page", async ({ page }) => {
+    // Every layout shift from first paint, through the crossfade.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shifts: number[] };
+      w.__shifts = [];
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          w.__shifts.push((entry as unknown as { value: number }).value);
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.goto("/contact/");
+    const before = await footerTop(page);
+
+    await fillAndSend(page, { status: 200, body: { success: true } });
+    const success = page.locator("#contact-success");
+    await expect(success).toBeVisible();
+    // The crossfade has run: the message faded in and settled.
+    await success.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await expect(success).toHaveCSS("opacity", "1");
+    await expect(page.locator("#contact-form")).toHaveCSS("visibility", "hidden");
+    expect(await footerTop(page)).toBe(before);
+    expect(
+      await page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts),
+    ).toEqual([]);
+    // Centred in the box the form kept.
+    const cell = await page.locator("#contact").boundingBox();
+    const box = await success.boundingBox();
+    expect(Math.abs(box!.y + box!.height / 2 - (cell!.y + cell!.height / 2))).toBeLessThanOrEqual(
+      1,
+    );
+  });
+
   test("a rejected message shows the error and re-enables the button", async ({ page }) => {
+    await page.goto("/contact/");
+    const before = await footerTop(page);
+
     await fillAndSend(page, { status: 400, body: { error: "Invalid email address" } });
-    await expect(page.locator("#contact-error")).toBeVisible();
-    await expect(page.locator("#contact-error-text")).toHaveText("Invalid email address");
+    const status = page.locator("#contact-status");
+    await expect(status).toHaveText("Invalid email address");
+    await expect(status).toHaveAttribute("role", "status");
+    // The status line always holds its space, so the message moves nothing.
+    expect(await footerTop(page)).toBe(before);
     await expect(page.locator("#contact-submit")).toBeEnabled();
     await expect(page.locator("#submit-spinner")).toBeHidden();
     await expect(page.locator("#submit-icon")).toBeVisible();
