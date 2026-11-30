@@ -129,8 +129,8 @@ if (!apiUrl) {
 
       if (response.ok && data.success) {
         // The sent panel takes the form's place in the same grid cell, and
-        // the form stays there, invisible and inert, so the page keeps its
-        // height. Focus moves to the panel, which reads it out.
+        // the form stays there, faded out, invisible and inert, so the page
+        // keeps its height. Focus moves to the panel, which reads it out.
         form.inert = true;
         stack.dataset.state = "sent";
         successDiv.hidden = false;

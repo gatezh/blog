@@ -1440,8 +1440,9 @@
      form moves while it loads, fails or sends.
      ------------------------------------------------------------------------- */
   /* The form and the sent panel share one grid cell. On success the form
-     is hidden with visibility (and made inert), so the cell keeps its
-     height and the footer stays where it was. */
+     is hidden with visibility (and made inert), so the cell keeps the
+     form's height: the message appears inside the box where the form was,
+     and the footer stays where it was. */
   .contact-stack {
     display: grid;
   }
@@ -1453,14 +1454,44 @@
 
   .contact-stack[data-state="sent"] #contact-form {
     visibility: hidden;
+    opacity: 0;
   }
 
+  /* Centred in the form's box rather than pinned to its top, so it reads as
+     the form's answer, not as a strip above an empty area. */
   #contact-success {
-    align-self: start;
+    align-self: center;
   }
 
   #contact-success:focus {
     outline: none;
+  }
+
+  /* The swap answers the reader's click, so it gets one short crossfade:
+     the form fades out (visibility flips only once it is transparent),
+     then the message fades in and settles 8px up. Opacity and transform
+     only, so nothing is laid out again. Reduced motion: an instant swap. */
+  @media (prefers-reduced-motion: no-preference) {
+    #contact-form {
+      transition:
+        opacity 180ms ease-out,
+        visibility 0s linear 180ms;
+    }
+
+    #contact-success:not([hidden]) {
+      animation: contact-sent-in 320ms ease-out 140ms both;
+    }
+  }
+
+  @keyframes contact-sent-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   /* Exactly the flexible Turnstile widget's height, reserved before api.js
