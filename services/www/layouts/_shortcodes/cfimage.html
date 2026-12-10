@@ -8,6 +8,8 @@ src - page resource path (required)
 alt - alt text for accessibility (required)
 caption - figcaption text, supports inline markdown (optional)
 scale - max width as % of container on wide screens (optional, default 100)
+mobile - page resource path to a version drawn for a phone (optional): shown below
+         640px, where a figure made for the text column would be too small to read
 */}}
 
 {{- if not (.Page.Store.Get "cfimage-style") }}
@@ -20,6 +22,10 @@ scale - max width as % of container on wide screens (optional, default 100)
   .cfimage img {
     max-width: 100%;
     height: auto;
+  }
+
+  .cfimage picture {
+    display: block;
   }
 
   .cfimage figcaption {
@@ -43,15 +49,31 @@ scale - max width as % of container on wide screens (optional, default 100)
 {{- $scale := .Get "scale" -}}
 
 {{- $img := .Page.Resources.GetMatch $src -}}
+{{- $mobile := "" -}}
+{{- with .Get "mobile" }}
+	{{- $mobile = $.Page.Resources.GetMatch . -}}
+	{{- if not $mobile }}
+		{{- errorf "cfimage: mobile %q is not a page resource (%s)" . $.Position -}}
+	{{- end }}
+{{- end -}}
 
 {{- if $img }}
 	<figure class="cfimage" {{- if $scale }} style="--img-scale: {{ $scale }}" {{ end -}}>
-		{{- $imgSrc := $img.RelPermalink -}}
-		{{- if eq hugo.Environment "production" -}}
-			{{- $imgSrc = print "/cdn-cgi/image/format=auto,width=auto" $imgSrc -}}
+		{{- $cdn := cond (eq hugo.Environment "production") "/cdn-cgi/image/format=auto,width=auto" "" -}}
+		{{- $imgSrc := print $cdn $img.RelPermalink -}}
+		{{- if $mobile }}
+			{{- /* width and height on each source keep its own aspect ratio, so
+			       the page doesn't jump when the image arrives. */}}
+			<picture>
+				<source media="(max-width: 639px)" srcset="{{ print $cdn $mobile.RelPermalink }}"
+					width="{{ $mobile.Width }}" height="{{ $mobile.Height }}">
+				<img src="{{ $imgSrc }}" alt="{{ $alt }}" loading="lazy"
+					width="{{ $img.Width }}" height="{{ $img.Height }}">
+			</picture>
+		{{- else }}
+			<img src="{{ $imgSrc }}" alt="{{ $alt }}" loading="lazy"
+				style="aspect-ratio: {{ $img.Width }}/{{ $img.Height }};">
 		{{- end }}
-		<img src="{{ $imgSrc }}" alt="{{ $alt }}" loading="lazy"
-			style="aspect-ratio: {{ $img.Width }}/{{ $img.Height }};">
 		{{- with $caption }}
 			<figcaption>{{ . | markdownify }}</figcaption>
 		{{- end }}

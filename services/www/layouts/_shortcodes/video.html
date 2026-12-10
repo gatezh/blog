@@ -7,6 +7,9 @@ poster - page resource path to a still from the clip (required); shown before pl
 label - text alternative describing what the clip shows (required)
 caption - figcaption text, supports inline markdown (optional)
 scale - max width as % of container on wide screens (optional, default 100)
+mobile - page resource path to a clip drawn for a phone (optional): played below 640px
+mobile_poster - page resource path to a still from the mobile clip (required with
+                mobile); its size sets the aspect ratio there
 
 Muted, looped and autoplaying like a GIF, but with native controls, so it can be
 paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
@@ -23,6 +26,13 @@ paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: var(--ar);
+  }
+
+  @media (max-width: 639px) {
+    .video video {
+      aspect-ratio: var(--ar-m, var(--ar));
+    }
   }
 
   .video figcaption {
@@ -45,6 +55,15 @@ paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
 {{- $label := .Get "label" -}}
 {{- $caption := .Get "caption" -}}
 {{- $scale := .Get "scale" -}}
+{{- $mobile := "" -}}
+{{- $mobilePoster := "" -}}
+{{- with .Get "mobile" }}
+	{{- $mobile = $.Page.Resources.GetMatch . -}}
+	{{- $mobilePoster = $.Page.Resources.GetMatch ($.Get "mobile_poster") -}}
+	{{- if not (and $mobile $mobilePoster) }}
+		{{- errorf "video: mobile and mobile_poster must both be page resources (%s)" $.Position -}}
+	{{- end }}
+{{- end -}}
 
 {{- if not (and $src $poster $label) }}
 	{{- errorf "video: src, poster and label are required, and src and poster must be page resources (%s)" .Position -}}
@@ -55,10 +74,15 @@ paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
 	{{- if eq hugo.Environment "production" -}}
 		{{- $posterSrc = print "/cdn-cgi/image/format=auto,width=auto" $posterSrc -}}
 	{{- end }}
-	<video src="{{ $src.RelPermalink }}" poster="{{ $posterSrc }}" aria-label="{{ $label }}"
-		width="{{ $poster.Width }}" height="{{ $poster.Height }}"
-		style="aspect-ratio: {{ $poster.Width }}/{{ $poster.Height }};"
+	{{- /* The browser plays the first <source> whose media matches. */}}
+	<video poster="{{ $posterSrc }}" aria-label="{{ $label }}"
+		style="--ar: {{ $poster.Width }}/{{ $poster.Height }}
+	{{- with $mobilePoster }}; --ar-m: {{ .Width }}/{{ .Height }}{{ end }};"
 		autoplay muted loop playsinline controls>
+		{{- with $mobile }}
+			<source media="(max-width: 639px)" src="{{ .RelPermalink }}" type="video/mp4">
+		{{- end }}
+		<source src="{{ $src.RelPermalink }}" type="video/mp4">
 		<img src="{{ $posterSrc }}" alt="{{ $label }}">
 	</video>
 	{{- with $caption }}

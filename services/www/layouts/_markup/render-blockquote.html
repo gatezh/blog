@@ -1,0 +1,16 @@
+{{- /* Blockquotes, and Markdown alerts as callouts. An alert is a blockquote whose
+       first line is `[!type]`, optionally followed by a title (Hugo's extended
+       alert syntax): `> [!gets] What the user gets` renders a callout titled
+       "What the user gets". Styled by .callout in the theme's main.css. Any other
+       blockquote renders as Hugo's own does. */ -}}
+{{- if eq .Type "alert" }}
+	{{- $title := .AlertTitle | default (.AlertType | title) }}
+	<div class="callout callout-{{ .AlertType }}" role="note">
+		<p class="callout-title">{{ $title }}</p>
+		{{ .Text }}
+	</div>
+{{- else }}
+	<blockquote {{- range $k, $v := .Attributes }} {{ $k }}="{{ $v }}"{{ end }}>
+		{{ .Text }}
+	</blockquote>
+{{- end }}
