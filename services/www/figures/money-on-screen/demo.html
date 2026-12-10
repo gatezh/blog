@@ -1,0 +1,672 @@
+<!doctype html>
+<!--
+  The figures for the "Money on Screen" post, as one page. Every name and figure is made up.
+  render.py captures each <figure data-fig> at two widths: 736 CSS px (the blog's text column)
+  and 358 (an iPhone's), where the pairs stack. Serve the repository root, so the blog's own
+  font loads from services/www/static/fonts:
+
+    python3 -m http.server 8765    then open /services/www/figures/money-on-screen/demo.html
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Money on Screen: figures</title>
+    <style>
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("/services/www/static/fonts/jetbrains-mono-latin.woff2") format("woff2");
+        font-weight: 400 700;
+      }
+      /* The blog's light palette (themes/terminal/assets/css/main.css), plus the
+         app's own states. Cents use the blog's muted grey: 6.5:1 on white, 5.4:1
+         on the edit tint, 5.6:1 on the green band, so one grey passes everywhere. */
+      :root {
+        --bg: #f5f5f0;
+        --card: #fff;
+        --ink: #1a1a1a;
+        --muted: #595e66;
+        --line: #d1d5db;
+        --accent: #166534;
+        --accent-bg: #e7f0ea;
+        --cents: #595e66;
+        --warn: #9a5b00;
+        --warn-bg: #fff4e0;
+        --error: #b42318;
+        --error-bg: #fdecec;
+        --changed: #ffe7a3;
+        --mono: "JetBrains Mono", ui-monospace, monospace;
+        --sans: system-ui, -apple-system, "Helvetica Neue", sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 14px/1.4 var(--sans);
+      }
+      figure {
+        margin: 0 0 40px;
+        padding: 16px;
+        background: var(--bg);
+      }
+      figure.single {
+        width: 358px;
+      }
+
+      /* Pairs sit side by side in the column and stack on a phone. */
+      .pair {
+        display: flex;
+        gap: 16px;
+      }
+      .pair > .panel {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      @media (max-width: 600px) {
+        .pair {
+          flex-direction: column;
+          gap: 20px;
+        }
+      }
+
+      /* Labels: what a panel is, or what was just done. The blog's accent, its font. */
+      .tag-row {
+        display: flex;
+        min-height: 23px;
+        margin-bottom: 10px;
+      }
+      .panel .tag-row {
+        justify-content: center;
+      }
+      .tag {
+        font: 600 12px/1 var(--mono);
+        color: #fff;
+        background: var(--accent);
+        padding: 5px 8px;
+        border-radius: 4px;
+      }
+      .tag:empty {
+        visibility: hidden;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 16px 18px;
+      }
+      h2 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 12px;
+      }
+      .label {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      /* Figures: the blog's mono, which has tabular digits. Cents step back. */
+      .fig,
+      .money {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .cents {
+        font-size: 0.7em;
+        color: var(--cents);
+      }
+      .plain .cents,
+      .prop .cents {
+        font-size: 1em;
+        color: inherit;
+        vertical-align: baseline !important;
+      }
+      .prop {
+        font-family: var(--sans);
+        font-variant-numeric: proportional-nums;
+      }
+      /* A line through the first row's decimal point: tabular points sit on it,
+         proportional ones wander off it. */
+      .card:has(.tx) {
+        position: relative;
+      }
+      .guide {
+        position: absolute;
+        border-left: 1px dashed var(--accent);
+        opacity: 0.7;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        font-weight: 500;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: left;
+        white-space: nowrap;
+        padding: 0 0 6px;
+        border-bottom: 1px solid var(--line);
+      }
+      td {
+        padding: 7px 0;
+        border-bottom: 1px solid #eceef1;
+        vertical-align: middle;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      .num {
+        text-align: right;
+      }
+      th.num,
+      td.num {
+        padding-left: 10px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 5px 0;
+      }
+
+      /* Balance */
+      .big {
+        font-size: 30px;
+        font-weight: 700;
+        margin: 4px 0 12px;
+      }
+
+      /* Split */
+      .row.total {
+        border-top: 1px solid var(--ink);
+        margin-top: 4px;
+        font-weight: 600;
+      }
+      .bad {
+        color: var(--error);
+      }
+      .good {
+        color: var(--accent);
+      }
+
+      /* Fields */
+      input {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom: 1px dashed var(--line);
+        padding: 3px 4px;
+        text-align: right;
+        width: 100%;
+        outline: none;
+      }
+      input:focus {
+        border: 1px solid var(--accent);
+        border-radius: 4px;
+        box-shadow: 0 0 0 3px #16653433;
+      }
+      .field {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .field input {
+        flex: 1;
+        font-family: var(--mono);
+        font-size: 20px;
+      }
+      .field input::placeholder {
+        color: var(--muted);
+      }
+      .warn input,
+      input.warn {
+        background: var(--warn-bg);
+        border-bottom-color: var(--warn);
+      }
+      .err input {
+        background: var(--error-bg);
+        border-bottom: 2px solid var(--error);
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 6px;
+        text-align: right;
+      }
+      .hint a {
+        color: var(--accent);
+      }
+      .warn-text,
+      .err-text {
+        font-size: 12px;
+        margin-top: 6px;
+        text-align: right;
+      }
+      .warn-text {
+        color: var(--warn);
+      }
+      .err-text {
+        color: var(--error);
+      }
+
+      /* Invoice: the lines, then the summary under them, which reads as a sum. */
+      .invoice td input.qty {
+        width: 44px;
+      }
+      .invoice td input.price {
+        width: 84px;
+      }
+      .invoice .zero,
+      .invoice .zero .cents {
+        color: var(--warn);
+      }
+      .sum {
+        margin: 14px 0 0 auto;
+        max-width: 330px;
+      }
+      .sum .row {
+        flex-wrap: wrap;
+      }
+      .sum .sub {
+        flex-basis: 100%;
+        text-align: right;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 1px;
+      }
+      .sum .rule {
+        border-top: 2px solid var(--ink);
+        margin-top: 6px;
+        padding-top: 8px;
+        font-weight: 600;
+      }
+      .sum .due {
+        background: var(--accent-bg);
+        margin: 8px -10px 0;
+        padding: 10px;
+        border-radius: 6px;
+        font-weight: 600;
+      }
+      .sum .due .money {
+        font-size: 22px;
+        color: var(--accent);
+      }
+      .sum [data-figure] {
+        border-radius: 3px;
+        padding: 0 3px;
+        margin-right: -3px;
+      }
+      @media (max-width: 600px) {
+        .invoice {
+          font-size: 13px;
+        }
+        .invoice td input.qty {
+          width: 34px;
+        }
+        .invoice td input.price {
+          width: 72px;
+        }
+        .sum {
+          max-width: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 1. The same transactions in tabular and proportional digits. -->
+    <figure data-fig="tabular-digits">
+      <div class="pair">
+        <div class="panel">
+          <div class="tag-row"><span class="tag">tabular digits</span></div>
+          <div class="card">
+            <h2>November</h2>
+            <table class="tx" data-digits="fig"></table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">proportional digits</span></div>
+          <div class="card">
+            <h2>November</h2>
+            <table class="tx" data-digits="prop"></table>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- 2. A balance with the cents stepping back, and with plain cents. -->
+    <figure data-fig="cents-step-back">
+      <div class="pair">
+        <div class="panel">
+          <div class="tag-row"><span class="tag">cents step back</span></div>
+          <div class="card balance"></div>
+        </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">plain cents</span></div>
+          <div class="card balance plain"></div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- 3. A $100 bill split three ways. -->
+    <figure data-fig="bill-split">
+      <div class="pair">
+        <div class="panel">
+          <div class="tag-row"><span class="tag">each share rounded</span></div>
+          <div class="card split" data-shares="3333,3333,3333"></div>
+        </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">leftover cent assigned</span></div>
+          <div class="card split" data-shares="3334,3333,3333"></div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- 4. The invoice editor, for the clip: one quantity changes, the figures it moved glow. -->
+    <figure data-fig="changed-figures">
+      <div class="tag-row"><span class="tag" data-action></span></div>
+      <div class="card invoice" data-invoice="base"></div>
+    </figure>
+
+    <!-- 5. The invoice with a line that has no price. -->
+    <figure data-fig="missing-price">
+      <div class="card invoice" data-invoice="missing"></div>
+    </figure>
+
+    <!-- 6. The summary alone. -->
+    <figure class="single" data-fig="summary">
+      <div class="card">
+        <div class="sum" data-summary="base" style="margin: 0; max-width: none"></div>
+      </div>
+    </figure>
+
+    <!-- 7. A budget: no limit and a $0 limit. -->
+    <figure class="single" data-fig="budget-limits">
+      <div class="card">
+        <h2>Budget, December</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th class="num">Limit</th>
+              <th class="num">Spent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Groceries</td>
+              <td class="num fig" data-money="60000"></td>
+              <td class="num fig" data-money="41235"></td>
+            </tr>
+            <tr>
+              <td>Eating out</td>
+              <td class="num label">No limit</td>
+              <td class="num fig" data-money="9640"></td>
+            </tr>
+            <tr>
+              <td>Takeout</td>
+              <td class="num fig" data-money="0"></td>
+              <td class="num fig" data-money="0"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </figure>
+
+    <!-- 8. A card payment: left empty it follows the balance; typed, it stays. -->
+    <figure data-fig="payment-amount">
+      <div class="pair">
+        <div class="panel">
+          <div class="tag-row"><span class="tag">left empty</span></div>
+          <div class="card">
+            <h2>Pay Visa ending 0000</h2>
+            <div class="label">Amount</div>
+            <div class="field"><span>$</span><input placeholder="1,842.16" /></div>
+            <div class="hint">Same as statement balance</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">typed</span></div>
+          <div class="card">
+            <h2>Pay Visa ending 0000</h2>
+            <div class="label">Amount</div>
+            <div class="field warn"><span>$</span><input value="20.00" /></div>
+            <div class="warn-text">15.00 below the minimum payment</div>
+            <div class="hint">Set by you · <a href="#">Pay the statement balance</a></div>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- 9. Sending money over the daily limit. -->
+    <figure class="single" data-fig="limit-error">
+      <div class="card">
+        <h2>Send money</h2>
+        <div class="label">Amount</div>
+        <div class="field err"><span>$</span><input value="5,000.00" /></div>
+        <div class="err-text">3,000.00 or less today</div>
+      </div>
+    </figure>
+
+    <!-- 10. A money field in focus, for the clip. -->
+    <figure class="single" data-fig="focused-amount">
+      <div class="tag-row"><span class="tag" data-action></span></div>
+      <div class="card">
+        <h2>Send money</h2>
+        <div class="label">Amount</div>
+        <div class="field"><span>$</span><input id="focus-amount" value="1,150.00" /></div>
+      </div>
+    </figure>
+
+    <script>
+      // Integer cents in, text out: "$1,248.52", "−$214.30", "+$18.07".
+      const group = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      function money(cents, { sign = false, dollar = true } = {}) {
+        const abs = Math.abs(cents);
+        const s = cents < 0 ? "−" : sign ? "+" : "";
+        return {
+          whole: `${s}${dollar ? "$" : ""}${group(Math.floor(abs / 100))}`,
+          cents: `.${String(abs % 100).padStart(2, "0")}`,
+        };
+      }
+      const html = (cents, opts) => {
+        const m = money(cents, opts);
+        return `${m.whole}<span class="cents">${m.cents}</span>`;
+      };
+      const render = (el, cents, opts) =>
+        (el.innerHTML = `<span class="money">${html(cents, opts)}</span>`);
+      // round(n / d), half up, for n >= 0.
+      const div = (n, d) => Math.floor((2 * n + d) / (2 * d));
+
+      // Raise each figure's cents until their digit tops meet the dollars'.
+      function raiseCents() {
+        const ctx = document.createElement("canvas").getContext("2d");
+        const top = (s) => {
+          ctx.font = `${s.fontWeight} ${s.fontSize} "JetBrains Mono"`;
+          return ctx.measureText("0").actualBoundingBoxAscent;
+        };
+        for (const c of document.querySelectorAll(".cents")) {
+          if (c.closest(".plain, .prop")) continue;
+          const raise = top(getComputedStyle(c.parentElement)) - top(getComputedStyle(c));
+          c.style.verticalAlign = `${Math.max(0, raise).toFixed(2)}px`;
+        }
+      }
+
+      // 1. Transactions
+      const TX = [
+        ["Nov 3", "Coffee roasters", -1240],
+        ["Nov 4", "Rent", -115000],
+        ["Nov 6", "Electricity", -11118],
+        ["Nov 9", "Hardware store", -123375],
+        ["Nov 12", "Parking", -2150],
+        ["Nov 15", "Car insurance", -178110],
+        ["Nov 18", "Refund, bookshop", 30100],
+      ];
+      for (const t of document.querySelectorAll("table.tx")) {
+        const cls = t.dataset.digits;
+        t.innerHTML = `<thead><tr><th>Date</th><th>Payee</th><th class="num">Amount</th></tr></thead><tbody>${TX.map(
+          ([d, p, c]) =>
+            `<tr><td>${d}</td><td>${p}</td><td class="num ${cls}"><span class="money plain ${cls}">${html(c, { sign: true })}</span></td></tr>`,
+        ).join("")}</tbody>`;
+      }
+
+      // 2. Balance
+      for (const b of document.querySelectorAll(".balance")) {
+        b.innerHTML = `<div class="label">Available balance</div>
+          <div class="big fig">${html(1248052)}</div>
+          <div class="row"><span>Pending</span><span class="fig">${html(-21430)}</span></div>
+          <div class="row"><span>Interest this month</span><span class="fig">${html(1807, { sign: true })}</span></div>
+          <div class="row"><span>Savings goal</span><span class="fig">${html(300000)}</span></div>`;
+      }
+
+      // 3. Split
+      for (const s of document.querySelectorAll(".split")) {
+        const shares = s.dataset.shares.split(",").map(Number);
+        const sum = shares.reduce((a, b) => a + b, 0);
+        s.innerHTML = `<h2>Dinner, split 3 ways</h2>
+          ${["Ana", "Ben", "Chloé"].map((n, i) => `<div class="row"><span>${n}</span><span class="fig plain">${html(shares[i])}</span></div>`).join("")}
+          <div class="row total"><span>Collected</span><span class="fig plain ${sum === 10000 ? "good" : "bad"}">${html(sum)}</span></div>
+          <div class="row"><span>Bill</span><span class="fig plain">${html(10000)}</span></div>`;
+      }
+
+      for (const el of document.querySelectorAll("[data-money]"))
+        render(el, Number(el.dataset.money));
+
+      // 4–6. Invoices: quantities in units, prices in cents, rates in basis points.
+      const LINES = [
+        { item: "Brand workshop, half day", qty: 1, price: 115000 },
+        { item: "Logo revisions, per hour", qty: 3, price: 8500 },
+        { item: "Print proofs", qty: 12, price: 475 },
+        { item: "Courier", qty: 1, price: 1840 },
+      ];
+      const DISCOUNT_BP = 1000,
+        TAX_BP = 500,
+        PAID = 50000;
+      const priceText = (p) =>
+        p == null ? "" : `${group(Math.floor(p / 100))}.${String(p % 100).padStart(2, "0")}`;
+
+      function summaryHtml(amounts) {
+        const subtotal = amounts.reduce((a, b) => a + b, 0);
+        const discount = div(subtotal * DISCOUNT_BP, 10000);
+        const taxable = subtotal - discount;
+        const tax = div(taxable * TAX_BP, 10000);
+        const total = taxable + tax;
+        const t = money(taxable);
+        return `
+          <div class="row"><span>Subtotal</span><span class="money" data-figure>${html(subtotal)}</span></div>
+          <div class="row"><span>Discount</span><span class="money" data-figure>${html(-discount)}</span><span class="sub"><span data-figure>10% of subtotal</span></span></div>
+          <div class="row"><span>GST</span><span class="money" data-figure>${html(tax, { sign: true })}</span><span class="sub"><span data-figure>5% of ${t.whole}${t.cents}</span></span></div>
+          <div class="row rule"><span>Total</span><span class="money" data-figure>${html(total)}</span></div>
+          <div class="row"><span>Paid Nov 28</span><span class="money" data-figure>${html(-PAID)}</span></div>
+          <div class="row due"><span>Amount due</span><span class="money" data-figure>${html(total - PAID)}</span></div>`;
+      }
+      const amountsOf = (lines) => lines.map((l) => (l.price == null ? 0 : l.qty * l.price));
+
+      function invoice(card, lines) {
+        card.innerHTML = `<h2>Invoice 2048 · Larkspur Café</h2>
+          <table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+          <tbody>${lines
+            .map(
+              (l, i) => `<tr><td>${l.item}</td>
+                <td class="num"><input class="fig qty" data-line="${i}" value="${l.qty}"></td>
+                <td class="num"><input class="fig price${l.price == null ? " warn" : ""}" value="${priceText(l.price)}">${
+                  l.price == null ? `<div class="warn-text">No price</div>` : ""
+                }</td>
+                <td class="num fig"><span class="money${l.price == null ? " zero" : ""}" data-figure data-amount="${i}"></span></td></tr>`,
+            )
+            .join("")}</tbody></table>
+          <div class="sum"></div>`;
+        const seen = new Map();
+        function update() {
+          const amounts = amountsOf(lines);
+          amounts.forEach(
+            (a, i) =>
+              (card.querySelector(`[data-amount="${i}"]`).innerHTML = html(a, { dollar: false })),
+          );
+          card.querySelector(".sum").innerHTML = summaryHtml(amounts);
+          raiseCents();
+          // Every figure whose text changed glows: held 1 s, then a 1.5 s fade.
+          card.querySelectorAll("[data-figure]").forEach((el, i) => {
+            const was = seen.get(i),
+              now = el.textContent;
+            seen.set(i, now);
+            if (was !== undefined && was !== now)
+              el.animate(
+                [
+                  { backgroundColor: "var(--changed)" },
+                  { backgroundColor: "var(--changed)", offset: 0.4, easing: "ease-in-out" },
+                  { backgroundColor: "transparent" },
+                ],
+                { duration: 2500 },
+              );
+          });
+        }
+        card.querySelectorAll("input.qty").forEach((input) =>
+          input.addEventListener("input", (e) => {
+            lines[e.target.dataset.line].qty = Number(e.target.value) || 0;
+            update();
+          }),
+        );
+        update();
+      }
+      invoice(document.querySelector('[data-invoice="base"]'), structuredClone(LINES));
+      invoice(document.querySelector('[data-invoice="missing"]'), [
+        ...structuredClone(LINES),
+        { item: "Hosting, 12 months", qty: 12, price: null },
+      ]);
+      document.querySelector('[data-summary="base"]').innerHTML = summaryHtml(amountsOf(LINES));
+
+      // 10. Focus shows the plain number, all of it selected; leaving formats it again,
+      // and Escape puts back what the field held when the cursor came in.
+      const focusAmount = document.getElementById("focus-amount");
+      const plain = (v) => v.replace(/[$,\s]/g, "").replace(/\.00$/, "");
+      // Decimal-string formatting, no float: "980" -> "980.00", "1150.5" -> "1,150.50".
+      const formatted = (v) => {
+        const [whole = "0", frac = ""] = plain(v).split(".");
+        return `${group(Number(whole) || 0)}.${frac.padEnd(2, "0").slice(0, 2)}`;
+      };
+      let held = focusAmount.value;
+      focusAmount.addEventListener("focus", (e) => {
+        held = e.target.value;
+        e.target.value = plain(held);
+        e.target.select();
+      });
+      focusAmount.addEventListener("blur", (e) => (e.target.value = formatted(e.target.value)));
+      focusAmount.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        e.target.value = plain(held);
+        e.target.select();
+      });
+
+      function guides() {
+        for (const t of document.querySelectorAll("table.tx")) {
+          const card = t.closest(".card"),
+            box = card.getBoundingClientRect();
+          const body = t.tBodies[0].getBoundingClientRect();
+          const point = t.querySelector("tbody .cents").getBoundingClientRect().left;
+          const g =
+            card.querySelector(".guide") ??
+            card.appendChild(Object.assign(document.createElement("div"), { className: "guide" }));
+          Object.assign(g.style, {
+            left: `${point - box.left - 1}px`,
+            top: `${body.top - box.top + 2}px`,
+            height: `${body.height - 4}px`,
+          });
+        }
+      }
+
+      document.fonts.ready.then(() => {
+        raiseCents();
+        guides();
+        document.body.dataset.ready = "";
+      });
+      addEventListener("resize", () => (raiseCents(), guides()));
+    </script>
+  </body>
+</html>
