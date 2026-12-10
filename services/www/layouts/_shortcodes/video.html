@@ -1,0 +1,67 @@
+{{/* A short looping clip from a page resource, for behaviour a still can't show. */}}
+{{/* Hugo's embedded shortcodes cover YouTube and Vimeo only, so local MP4s use this. */}}
+{{/*
+Parameters:
+src - page resource path to an H.264 MP4 (required)
+poster - page resource path to a still from the clip (required); shown before playback, and its size sets the aspect ratio
+label - text alternative describing what the clip shows (required)
+caption - figcaption text, supports inline markdown (optional)
+scale - max width as % of container on wide screens (optional, default 100)
+
+Muted, looped and autoplaying like a GIF, but with native controls, so it can be
+paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
+*/}}
+
+{{- if not (.Page.Store.Get "video-style") }}
+	{{- .Page.Store.Set "video-style" true }}
+<style>
+  .video {
+    margin: 1rem 0 2rem;
+  }
+
+  .video video {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .video figcaption {
+    text-align: center;
+    font-style: italic;
+    margin-top: 0.5rem;
+  }
+
+  @media (min-width: 768px) {
+    .video[style*="--img-scale"] {
+      max-width: calc(var(--img-scale) * 1%);
+      margin-inline: auto;
+    }
+  }
+</style>
+{{- end }}
+
+{{- $src := .Page.Resources.GetMatch (.Get "src") -}}
+{{- $poster := .Page.Resources.GetMatch (.Get "poster") -}}
+{{- $label := .Get "label" -}}
+{{- $caption := .Get "caption" -}}
+{{- $scale := .Get "scale" -}}
+
+{{- if not (and $src $poster $label) }}
+	{{- errorf "video: src, poster and label are required, and src and poster must be page resources (%s)" .Position -}}
+{{- end }}
+
+<figure class="video" {{- if $scale }} style="--img-scale: {{ $scale }}" {{ end -}}>
+	{{- $posterSrc := $poster.RelPermalink -}}
+	{{- if eq hugo.Environment "production" -}}
+		{{- $posterSrc = print "/cdn-cgi/image/format=auto,width=auto" $posterSrc -}}
+	{{- end }}
+	<video src="{{ $src.RelPermalink }}" poster="{{ $posterSrc }}" aria-label="{{ $label }}"
+		width="{{ $poster.Width }}" height="{{ $poster.Height }}"
+		style="aspect-ratio: {{ $poster.Width }}/{{ $poster.Height }};"
+		autoplay muted loop playsinline controls>
+		<img src="{{ $posterSrc }}" alt="{{ $label }}">
+	</video>
+	{{- with $caption }}
+		<figcaption>{{ . | markdownify }}</figcaption>
+	{{- end }}
+</figure>

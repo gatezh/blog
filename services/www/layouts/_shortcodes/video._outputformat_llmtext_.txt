@@ -1,0 +1,5 @@
+{{- /* llms-full.txt is a text corpus: the clip is dropped and its prose survives,
+       the caption if there is one, otherwise the label.
+
+       One line per emitted string — see the markdown variant for why. */ -}}
+{{- with (.Get "caption" | default (.Get "label")) }}{{ printf "\n*%s*\n" . }}{{ end -}}
