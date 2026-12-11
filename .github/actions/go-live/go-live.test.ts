@@ -45,7 +45,8 @@ function workflowEnv(file: string): Record<string, string> {
 // Stubs. `bunx wrangler` keeps each Worker's deployment in $STATE/<worker>.json;
 // `curl` serves the version at 100%, or the one an override names if it is in
 // the deployment, after $STATE/misses requests that the override has not
-// reached yet.
+// reached yet. $STATE/pattern scripts the overridden requests one by one
+// instead: h = hit, m = miss (an edge location the override hasn't reached).
 const BUNX = `#!/usr/bin/env bash
 echo "$*" >> "$STATE/calls.log"
 shift
@@ -97,8 +98,14 @@ version=$(jq -r '.[] | select(.percentage == 100) | .version_id' "$dep")
 if [ -n "$override" ]; then
   want=$(grep -oE "(^|, )$name=\\"[^\\"]+\\"" <<< "$override" | sed -E 's/.*="([^"]+)"/\\1/' || true)
   misses=$(cat "$STATE/misses" 2>/dev/null || echo 0)
+  step=""
+  if [ -s "$STATE/pattern" ]; then
+    p=$(cat "$STATE/pattern"); step="\${p:0:1}"; printf '%s' "\${p:1}" > "$STATE/pattern"
+  fi
   if [ "$misses" -gt 0 ]; then
     echo $((misses - 1)) > "$STATE/misses"
+  elif [ "$step" = m ]; then
+    :
   elif [ -n "$want" ] && jq -e --arg v "$want" 'any(.[]; .version_id == $v)' "$dep" > /dev/null; then
     version="$want"
   fi
@@ -306,8 +313,9 @@ for (const [workflow, envArg] of [
       const { code } = h.run("wait");
 
       expect(code).toBe(0);
-      expect(sleeps(h)).toBe(0);
-      expect(h.read("served.log")).toBe("www www-new override\napi api-new override\n");
+      // Three matching answers in a row, 2s apart.
+      expect(sleeps(h)).toBe(2);
+      expect(h.read("served.log")).toBe("www www-new override\napi api-new override\n".repeat(3));
       const headers = readFileSync(h.output().headers, "utf8");
       expect(headers).toContain("Cloudflare-Workers-Version-Overrides: ");
     });
@@ -318,10 +326,28 @@ for (const [workflow, envArg] of [
       writeFileSync(join(h.state, "misses"), "3");
 
       expect(h.run("wait").code).toBe(0);
-      expect(sleeps(h)).toBe(2);
+      // Two missed attempts, then two waits between the three matching ones.
+      expect(sleeps(h)).toBe(4);
     });
 
-    test("wait fails after 12 attempts when the override never applies", () => {
+    test("wait needs three matching answers in a row: a miss restarts the count", () => {
+      const h = harness(workflow);
+      h.run("stage");
+      // One letter per overridden request, www then api in each attempt: both
+      // hit, then www lands on an edge location the override hasn't reached,
+      // then three attempts where both hit.
+      writeFileSync(join(h.state, "pattern"), "hh" + "mh" + "hhhhhh");
+
+      const { code, out } = h.run("wait");
+
+      expect(code).toBe(0);
+      expect(out).toContain(`Attempt 2: the override reaches www build '${OLD_BUILD}'`);
+      expect(h.output().headers).toBeDefined();
+      // Every letter was used: it passed on the third match in a row, not the first.
+      expect(h.read("pattern")).toBe("");
+    });
+
+    test("wait fails after 20 attempts when the override never applies", () => {
       const h = harness(workflow);
       h.run("stage");
       writeFileSync(join(h.state, "misses"), "1000");
@@ -329,7 +355,7 @@ for (const [workflow, envArg] of [
       const { code, out } = h.run("wait");
 
       expect(code).not.toBe(0);
-      expect(sleeps(h)).toBe(12);
+      expect(sleeps(h)).toBe(20);
       expect(out).toContain("::error::the override reaches www build-id");
       expect(h.output().headers).toBeUndefined();
     });
@@ -357,7 +383,7 @@ for (const [workflow, envArg] of [
       h.run("stage");
 
       expect(h.run("wait").code).toBe(0);
-      expect(h.read("served.log")).toBe("www www-new override\n");
+      expect(h.read("served.log")).toBe("www www-new override\n".repeat(3));
     });
 
     test("wait sends the Access service token when one is set", () => {
@@ -387,7 +413,7 @@ for (const [workflow, envArg] of [
       ]);
       expect(h.deployment("api")).toEqual([{ version_id: "api-new", percentage: 100 }]);
       expect(h.deployment("www")).toEqual([{ version_id: "www-new", percentage: 100 }]);
-      expect(h.read("served.log")).toBe("www www-new \napi api-new \n");
+      expect(h.read("served.log")).toBe("www www-new \napi api-new \n".repeat(3));
     });
 
     test("promote fails when a deploy fails, after the api went first", () => {
