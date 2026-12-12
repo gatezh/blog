@@ -33,6 +33,11 @@ const INDEXABLE_PAGES = [
 // Term pages exist only as long as a post carries the term.
 const NOINDEX_PAGES = ["/tags/", "/categories/"];
 
+// The sweeps below read markup and the sitemap, which no viewport or colour
+// scheme changes, so one project runs them instead of all four.
+const SWEEP_PROJECT = "desktop-light";
+const SWEEP_SKIP = "viewport-independent sweep; runs in desktop-light only";
+
 test.describe("robots meta", () => {
   for (const path of INDEXABLE_PAGES) {
     test(`${path} is indexable`, async ({ page }) => {
@@ -82,7 +87,8 @@ test.describe("sitemap", () => {
     expect(paths.filter((p) => p.startsWith("/tags") || p.startsWith("/categories"))).toEqual([]);
   });
 
-  test("every URL has a lastmod from its own history", async ({ request }) => {
+  test("every URL has a lastmod from its own history", async ({ request }, testInfo) => {
+    test.skip(testInfo.project.name !== SWEEP_PROJECT, SWEEP_SKIP);
     const xml = await (await request.get("/sitemap.xml")).text();
     const locs = sitemapPaths(xml);
     const lastmods = [...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
@@ -99,17 +105,16 @@ test.describe("sitemap", () => {
     ).toBeGreaterThan(1);
   });
 
-  test("every listed URL is reachable and indexable", async ({ page, request }) => {
-    // One test visits every sitemap URL; the default 30 s runs out on a loaded machine.
-    test.slow();
+  test("every listed URL is reachable and indexable", async ({ page, request }, testInfo) => {
+    test.skip(testInfo.project.name !== SWEEP_PROJECT, SWEEP_SKIP);
     const paths = sitemapPaths(await (await request.get("/sitemap.xml")).text());
     expect(paths.length).toBeGreaterThan(0);
 
     for (const path of paths) {
-      expect((await request.get(path)).status(), `${path} should be 200`).toBe(200);
+      const response = await page.goto(path);
+      expect(response?.status(), `${path} should be 200`).toBe(200);
 
       // A sitemap is a request to index — nothing in it may say otherwise.
-      await page.goto(path);
       const robots = await page.locator('meta[name="robots"]').getAttribute("content");
       // Not `toContain("index")` — "noindex" contains "index", so that can
       // never fail. Match the directive as a whole word instead.
@@ -158,8 +163,8 @@ test.describe("titles and descriptions", () => {
   test("every listed page has a meta description under 160 characters", async ({
     page,
     request,
-  }) => {
-    test.slow();
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== SWEEP_PROJECT, SWEEP_SKIP);
     const paths = sitemapPaths(await (await request.get("/sitemap.xml")).text());
     expect(paths.length).toBeGreaterThan(0);
 

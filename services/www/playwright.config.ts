@@ -117,13 +117,14 @@ export default defineConfig({
       // longer produces, so a test asserting a URL is *gone* would pass or fail
       // on leftovers from an earlier build rather than on the config under test.
       // --disableLiveReload keeps the injected livereload.js script and its
-      // websocket out of the pages under test; production never has them.
-      command: "hugo server --renderToMemory --disableLiveReload --bind 0.0.0.0",
+      // websocket out of the pages under test; production never has them. That
+      // holds on CI only: locally a running `bun run dev` server, livereload
+      // and drafts included, is reused instead.
+      command: "hugo server --renderToMemory --disableLiveReload --bind 127.0.0.1",
       // Playwright discards a web server's stdout by default, and Hugo prints
       // its build summary and WARN lines there: without this they never reach
       // the CI log.
       stdout: "pipe",
-      stderr: "pipe",
       url: "http://localhost:1313",
       reuseExistingServer: !process.env.CI,
       timeout: 120000,
