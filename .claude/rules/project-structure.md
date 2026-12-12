@@ -63,6 +63,7 @@ This is a Bun monorepo for gatezh.com:
 ├── docs/                       # Documentation and ADRs
 ├── .githooks/                  # pre-push: refuses pushes to master/main (bun install enables)
 ├── .mise.toml                  # Tool versions (bun, hugo, actionlint, shellcheck)
+├── mise.lock                   # Their download checksums (CI installs --locked)
 ├── .oxlintrc.json              # OXC linter configuration (found by name; no -c)
 ├── tsconfig.json               # Root TypeScript configuration
 └── package.json                # Root workspace config

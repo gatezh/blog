@@ -14,7 +14,9 @@
 - Hugo and Bun versions are read from `.mise.toml` by:
   - Pre-built devcontainer images (via mise)
   - every CI and deploy job, via `jdx/mise-action` in `.github/actions/setup`
-- When updating tool versions, only edit `.mise.toml`
+- When updating tool versions, edit `.mise.toml`, run `mise install` (it rewrites
+  `mise.lock`, which pins each download's sha256) and commit both: CI installs with
+  `--locked` and fails on a version missing from the lockfile
 - mise itself is not pinned on CI: `.github/actions/setup` installs the newest
   release at least 7 days old, verified against its signed packslip
 

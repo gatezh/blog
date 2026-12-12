@@ -121,6 +121,7 @@ The sandbox variant has its own set; it shares none of these
 
 ## Customization
 
-- Edit `.mise.toml` to update tool versions (bun, hugo)
+- Edit `.mise.toml` to update tool versions (bun, hugo), then run `mise install` and
+  commit the rewritten `mise.lock` with it
 - Edit `devcontainer.json` to modify VS Code extensions or settings
 - Edit `init-plugins.sh` to change the marketplace/plugin list (it is a template, not image-baked — each project owns its own list)
