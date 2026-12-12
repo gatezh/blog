@@ -247,6 +247,9 @@ the repo-root `.env.local` (copy `.env.example`).
 
 A deploy **fails** without `HUGO_BASEURL` (every URL would be localhost) or
 `ALLOWED_ORIGIN` (every request would fail CORS). Everything else is optional.
+Should a Worker ever run without `ALLOWED_ORIGIN` anyway, it answers every
+request with `503 {"code": "CONFIG_ERROR"}` (the missing name goes to its log),
+so `go-live`'s check of `GET /` fails instead of the contact form failing later.
 
 ### Secrets
 
