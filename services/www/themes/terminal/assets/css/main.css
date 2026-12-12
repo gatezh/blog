@@ -1590,6 +1590,61 @@
     content: '# ';
     color: var(--color-terminal-border);
   }
+
+  /* -------------------------------------------------------------------------
+     Opening and closing: the contents and the phone menu slide open and shut
+     instead of snapping, so nothing below them jumps. Each panel animates its
+     one grid row between 0fr and 1fr, around an inner box that clips. The
+     contents use the native <details> (::details-content); the menu animates
+     out of [hidden] with @starting-style and allow-discrete. Browsers without
+     these snap, as before.
+     ------------------------------------------------------------------------- */
+  .toc details::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition:
+      grid-template-rows 250ms ease,
+      content-visibility 250ms allow-discrete;
+  }
+
+  .toc details[open]::details-content {
+    grid-template-rows: 1fr;
+  }
+
+  .mobile-menu {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 250ms ease,
+      opacity 250ms ease,
+      display 250ms allow-discrete;
+  }
+
+  .mobile-menu[hidden] {
+    display: none;
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  @starting-style {
+    .mobile-menu:not([hidden]) {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+
+  .toc-body,
+  .mobile-menu > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toc details::details-content,
+    .mobile-menu {
+      transition: none;
+    }
+  }
 }
 
 /* =============================================================================

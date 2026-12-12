@@ -84,8 +84,10 @@
 					<span class="terminal-prompt"></span>
 					Table of Contents
 				</summary>
-				<div class="text-sm mt-4">
-					{{ .TableOfContents }}
+				<div class="toc-body">
+					<div class="text-sm pt-2">
+						{{ .TableOfContents }}
+					</div>
 				</div>
 			</details>
 		</nav>
@@ -128,8 +130,10 @@
 		</div>
 	{{ end }}
 
-	{{/* Post Navigation */}}
-	{{ $related := .Site.RegularPages.Related . | first 3 }}
+	{{/* Post Navigation. Related entries come from the dated sections only
+	   (site.MainSections, as in the RSS feed): matched against every regular
+	   page, a post sharing a keyword with Projects listed it, as "Jan 0001". */}}
+	{{ $related := (where site.RegularPages "Section" "in" site.MainSections).Related . | first 3 }}
 	{{ with $related }}
 		<nav class="mt-10 pt-6 border-t border-terminal-border">
 			<div class="mb-4">
