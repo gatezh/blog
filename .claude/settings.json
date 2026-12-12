@@ -18,6 +18,7 @@
     "pr": "",
     "sessionUrl": false
   },
+  "disableClaudeAiConnectors": true,
   "extraKnownMarketplaces": {
     "typescript-native-lsp": {
       "source": {

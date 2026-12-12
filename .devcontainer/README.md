@@ -47,6 +47,19 @@ and `PLAYWRIGHT_MCP_HEADLESS`, which `@playwright/mcp` reads in place of its
 command-line flags, so the plugin's `.mcp.json` stays as shipped and nothing in
 this project touches it.
 
+## claude.ai Connectors
+
+The connectors attached to a claude.ai account (Gmail, Drive, Calendar, ...) are
+switched off in this project by two gates; either one alone is enough:
+
+- `ENABLE_CLAUDEAI_MCP_SERVERS=false` in `containerEnv` of both variants'
+  `devcontainer.json`. It applies first, before any settings file loads.
+- `"disableClaudeAiConnectors": true` in `.claude/settings.json`, which also
+  covers sessions run outside a container.
+
+Both are local: the claude.ai account and other projects keep their connectors.
+Remove both to get them back here.
+
 ## Version Management
 
 Tool versions are centrally managed in [/.mise.toml](../../.mise.toml). The pre-built image includes mise, which reads `.mise.toml` at runtime to activate the correct versions of bun, hugo, and other tools.

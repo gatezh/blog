@@ -131,6 +131,10 @@
     "DEVCONTAINER": "true",
     "NODE_OPTIONS": "--max-old-space-size=4096",
     "CLAUDE_CONFIG_DIR": "/home/node/.claude",
+    // Switches off the claude.ai account connectors (Gmail, Drive, ...) before any settings
+    // file loads. "disableClaudeAiConnectors" in .claude/settings.json is the second gate;
+    // neither touches the claude.ai account. Remove both to get them back.
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     // Signs the sandbox in: it shares no volumes with the default variant, and the firewall
     // blocks the browser login. Resolves to "" when the host var is
     // unset. See "Sandbox Authentication" section in README.
