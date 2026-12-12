@@ -100,6 +100,8 @@ test.describe("sitemap", () => {
   });
 
   test("every listed URL is reachable and indexable", async ({ page, request }) => {
+    // One test visits every sitemap URL; the default 30 s runs out on a loaded machine.
+    test.slow();
     const paths = sitemapPaths(await (await request.get("/sitemap.xml")).text());
     expect(paths.length).toBeGreaterThan(0);
 
@@ -157,6 +159,7 @@ test.describe("titles and descriptions", () => {
     page,
     request,
   }) => {
+    test.slow();
     const paths = sitemapPaths(await (await request.get("/sitemap.xml")).text());
     expect(paths.length).toBeGreaterThan(0);
 
