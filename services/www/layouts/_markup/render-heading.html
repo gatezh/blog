@@ -1,34 +1,30 @@
-{{- /* Headings, as Hugo renders them by default, with two additions for
-       reader-friendly posts (docs/writing-posts.md):
-
-       - A numbered h3, "### 1. Store money as integers", puts its number in its
-         own element, which hangs in the left margin on wide screens, so the
-         rule numbers form a column you can scan.
-       - A heading with the class `part`, "## Part 1: Behind the screen {.part}",
-         sets the words before the colon as a small kicker above the title.
-
-       The id, the text the contents and fragments use, and every other heading
-       are unchanged. */ -}}
+{{- /* Headings as Hugo renders them, plus two conventions read from the text
+       (docs/writing-posts.md):
+       - "### 1. Store money as integers": the number gets its own span, hung in
+         the margin on wide screens.
+       - "## Part 1: Behind the screen": class "part", with "Part 1" as a kicker. */ -}}
 {{- $text := .Text }}
 {{- $lead := "" }}
 {{- $leadClass := "" }}
+{{- $class := .Attributes.class | default "" }}
 {{- if eq .Level 3 }}
 	{{- with findRESubmatch `^(\d+)\.\s+(.+)$` .Text 1 }}
 		{{- $lead = index (index . 0) 1 }}
 		{{- $text = index (index . 0) 2 }}
 		{{- $leadClass = "rule-num" }}
 	{{- end }}
-{{- end }}
-{{- if in (strings.Split (.Attributes.class | default "") " ") "part" }}
-	{{- with findRESubmatch `^([^:]+):\s+(.+)$` .Text 1 }}
+{{- else if eq .Level 2 }}
+	{{- with findRESubmatch `^(Part \d+):\s+(.+)$` .Text 1 }}
 		{{- $lead = index (index . 0) 1 }}
 		{{- $text = index (index . 0) 2 }}
 		{{- $leadClass = "part-kicker" }}
+		{{- $class = trim (printf "%s part" $class) " " }}
 	{{- end }}
 {{- end -}}
 <h{{ .Level }} id="{{ .Anchor }}"
+	{{- with $class }} class="{{ . }}"{{ end }}
 	{{- range $k, $v := .Attributes }}
-		{{- if ne $k "id" }} {{ $k }}="{{ $v }}"{{ end }}
+		{{- if not (in (slice "id" "class") $k) }} {{ $k }}="{{ $v }}"{{ end }}
 	{{- end }}>
 	{{- with $lead }}<span class="{{ $leadClass }}">{{ . }}</span> {{ end }}{{ $text | safeHTML -}}
 	</h{{ .Level }}>

@@ -19,8 +19,8 @@ test.describe("Reader-friendly post", () => {
     for (const href of await rules.evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
       await expect(page.locator(`h3[id="${href?.slice(1)}"] .rule-num`)).toHaveCount(1);
     }
-    // And each rule heading carries its one-line rule.
-    await expect(page.locator("h3:has(.rule-num) + .rule-line")).toHaveCount(14);
+    // A part opener is read from its text, like the rule numbers.
+    await expect(page.locator("h2.part .part-kicker")).toHaveText(["Part 1", "Part 2"]);
   });
 
   test("closes each rule with what the user gets, as a passing check", async ({ page }) => {
@@ -127,10 +127,10 @@ test.describe("Reader-friendly post", () => {
     );
   });
 
-  test("gives the Markdown copy the text without the page's styling marks", async ({ request }) => {
+  test("gives the Markdown copy and llms-full.txt the text as written", async ({ request }) => {
     const md = await (await request.get(`${POST}index.md`)).text();
-    expect(md).not.toMatch(/\{\.[a-z-]+\}/);
-    expect(md).toContain("## Part 1: Behind the screen\n");
+    const full = await (await request.get("/llms-full.txt")).text();
+    for (const text of [md, full]) expect(text).toContain("## Part 1: Behind the screen\n");
     expect(md).toContain("1. [Store money as integers](#1-store-money-as-integers)");
     expect(md).toContain("Math.floor(4.35 * 100)  // 434, from 434.99999999999994");
     expect(md).toContain("```diff");

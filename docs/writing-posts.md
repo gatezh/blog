@@ -98,8 +98,8 @@ script.
 | Component          | Markdown                                                                                          | On the page                                                                                                                      | In the Markdown copy and feeds                        |
 | ------------------ | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Rule heading       | `### 1. Store money as integers`                                                                  | The number hangs in the margin on wide screens (`render-heading.html`)                                                           | The heading as written                                |
-| Rule line          | A paragraph under the heading, then `{.rule-line}` on the next line                               | Bold, with a dashed rule under it                                                                                                | The paragraph, without the attribute                  |
-| Part opener        | `## Part 1: Behind the screen {.part}`, then a paragraph with `{.part-lede}`                      | "Part 1" as a small kicker over the title, a heavy rule above                                                                    | The heading and paragraph as written                  |
+| Rule line          | The first paragraph under a rule heading                                                          | Bold, with a dashed rule under it                                                                                                | The paragraph as written                              |
+| Part opener        | `## Part 1: Behind the screen`, then a paragraph                                                  | "Part 1" as a small kicker over the title, a heavy rule above                                                                    | The heading and paragraph as written                  |
 | Rules up front     | `{{< tldr >}}` after the introduction                                                             | The numbered rules as `tldr` output, linked; replaces the plain contents                                                         | A numbered list of links                              |
 | What the user gets | `> [!gets] What the user gets`                                                                    | A tick, the label run into the sentence, on a green tint                                                                         | The blockquote alert as written                       |
 | Guess the outputs  | `{{< guess hl="3" >}}`, a fenced block with each result after `//`, then a note, `{{< /guess >}}` | Results hidden under "?" until "Show the results"; the line `hl` highlights; the note slides open. CSS only                      | The code with its results, then the note              |
@@ -109,7 +109,8 @@ script.
 | Reading rail       | `toc: true` in the front matter                                                                   | The contents beside the text on screens 82rem and wider, the current section marked; a progress line on top                      | Nothing                                               |
 
 Raw HTML stays off in Markdown (`unsafe: false`), so every component is a
-shortcode, a render hook or a Markdown attribute. A new widget is a partial
+shortcode or a render hook, and rule headings and part openers are read from
+their text: no Markdown attributes, so nothing needs stripping from the copies. A new widget is a partial
 and a script; its partial renders the starting state on the server, so the page
 reads correctly before the script runs, and its rows never change in number.
 

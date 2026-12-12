@@ -16,5 +16,6 @@ Read `docs/writing-posts.md` before drafting or restructuring a post. In short:
 - Figures come from the post's demo (`services/www/figures/<post>/`), readable
   on a phone; text diagrams are at most ~38 characters wide.
 - No decorative hero images; the share image is the post's most telling figure.
-- Components (`tldr`, `guess`, `widget`, `checklist`, diff blocks, `{.rule-line}`,
-  `{.part}`) each have a Markdown and feed fallback; keep them working.
+- Components (`tldr`, `guess`, `widget`, `checklist`, diff blocks, rule headings
+  `### 1. …`, part openers `## Part 1: …`) each have a Markdown and feed
+  fallback; keep them working. No Markdown attributes: they would leak into the copies.

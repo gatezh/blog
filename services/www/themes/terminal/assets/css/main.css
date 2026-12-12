@@ -1600,12 +1600,8 @@
   }
 
   /* -------------------------------------------------------------------------
-     Opening and closing: the contents and the phone menu slide open and shut
-     instead of snapping, so nothing below them jumps. Each panel animates its
-     one grid row between 0fr and 1fr, around an inner box that clips. The
-     contents use the native <details> (::details-content); the menu animates
-     out of [hidden] with @starting-style and allow-discrete. Browsers without
-     these snap, as before.
+     The contents and the phone menu slide (a 0fr→1fr grid row) instead of
+     snapping, so nothing below them jumps. Older browsers snap.
      ------------------------------------------------------------------------- */
   .toc details::details-content {
     display: grid;
@@ -1655,15 +1651,12 @@
   }
 
   /* -------------------------------------------------------------------------
-     Reader-friendly posts (docs/writing-posts.md). Each rule has a skim layer
-     (numbered heading, rule line), at most one example that stands out, and
-     its payoff ("What the user gets"). Nothing a reader does makes the page
-     jump: reveals crossfade in place or slide open.
+     Reader-friendly posts (docs/writing-posts.md). Nothing a reader does
+     moves the page: reveals crossfade in place or slide open.
      ------------------------------------------------------------------------- */
 
-  /* Rule headings. Where there is room, the number hangs in the left margin,
-     so the numbers form a column; the rule line under the heading is the
-     instruction itself. */
+  /* Rule headings ("### 1. …"): the number hangs in the margin where there is
+     room. The paragraph right under one is its rule line. */
   .prose .rule-num {
     color: var(--color-terminal-accent);
   }
@@ -1683,7 +1676,7 @@
     }
   }
 
-  .prose h3:has(+ .rule-line) {
+  .prose h3:has(> .rule-num) {
     font-size: 1.375rem;
     margin-bottom: 0.4em;
 
@@ -1692,7 +1685,7 @@
     }
   }
 
-  .prose .rule-line {
+  .prose h3:has(> .rule-num) + p {
     font-size: 1rem;
     font-weight: 600;
     padding-bottom: 0.6em;
@@ -1700,7 +1693,7 @@
     border-bottom: 1px dashed var(--color-terminal-border);
   }
 
-  /* Part openers: "## Part 1: Behind the screen {.part}", then a lede. */
+  /* Part openers ("## Part 1: …") and the paragraph under them. */
   .prose h2.part {
     margin: 3.5em 0 0.4em;
     padding-top: 1.25rem;
@@ -1720,7 +1713,7 @@
     color: var(--color-terminal-muted);
   }
 
-  .prose .part-lede {
+  .prose h2.part + p {
     max-width: 34rem;
     color: var(--color-terminal-muted);
   }
@@ -2256,7 +2249,7 @@
      costs no download. Headings, code, figures and chrome stay mono; only the
      article's own paragraphs, lists and tables change, and the prose inside
      the components. */
-  .body-proportional .article-content > :is(p:not(.rule-line), ul, ol, table),
+  .body-proportional .article-content > :is(p:not(h3:has(> .rule-num) + p), ul, ol, table),
   .body-proportional .callout-gets p,
   .body-proportional .guess-note,
   .body-proportional .checklist li,
@@ -2264,7 +2257,7 @@
     font-family: var(--font-reading);
   }
 
-  .body-proportional .article-content > :is(p:not(.rule-line), ul, ol),
+  .body-proportional .article-content > :is(p:not(h3:has(> .rule-num) + p), ul, ol),
   .body-proportional .callout-gets p,
   .body-proportional .guess-note p,
   .body-proportional .checklist li {

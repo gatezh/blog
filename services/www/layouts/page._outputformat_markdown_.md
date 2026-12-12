@@ -22,7 +22,4 @@
 {{- if .Params.updated }}
 *Updated: {{ .Lastmod.Format "January 2, 2006" }}*
 {{ end }}
-{{- /* Markdown attributes (`{.rule-line}` under a paragraph, `{.part}` after a
-       heading; hugo.yaml parser.attribute) style the HTML page and mean
-       nothing to a reader of the Markdown, so they are dropped here. */}}
-{{ .RenderShortcodes | replaceRE `(?m)^\{[.#][^}\n]*\}\n` "" | replaceRE `(?m) \{[.#][^}\n]*\}$` "" }}
+{{ .RenderShortcodes }}
