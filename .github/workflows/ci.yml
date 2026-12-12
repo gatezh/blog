@@ -62,6 +62,10 @@ jobs:
       - name: Test the pre-push hook
         run: bash .githooks/protect-master.test.sh
 
+      # A fake gh on PATH; needs bash, git and jq.
+      - name: Test the green-PR Stop hook
+        run: bash .claude/hooks/require-green-pr.test.sh
+
       - uses: $/.github/actions/setup
 
       # `check` is lint + actionlint + format + hugo-format + typecheck +

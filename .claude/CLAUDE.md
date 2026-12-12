@@ -25,6 +25,8 @@
   `git … --no-verify`, and `gh pr merge` asks. It is skipped by `--no-verify` outside
   Claude Code, a `core.hooksPath` override, or a checkout without `.githooks/` or where
   `bun install` never ran.
+- A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
+  a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
 
 ## Pre-Completion Checks
 Before finishing any feature or change, **ALWAYS run verification**:
