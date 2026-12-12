@@ -65,8 +65,12 @@ directory = page path" rule applies to *directories*; do not "fix" these into
 
 ## Build notes
 
-- `hugo.yaml` sets `security.node.permissions.allowRead: ["*"]`. Hugo v0.161+
-  runs Tailwind under `node --permission`, and this monorepo hoists
-  `node_modules` above the Hugo root. Removing it breaks the build.
+- `hugo.yaml` sets `security.node.permissions.allowRead: [".", "../../node_modules"]`.
+  Hugo v0.161+ runs Tailwind under `node --permission`, and this monorepo hoists
+  `node_modules` to the repo root; without that entry the build fails with
+  "Access to this API has been restricted".
+- `security.exec.allow` replaces Hugo's default list, so it must keep
+  `^tailwindcss$` (dropped from the defaults in 0.165) and `^git$`
+  (`enableGitInfo`). A new external tool Hugo runs needs its own entry.
 - Hugo templates are formatted by `gotmplfmt` (`bun run format:hugo`), not
   oxfmt — oxfmt would mangle Go template syntax and is configured to skip them.

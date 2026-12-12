@@ -142,17 +142,32 @@ related:
     - name: date
       weight: 10
 
-# Hugo v0.161+ runs Node tools (Tailwind) under `node --permission`, defaulting
-# allowRead to ["."] — the Hugo project root, services/www. This is a bun
-# monorepo with node_modules hoisted one directory above, and Hugo passes
-# allowRead straight through to Node's --allow-fs-read, which requires absolute
-# paths; relative entries like ".." silently no-op. "*" is the documented escape
-# hatch for monorepos that hoist dependencies outside the Hugo project root.
+# Hugo v0.161+ runs Node tools (Tailwind) under `node --permission` and
+# defaults allowRead to ["."], the Hugo project root (services/www). Bun hoists
+# this monorepo's node_modules to the repo root, so it is listed too; Hugo
+# resolves relative entries against the project root before handing them to
+# Node. Setting the key replaces the default, so "." is restated.
+#
+# Hugo 0.165 drops tailwindcss from the default exec allowlist
+# (gohugoio/hugo#15178), and setting `allow` replaces the defaults rather than
+# extending them. This list is the 0.165 defaults, the older ones (^npx$ for
+# Hugo before 0.161, sass-embedded before 0.165) and ^tailwindcss$, so it holds
+# on the pinned Hugo and after a bump. ^git$ is what enableGitInfo runs.
 security:
+  exec:
+    allow:
+      - "^(dart-)?sass(-embedded)?$"
+      - "^go$"
+      - "^git$"
+      - "^node$"
+      - "^npx$"
+      - "^postcss$"
+      - "^tailwindcss$"
   node:
     permissions:
       allowRead:
-        - "*"
+        - "."
+        - "../../node_modules"
 
 # Build configuration for Tailwind CSS v4
 build:
