@@ -151,9 +151,9 @@ related:
 #
 # Hugo 0.165 drops tailwindcss from the default exec allowlist
 # (gohugoio/hugo#15178), and setting `allow` replaces the defaults rather than
-# extending them. This list is the 0.165 defaults, the older ones (^npx$ for
-# Hugo before 0.161, sass-embedded before 0.165) and ^tailwindcss$, so it holds
-# on the pinned Hugo and after a bump. ^git$ is what enableGitInfo runs.
+# extending them. This list is the 0.165 defaults, sass-embedded (a default
+# before 0.165) and ^tailwindcss$, so it holds on the pinned Hugo and after a
+# bump. ^git$ is what enableGitInfo runs.
 security:
   exec:
     allow:
@@ -161,7 +161,6 @@ security:
       - "^go$"
       - "^git$"
       - "^node$"
-      - "^npx$"
       - "^postcss$"
       - "^tailwindcss$"
   node:
