@@ -69,6 +69,10 @@ jobs:
       - name: Test the green-PR Stop hook
         run: bash .claude/hooks/require-green-pr.test.sh
 
+      # Table test of the deploys' preflight check; needs only bash.
+      - name: Test the deploy configuration check
+        run: bash .github/actions/check-deploy-config/check.test.sh
+
       - uses: $/.github/actions/setup
 
       # Builds the site with sentinel values and fails when one reaches a

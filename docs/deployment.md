@@ -256,8 +256,11 @@ the repo-root `.env.local` (copy `.env.example`).
 | `ALLOWED_ORIGIN`               | api Worker CORS — **required**                    | `https://staging-www.gatezh.com`  | `https://gatezh.com`             |
 | `CLOUDFLARE_ZERO_CLIENT_ID`    | staging verify, only behind Access                | optional                          | —                                |
 
-A deploy **fails** without `HUGO_BASEURL` (every URL would be localhost) or
-`ALLOWED_ORIGIN` (every request would fail CORS). Everything else is optional.
+A deploy **fails** in `preflight`, before CI or anything else runs, without
+`HUGO_BASEURL` (every URL would be localhost) or `ALLOWED_ORIGIN` (every
+request would fail CORS), and when `ALLOWED_ORIGIN` or `HUGO_PARAMS_APIURL` is
+not a bare origin (a path or a trailing slash breaks CORS or the form's POST).
+Everything else is optional.
 Should a Worker ever run without `ALLOWED_ORIGIN` anyway, it answers every
 request with `503 {"code": "CONFIG_ERROR"}` (the missing name goes to its log),
 so `go-live`'s check of `GET /` fails instead of the contact form failing later.
@@ -274,14 +277,18 @@ so `go-live`'s check of `GET /` fails instead of the contact form failing later.
 | `HUGO_PARAMS_POSTHOGAPIHOST`    | PostHog reverse proxy URL, production only    | a secret to keep it off blocklists; see docs/posthog.md |
 | `CLOUDFLARE_ZERO_CLIENT_SECRET` | staging verify, only behind Access            | optional                                                |
 
-The Worker degrades one feature at a time, and each api deploy reports what is
-missing (`.github/actions/check-deploy-config`) instead of failing:
+The Worker degrades one feature at a time, and each deploy's `preflight`
+(`.github/actions/check-deploy-config/check.sh`, tested by `check.test.sh` in
+CI) reports what is missing:
 
 - Contact form needs `RESEND_API_KEY` + `TO_EMAIL` + `FROM_EMAIL`. Without all
-  three, `POST /` returns 503.
+  three, `POST /` returns 503. A warning, not a failure.
 - Bot gate needs `TURNSTILE_SECRET_KEY` + `HUGO_PARAMS_TURNSTILESITEKEY`. **Set
-  both or neither** — half a bot gate either accepts submissions unverified or
-  rejects every one.
+  both or neither**: half a bot gate either accepts submissions unverified or
+  rejects every one, so the deploy fails. It also fails on one of Cloudflare's
+  [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/),
+  which always pass. The check sees only whether the secret is set and whether
+  it ends like a test key, never its value.
 
 The rate limit is not configuration: `services/api/wrangler.jsonc` declares it
 (5 `POST`s a minute per client IP, then 429), in both environments, and it is
@@ -476,7 +483,8 @@ Check the Resend dashboard, that `FROM_EMAIL` is on `notify.gatezh.com`, that
 the environment's API key may send from that domain, and the api Worker's logs
 for Resend errors.
 
-### Build fails with "Set HUGO_BASEURL"
+### Deploy fails with "HUGO_BASEURL not set"
 
-The deploy job's environment has no `HUGO_BASEURL`. Add it — see the variables
+The deploy's environment has no `HUGO_BASEURL`, so `preflight` stopped it (the
+build would also refuse with "Set HUGO_BASEURL"). Add it — see the variables
 table above.

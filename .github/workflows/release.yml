@@ -66,12 +66,15 @@ jobs:
           environment: production
         env:
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
+          HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
           HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
           HAS_TO_EMAIL: ${{ secrets.TO_EMAIL != '' }}
           HAS_FROM_EMAIL: ${{ secrets.FROM_EMAIL != '' }}
           HAS_TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY != '' }}
+          # A flag, never the value: Cloudflare's test secrets end like this.
+          TURNSTILE_SECRET_IS_TEST_KEY: ${{ endsWith(secrets.TURNSTILE_SECRET_KEY, 'x0000000000000000000000000000000AA') }}
 
       # A dead reverse proxy drops every event, so a release stops here. A
       # redeploy (a rollback) only warns.
