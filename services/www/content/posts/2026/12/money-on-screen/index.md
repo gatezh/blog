@@ -54,7 +54,7 @@ The smallest unit depends on the currency: the yen has no minor unit, and the Ku
 It pays to store a finer unit than people type. If a form takes prices in whole cents today, store them in a finer unit anyway, because loosening a validation rule later is a one-line change and changing the unit of a live money column is a migration.
 
 > [!gets] What the user gets
-> The amount they typed is the amount that was saved, and it comes back to the cent every time.
+> the amount they typed is the amount that was saved, and it comes back to the cent every time.
 
 ### 2. Parse typed text without a float
 
@@ -70,7 +70,7 @@ Split the typed text at the point, and round on the first digit you drop.
 Multiply in `BigInt` or a decimal library once products can pass 2⁵³ (9,007,199,254,740,991), which happens sooner than it sounds when a quantity meets a price in millionths and a couple of percentage factors.
 
 > [!gets] What the user gets
-> Rounding that agrees with the one they would do on paper.
+> rounding that agrees with the one they would do on paper.
 
 ### 3. Round once, in a place you chose
 
@@ -85,7 +85,7 @@ The same rule decides how to split an amount. Try a total that doesn't divide ev
 Work out the shares in whole cents, then hand the leftover cents out one at a time, in an order the person can predict (the first person, or the largest share). Loan schedules work the same way: the last payment absorbs the difference, and the schedule says so.
 
 > [!gets] What the user gets
-> Lines and shares that add up to the total, which they can check with a calculator.
+> lines and shares that add up to the total, which they can check with a calculator.
 
 ### 4. Keep one copy of each calculation
 
@@ -96,7 +96,7 @@ When the list of invoices sums its totals in SQL and the invoice page sums them 
 Check what your database does at its limits too. SQLite turns an integer multiplication that overflows into a floating-point number, and its `SUM()` fails outright past 2⁶³. Cap the inputs (the largest quantity, the largest price) so that the biggest possible product still fits in 64 bits.
 
 > [!gets] What the user gets
-> The same number for the same thing on every screen.
+> the same number for the same thing on every screen.
 
 ### 5. Store "not set" apart from 0
 
@@ -105,7 +105,7 @@ Keep "not set" and a chosen value as states of their own, never a copied default
 A budget with no limit and a budget with a $0 limit are opposite instructions. A payment amount the user never touched should follow the statement balance, and one they typed should stay where they put it. Store the absence as its own state (`null`) and an override as a value the user chose, and never copy a default into the field when saving. A copied default freezes a number nobody chose, and afterwards nothing can tell it apart from a deliberate one.
 
 > [!gets] What the user gets
-> Settings that mean what they set, and amounts that follow the balance until they decide otherwise.
+> settings that mean what they set, and amounts that follow the balance until they decide otherwise.
 
 ## Part 2: On the screen
 
@@ -122,7 +122,7 @@ In most text fonts a 1 is narrower than an 8, so the width of an amount depends 
 With tabular digits every comma and decimal point lines up, so the width of a figure tells you its size before you read it. That matters most where figures stack: a statement, an invoice's lines, a summary.
 
 > [!gets] What the user gets
-> The large amounts stand out from the small ones at a glance, and two figures can be compared digit by digit.
+> the large amounts stand out from the small ones at a glance, and two figures can be compared digit by digit.
 
 ### 7. Let the cents step back
 
@@ -144,7 +144,7 @@ The details decide whether this helps or hurts:
 8. A figure that is a warning, like a line that came to $0, keeps its cents in the warning colour.
 
 > [!gets] What the user gets
-> The part of the number that matters for a decision reads first, and the exact amount is still there.
+> the part of the number that matters for a decision reads first, and the exact amount is still there.
 
 ### 8. Show what an edit changed
 
@@ -157,7 +157,7 @@ Change one quantity on an invoice and the line amount, subtotal, discount, tax, 
 Comparing the text on screen keeps the tint honest: "10% of subtotal" was worked out again and came out the same, so it stays plain. I hold the colour for a second and fade it over a second and a half. A tint that starts fading at once is gone before the eye travels from the field to the total. It's a change of background colour with no movement, so it reads the same with reduced motion turned on, and it ends well within the 5 seconds after which WCAG 2.2.2 asks for a way to stop content that changes by itself.
 
 > [!gets] What the user gets
-> The consequences of their change, shown to them, including the ones they didn't think to look for.
+> the consequences of their change, shown to them, including the ones they didn't think to look for.
 
 ### 9. Lay the summary out as a sum
 
@@ -168,7 +168,7 @@ Order a summary the way the arithmetic runs, and say what each percentage is a s
 Order a summary the way the arithmetic runs, give every adjustment its sign, and draw a rule above each figure that is a sum of the rows above it. A percentage goes under its amount and says what it is a share of: "5% of $1,332.36" lets the reader check the tax, and a bare "5%" beside a label reads as a setting someone typed. When a screen shows two ratios of the same amount over different bases, such as markup on cost and margin on price, each one needs to say its base, or people will compare them as if they were the same number.
 
 > [!gets] What the user gets
-> A summary they can check line by line.
+> a summary they can check line by line.
 
 ### 10. Show "not set" and 0 differently
 
@@ -181,7 +181,7 @@ The screen has to show the difference the data keeps. An empty limit says "No li
 {{< cfimage src="images/payment-amount.png" mobile="images/payment-amount-mobile.png" alt="Two copies of a card payment form. In the first, the amount field shows 1,842.16 in grey with 'Same as statement balance' under it. In the second, it holds 20.00 on an orange tint, with '15.00 below the minimum payment' and 'Set by you · Pay the statement balance' under it." caption="Left empty, the payment follows the statement balance. Typed, it stays, says how far it is below the minimum, and offers the balance back." >}}
 
 > [!gets] What the user gets
-> The app never mistakes "I haven't decided" for "zero", and they can always see which one they told it.
+> the app never mistakes "I haven't decided" for "zero", and they can always see which one they told it.
 
 ### 11. Point warnings at the missing figure
 
@@ -194,7 +194,7 @@ A line that comes to $0 almost always has a number missing, and an invoice with 
 A line whose figures are all set and that only rounds down to $0 gets no warning, because there is no field to point at.
 
 > [!gets] What the user gets
-> The reason for a strange figure, at the place they can fix it.
+> the reason for a strange figure, at the place they can fix it.
 
 ### 12. State the limit in the error
 
@@ -205,7 +205,7 @@ Say the limit in the error, and keep what they typed.
 "3,000.00 or less today" tells the person what to type next, where "Invalid amount" sends them looking for the limit. Keep what they typed in the field so they can correct it, keep every total on the last valid value while the field is wrong, and say that something needs fixing where the app would otherwise say "Saved".
 
 > [!gets] What the user gets
-> An error they can act on without leaving the form.
+> an error they can act on without leaving the form.
 
 ### 13. Put the unit in the label
 
@@ -220,7 +220,7 @@ In an estimating tool I built, that column's header reads "OT +%": the unit, and
 Units and currency signs belong in the label for one more reason: inside the field they become text that people select, delete and type around, and that the app has to strip out again before it can read the number.
 
 > [!gets] What the user gets
-> They know what to type, and they can see what their number did.
+> they know what to type, and they can see what their number did.
 
 ### 14. Make typing a number predictable
 
@@ -231,7 +231,7 @@ Show the plain number while it is typed, and accept what people paste.
 When the cursor enters a money field, show the plain number with all of it selected, and format it again when the cursor leaves. A field that keeps "0.00" while someone clicks into it ends up holding "10.00" or "0.001". Accept the thousands commas and the currency sign people paste, refuse a decimal in a whole-number field with a message instead of rounding it away, and let Escape put back what the field held before.
 
 > [!gets] What the user gets
-> The number they meant to type, on the first try.
+> the number they meant to type, on the first try.
 
 ## The checklist
 
