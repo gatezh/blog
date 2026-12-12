@@ -261,6 +261,10 @@ A deploy **fails** in `preflight`, before CI or anything else runs, without
 request would fail CORS), and when `ALLOWED_ORIGIN` or `HUGO_PARAMS_APIURL` is
 not a bare origin (a path or a trailing slash breaks CORS or the form's POST).
 Everything else is optional.
+Without the repository variable `CLOUDFLARE_ACCOUNT_ID` (a fork, a fresh copy),
+the staging workflow skips every job instead of failing; it must stay a
+repository variable, because a job-level `if` cannot read an environment's.
+The manual Release workflow has no such guard: it fails loudly.
 Should a Worker ever run without `ALLOWED_ORIGIN` anyway, it answers every
 request with `503 {"code": "CONFIG_ERROR"}` (the missing name goes to its log),
 so `go-live`'s check of `GET /` fails instead of the contact form failing later.

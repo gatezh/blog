@@ -37,7 +37,14 @@ defaults:
 jobs:
   # Before CI or anything else: the deploy configuration, and whether a pull
   # request run already tested this exact tree.
+  #
+  # Forks and fresh copies have no Cloudflare account configured: every job
+  # skips instead of failing. A job-level `if` runs before `environment:`
+  # applies, so this reads the repository-level variable, never a secret.
+  # Jobs that need this one skip with it; those whose `if` uses `!cancelled()`
+  # repeat the guard, since a status function opts out of that implicit skip.
   preflight:
+    if: vars.CLOUDFLARE_ACCOUNT_ID != ''
     # bash, jq and gh only: the single-CPU runner is enough (15-minute cap).
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -102,7 +109,7 @@ jobs:
     needs: [preflight, ci]
     # After CI passed, or was skipped by preflight; never when preflight failed.
     if: >-
-      ${{ !cancelled() && needs.preflight.result == 'success'
+      ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' && !cancelled() && needs.preflight.result == 'success'
         && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.preflight.outputs.run != '')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -157,7 +164,7 @@ jobs:
   # no traffic, then go-live promotes both. See the comment above `upload` there.
   upload:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' && !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -243,7 +250,7 @@ jobs:
   go-live:
     needs: [build, upload]
     # Stated outright: a skipped ci above would otherwise skip this job too.
-    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    if: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' && !cancelled() && needs.upload.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
