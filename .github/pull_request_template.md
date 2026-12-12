@@ -34,7 +34,6 @@ Delete this section if there's nothing to add.
 
 <!-- The same gate CI runs (.github/workflows/ci.yml). Tick only what you actually ran. -->
 
-- [ ] `bun run check` (lint + actionlint + format + typecheck + build + dedupe) passes
+- [ ] `bun run check` (lint + actionlint + format + typecheck + build + dedupe + hook, preflight and client-config tests) passes
 - [ ] `bun run test` (go-live action, API unit and Playwright tests) passes
-- [ ] Hook tests pass (hook changes): `bash .githooks/protect-master.test.sh`, `bash .claude/hooks/require-green-pr.test.sh`
 - [ ] Verified the change in the running site (`bun run dev`) where applicable

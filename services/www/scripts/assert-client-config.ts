@@ -5,7 +5,7 @@
 // browser then gets it with literal quotes, an API base turns into a path on
 // the site's own origin, an analytics key is rejected, and nothing fails.
 // Here every such value travels in a data-* attribute (no second escaping
-// pass), and this check keeps it that way. Run by ci.yml's lint job, or:
+// pass), and this check keeps it that way. Run by `bun run check`, or:
 //
 //   bun services/www/scripts/assert-client-config.ts
 //

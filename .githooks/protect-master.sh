@@ -4,7 +4,7 @@
 # master is the server-side guard.
 # git passes one "<local ref> <local sha> <remote ref> <remote sha>" line per ref
 # pushed on stdin, so every way of typing the push is covered.
-# Tests: protect-master.test.sh (also run in CI).
+# Tests: protect-master.test.sh (run by `bun run check`).
 set -uo pipefail
 
 while read -r _ _ remote_ref _; do

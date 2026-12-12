@@ -62,8 +62,8 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
   when a job has checked out an older tag. `go-live`'s logic is
   `go-live/go-live.sh`, tested by `go-live.test.ts` (`bun run test:deploy`,
   part of `bun run test`) against stubbed wrangler and curl, and
-  `check-deploy-config`'s is `check.sh`, tested by `check.test.sh` (CI's lint
-  job); change the shared deploy steps there, not in the workflows.
+  `check-deploy-config`'s is `check.sh`, tested by `check.test.sh` (`bun run
+  check`); change the shared deploy steps there, not in the workflows.
 - Only the Release workflow's tagging job gets `contents: write`; every
   checkout sets `persist-credentials: false`.
 

@@ -2,7 +2,7 @@
 # The deploy configuration check (action.yml runs it). Reads the environment's
 # variables as they are and each secret only as HAS_<NAME> "true"/"false", so
 # no secret value ever reaches it. Every rule runs, then it fails once, so one
-# run lists every problem. Tested by check.test.sh (CI's lint job).
+# run lists every problem. Tested by check.test.sh (`bun run check`).
 set -uo pipefail
 
 ENVIRONMENT="${ENVIRONMENT:-deploy}"

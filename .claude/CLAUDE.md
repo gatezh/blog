@@ -39,8 +39,9 @@
 ## Pre-Completion Checks
 Before finishing any feature or change, **ALWAYS run verification**:
 - `bun run check` from root — lint, workflow lint (actionlint), format, Hugo
-  template format, typecheck, production build and `bun dedupe --check` (no
-  removable duplicate in `bun.lock`). This is the exact gate CI runs; running the individual
+  template format, typecheck, production build, `bun dedupe --check` (no
+  removable duplicate in `bun.lock`) and `check:extra` (the git-hook and deploy
+  preflight table tests, and the client-config assertion). This is the exact gate CI runs; running the individual
   commands instead misses the format checks and ships a red build.
 - `bun run test` from root — the go-live action tests, API tests (Bun and workerd) and
   the Playwright suite.

@@ -61,30 +61,16 @@ jobs:
           # Once expired, the deploy just runs CI.
           retention-days: 30
 
-      # Real pushes to a local bare repo; needs only bash and git.
-      - name: Test the pre-push hook
-        run: bash .githooks/protect-master.test.sh
-
-      # A fake gh on PATH; needs bash, git and jq.
-      - name: Test the green-PR Stop hook
-        run: bash .claude/hooks/require-green-pr.test.sh
-
-      # Table test of the deploys' preflight check; needs only bash.
-      - name: Test the deploy configuration check
-        run: bash .github/actions/check-deploy-config/check.test.sh
-
       - uses: $/.github/actions/setup
 
-      # Builds the site with sentinel values and fails when one reaches a
-      # browser script altered (double-encoded); see the script's header.
-      - name: Assert client config renders verbatim
-        run: bun services/www/scripts/assert-client-config.ts
-
       # `check` is lint + actionlint + format + hugo-format + typecheck +
-      # build + dedupe check. The production build runs here, which is why
-      # there is no separate build job — adding one back would build the site
-      # twice per PR. actionlint also runs shellcheck (pinned in .mise.toml)
-      # on every `run:` block.
+      # build + dedupe check + `check:extra` (the hook and preflight table
+      # tests, which need bash, git and jq, and the client-config assertion).
+      # Everything runs through it, so a local `bun run check` is this exact
+      # gate. The production build runs here, which is why there is no
+      # separate build job — adding one back would build the site twice per
+      # PR. actionlint also runs shellcheck (pinned in .mise.toml) on every
+      # `run:` block.
       - name: Check
         run: bun run check
 

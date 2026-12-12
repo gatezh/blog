@@ -14,8 +14,8 @@ globs: services/www/**
   read them from `document.currentScript.dataset`. The CSP in the generated
   `_headers` allows no inline script. JSON-LD stays inline (it is data).
   Never `jsonify` or hand-quote such a value: it reaches the script with
-  literal quotes. `services/www/scripts/assert-client-config.ts` (CI's lint
-  job) builds with sentinels and fails on that; add a new attribute to its
+  literal quotes. `services/www/scripts/assert-client-config.ts` (`bun run
+  check`) builds with sentinels and fails on that; add a new attribute to its
   `CHECKS`.
 
 ## Layout structure (Hugo v0.146+)
