@@ -65,7 +65,8 @@ No click, tick or toggle makes content below it jump:
 ### 6. Figures come from demos
 
 Figures are screenshots of a small HTML demo kept next to the post's figures
-(`services/www/figures/<post>/demo.html`, rendered by `render.py`). They use
+(`services/www/figures/<post>/demo.html`, rendered by a `render.ts` beside it,
+run with Bun on macOS; see Money on Screen's). They use
 the blog's own look, with made-up names and figures. A figure is readable on a
 phone: a wide comparison gets a phone version (`mobile=` on `cfimage` and
 `video`) instead of shrinking. Never publish screenshots of a client's or an
