@@ -28,6 +28,12 @@
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
 
+## Pull Requests
+- Title: a Conventional Commit summary. The description follows
+  `.github/pull_request_template.md` (What / Why / Changes / Notes / Verification):
+  concise, intent and impact, never a restated diff. Tick a Verification box only for a
+  command actually run.
+
 ## Pre-Completion Checks
 Before finishing any feature or change, **ALWAYS run verification**:
 - `bun run check` from root — lint, workflow lint (actionlint), format, Hugo
