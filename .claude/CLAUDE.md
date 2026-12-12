@@ -27,6 +27,9 @@
   `git … --no-verify`, and `gh pr merge` asks. It is skipped by `--no-verify` outside
   Claude Code, a `core.hooksPath` override, or a checkout without `.githooks/` or where
   `bun install` never ran.
+- Once `master` has its ruleset (docs/deployment.md, "Claude Code", step 1), every merge
+  uses the admin bypass: `gh pr merge --admin`, or for a stack (which `gh stack merge`
+  cannot bypass) `gh api -X PUT repos/gatezh/blog/pulls/<N>/merge-async -F bypass_rules=true -f merge_method=merge`.
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
 

@@ -473,7 +473,10 @@ steps 2 and 3 are done:
    requests only**. Requiring a pull request alone is not enough: the
    action's token can open and merge one itself, and a push to `master`
    deploys staging. Your own merges then take the bypass checkbox, or
-   `gh pr merge --admin`. Also move `CLOUDFLARE_API_TOKEN` into
+   `gh pr merge --admin`. `gh stack merge` cannot bypass rules, so merge a
+   stack's top PR with
+   `gh api -X PUT repos/gatezh/blog/pulls/<N>/merge-async -F bypass_rules=true -f merge_method=merge`,
+   or the merge box's bypass option. Also move `CLOUDFLARE_API_TOKEN` into
    the environments first (see [Cloudflare API token](#cloudflare-api-token)).
 2. The Claude GitHub App is installed on the repository
    (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
