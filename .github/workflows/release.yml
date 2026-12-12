@@ -6,11 +6,9 @@ run-name: "${{ inputs.action == 'create' && format('Release ({0})', inputs.bump)
 # a revert commit. For an instant rollback without a rebuild, see "Rolling back"
 # in docs/deployment.md.
 #
-# NOTE: this deploys under the CURRENT Worker names (gatezh-com,
-# gatezh-com-email-worker) using the top-level wrangler config. There is
-# deliberately no `production` env block — adding one renames the deployed
-# Workers and orphans the live ones. See "Remaining: rename the Workers" in
-# docs/deployment.md.
+# Every wrangler call names `--env production`, whose block in each
+# wrangler.jsonc keeps the historical Worker names (gatezh-com,
+# gatezh-com-email-worker); the top level is a local-only placeholder.
 on:
   workflow_dispatch:
     inputs:
@@ -68,12 +66,15 @@ jobs:
           environment: production
         env:
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
+          HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
           HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
           HAS_TO_EMAIL: ${{ secrets.TO_EMAIL != '' }}
           HAS_FROM_EMAIL: ${{ secrets.FROM_EMAIL != '' }}
           HAS_TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY != '' }}
+          # A flag, never the value: Cloudflare's test secrets end like this.
+          TURNSTILE_SECRET_IS_TEST_KEY: ${{ endsWith(secrets.TURNSTILE_SECRET_KEY, 'x0000000000000000000000000000000AA') }}
 
       # A dead reverse proxy drops every event, so a release stops here. A
       # redeploy (a rollback) only warns.
@@ -142,6 +143,11 @@ jobs:
             # A tag can point anywhere; production only ships commits on master.
             git merge-base --is-ancestor "${sha}" HEAD \
               || { echo "::error::v${version} (${sha}) is not on master"; exit 1; }
+            # Older tags deploy production from the top-level config, which this
+            # workflow no longer targets: their upload would go to a Worker that
+            # does not exist. Stop before anything runs.
+            grep -q '"production"[[:space:]]*:' <(git show "${sha}:services/api/wrangler.jsonc") \
+              || { echo "::error::v${version} predates the production env in wrangler.jsonc; roll back to it from the dashboard (docs/deployment.md, Rolling back)"; exit 1; }
             echo "Redeploying v${version} (${sha})"
             echo "version=${version}" >> "$GITHUB_OUTPUT"
             echo "commit_sha=${sha}" >> "$GITHUB_OUTPUT"
@@ -178,8 +184,8 @@ jobs:
           echo "version=${next}" >> "$GITHUB_OUTPUT"
           echo "commit_sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
-  # Production changes in two phases. `upload` builds both services and
-  # uploads each as a new Worker version that serves no traffic. Only when both
+  # Production changes in two phases. `upload` uploads the built site and the
+  # api each as a new Worker version that serves no traffic. Only when both
   # uploads succeed does `go-live` switch both Workers to them. A failed upload
   # leaves production exactly as it was.
   # https://developers.cloudflare.com/workers/configuration/versions-and-deployments/
@@ -187,31 +193,29 @@ jobs:
   # Wrangler runs directly, not through cloudflare/wrangler-action: the action
   # only adds `--var` to commands that start with `deploy`, and the version id
   # comes from Wrangler's own machine-readable output (WRANGLER_OUTPUT_FILE_PATH).
-  # `--env=""` names the top-level config explicitly: production has no env
-  # block (see the NOTE at the top).
-  upload:
+  #
+  # www is built in a job of its own that never references the Cloudflare
+  # token: the build runs third-party npm code (Tailwind, Hugo's Node
+  # tooling), and anything it changed in node_modules would otherwise run
+  # beside the token when a later step calls wrangler. A step-scoped token is
+  # only hygiene, not isolation (docs/deployment.md, "Cloudflare API token").
+  build:
     needs: release
     # Stated outright: only the release job's result matters here, not that
     # ci was skipped on a redeploy.
     if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # For the build variables and the PostHog proxy secret only.
     environment:
       name: production
       deployment: false
     outputs:
-      www_version: ${{ steps.www.outputs.version_id }}
-      api_version: ${{ steps.api.outputs.version_id }}
       # Names this build of www; go-live waits for it. A redeploy of the live
       # tag builds the same commit, so the commit cannot tell the staged
-      # version from the live one; this can.
+      # version from the live one; this can. Set here, where the build stamps
+      # it, so a re-run of upload or go-live alone still names it.
       build_id: ${{ github.run_id }}-${{ github.run_attempt }}
-    # The Cloudflare token is on the two upload steps only, not the job:
-    # setup (bun ci) and the Hugo build run third-party npm code, which has
-    # no reason to see it.
-    env:
-      VERSION: ${{ needs.release.outputs.version }}
-      COMMIT_SHA: ${{ needs.release.outputs.commit_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -243,6 +247,49 @@ jobs:
           [ -n "${HUGO_PARAMS_POSTHOGAPIHOST}" ] || unset HUGO_PARAMS_POSTHOGAPIHOST
           bun run --cwd services/www build
 
+      - name: Hand the site to upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: www-public
+          path: services/www/public
+          if-no-files-found: error
+          # "Re-run all jobs" builds and uploads it again.
+          overwrite: true
+          # Long enough to re-run a failed upload; go-live never needs it.
+          retention-days: 3
+          # Off by default: a future static/.well-known/ would ship without it.
+          include-hidden-files: true
+
+  upload:
+    needs: [release, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      deployment: false
+    outputs:
+      www_version: ${{ steps.www.outputs.version_id }}
+      api_version: ${{ steps.api.outputs.version_id }}
+    # The Cloudflare token is on the two upload steps only, not the job:
+    # setup (bun ci) runs third-party npm code, which has no reason to see it.
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      COMMIT_SHA: ${{ needs.release.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.release.outputs.commit_sha }}
+      - uses: $/.github/actions/setup
+
+      # Exactly what `build` produced; never rebuilt here.
+      - name: Fetch the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: www-public
+          path: services/www/public
+
       # Secrets go up with the code in one Worker version — see the same step
       # in deploy-staging.yml.
       - name: Write the secrets file
@@ -265,7 +312,7 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-api.json
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
         run: |
-          bunx wrangler versions upload --env="" \
+          bunx wrangler versions upload --env production \
             --secrets-file "${RUNNER_TEMP}/secrets.json" \
             --var "ALLOWED_ORIGIN:${ALLOWED_ORIGIN}" \
             --tag "v${VERSION}" --message "${COMMIT_SHA}"
@@ -287,7 +334,7 @@ jobs:
         run: |
           # The release tag on the version maps it to its release in the
           # dashboard (docs/deployment.md, "Rolling back").
-          bunx wrangler versions upload --env="" --tag "v${VERSION}" --message "${COMMIT_SHA}"
+          bunx wrangler versions upload --env production --tag "v${VERSION}" --message "${COMMIT_SHA}"
           id=$(jq -r 'select(.type == "version-upload") | .version_id // empty' "${WRANGLER_OUTPUT_FILE_PATH}")
           [ -n "${id}" ] || { echo "::error::wrangler reported no version id"; exit 1; }
           echo "version_id=${id}" >> "$GITHUB_OUTPUT"
@@ -299,7 +346,7 @@ jobs:
   # (.github/actions/go-live/go-live.sh).
   # https://developers.cloudflare.com/workers/versions-and-deployments/version-overrides/
   go-live:
-    needs: [release, upload]
+    needs: [release, build, upload]
     if: ${{ !cancelled() && needs.upload.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -308,8 +355,8 @@ jobs:
       url: https://gatezh.com
     # What the go-live action reads (go-live.sh lists it).
     env:
-      # Production has no env block: the top-level names in wrangler.jsonc.
-      WRANGLER_ENV: ""
+      # env.production's names in wrangler.jsonc.
+      WRANGLER_ENV: production
       API_WORKER: gatezh-com-email-worker
       WWW_WORKER: gatezh-com
       API_VERSION_ID: ${{ needs.upload.outputs.api_version }}
@@ -319,7 +366,7 @@ jobs:
       # warns): unset, the site posts nowhere and the api's version is not
       # checked.
       API_URL: ${{ vars.HUGO_PARAMS_APIURL }}
-      EXPECT_BUILD: ${{ needs.upload.outputs.build_id }}
+      EXPECT_BUILD: ${{ needs.build.outputs.build_id }}
       DEPLOY_LABEL: production
       DEPLOY_MESSAGE: Release v${{ needs.release.outputs.version }}
     steps:
@@ -402,6 +449,15 @@ jobs:
             preflight=$(fetch -i -X OPTIONS -H "Origin: ${ALLOWED_ORIGIN}" -H "Access-Control-Request-Method: POST" "${API_URL}" | tr -d '\r')
             grep -qi "^access-control-allow-origin: ${ALLOWED_ORIGIN}$" <<< "${preflight}" \
               || { echo "::error::API CORS preflight did not allow ${ALLOWED_ORIGIN}"; fail=1; }
+
+            # Googlebot crawls the API host too (the domain property covers
+            # it): GET / must be 200 + noindex, as staging checks. Not a
+            # robots.txt Disallow, which would hide the header from Google.
+            api_headers=$(fetch -i "${API_URL%/}/" | tr -d '\r')
+            head -1 <<< "${api_headers}" | grep -q ' 200' \
+              || { echo "::error::GET ${API_URL%/}/ did not return 200"; fail=1; }
+            grep -qi '^x-robots-tag: noindex' <<< "${api_headers}" \
+              || { echo "::error::GET ${API_URL%/}/ is missing X-Robots-Tag: noindex"; fail=1; }
           fi
 
           # Unknown paths must return a real 404 (not_found_handling: 404-page),

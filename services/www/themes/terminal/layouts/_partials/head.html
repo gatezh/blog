@@ -152,8 +152,12 @@
      the stylesheet. @font-face rules live in the theme's main.css. */}}
 <link rel="preload" href="{{ "fonts/jetbrains-mono-latin.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
 
-{{/* Tailwind CSS */}}
-{{- partial "css.html" . -}}
+{{/* Tailwind CSS. Deferred until every page has rendered, so Tailwind reads
+     this build's complete hugo_stats.json rather than a partial or stale one.
+     Inside the block the dot is not the page: css.html needs none. */}}
+{{- with (templates.Defer (dict "key" "global")) -}}
+	{{- partial "css.html" . -}}
+{{- end -}}
 
 {{/* Google Analytics: gtag.js from Google, configured by js/analytics.ts */}}
 {{ if hugo.IsProduction }}

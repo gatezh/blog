@@ -2,20 +2,24 @@
   "name": "@gatezh/api",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "bun --env-file=../../.env.local x wrangler dev --env-file=../../.env.local --var ALLOWED_ORIGIN:http://localhost:${WWW_PORT:-1313} --port ${API_PORT:-8787}",
-    "build": "wrangler deploy --dry-run --outdir=dist",
+    "build": "wrangler deploy --dry-run --env production --outdir=dist",
     "types": "wrangler types",
-    "test": "bun test",
-    "typecheck": "wrangler types && tsc --noEmit"
+    "test": "bun test --path-ignore-patterns='tests/workers/**'",
+    "test:workers": "vitest run",
+    "typecheck": "wrangler types && tsc --noEmit && tsc --noEmit -p tests/workers"
   },
   "dependencies": {
     "hono": "4.13.14",
     "resend": "6.18.0"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.3",
     "@types/bun": "1.4.4",
     "@types/node": "catalog:",
+    "vitest": "5.1.2",
     "wrangler": "catalog:"
   }
 }

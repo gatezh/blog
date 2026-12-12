@@ -43,8 +43,10 @@ phases with Cloudflare's
    marker
    ([stacked pull requests](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests)),
    so merging part of a stack runs CI in full.
-2. `upload` builds www and uploads both services with `wrangler versions
-upload`: new versions that serve no traffic.
+2. `build` builds www, in a job that never references the Cloudflare token,
+   and hands `services/www/public` to `upload` as an artifact. `upload`
+   uploads that site and the api with `wrangler versions upload`: new versions
+   that serve no traffic.
 3. `go-live` runs only when the upload succeeded. It reads which version each
    Worker serves at 100% (`wrangler deployments status --json`), then deploys
    each new version at **0%** beside it, api first
@@ -97,11 +99,14 @@ override. Nothing Cloudflare offers restricts who may send an override.
 
 So a failed upload, for example a Cloudflare API error during the asset upload,
 leaves the environment untouched: re-run the failed jobs, unless a later run
-has deployed since. A failed promote never leaves the site newer than the api.
+has deployed since. That works for 3 days, while the built site's artifact
+lasts; after that, re-run all jobs, which builds it again. A failed promote
+never leaves the site newer than the api.
 
 Each job adds its own runner start-up and setup (checkout, mise, `bun
-install`), so a step that marks no new stage stays a step: `preflight` decides whether CI runs, `upload` changes nothing live, and
-`go-live` is the one job that does. Every job below `ci` states its condition on
+install`), so a step that marks no new stage stays a step: `preflight` decides whether CI runs, `build` keeps the build away
+from the Cloudflare token, `upload` changes nothing live, and `go-live` is the
+one job that does. Every job below `ci` states its condition on
 its direct `needs`: with the default `success()`, a skipped `ci` would skip
 every job after it.
 
@@ -159,12 +164,14 @@ version that passed its checks:
   tag, stages and checks it at 0%, then promotes it, without re-running CI — a
   rollback must not wait on, or be blocked by, today's checks against an old
   tree. It accepts any `vX.Y.Z` tag whose commit is on `master`, including one
-  pushed by hand with no GitHub release behind it. To see which release is
-  live: `git tag --points-at <build-commit of https://gatezh.com/>`.
+  pushed by hand with no GitHub release behind it, but refuses one from before
+  `env.production` existed in `wrangler.jsonc`, which deployed from the top
+  level: roll back to one of those instantly, below. To see
+  which release is live: `git tag --points-at <build-commit of https://gatezh.com/>`.
 - **Instantly, either environment:** Workers & Pages → the Worker →
   **Deployments** → the version tagged with the previous release →
-  **Rollback**, or `bunx wrangler rollback <version-id>` from `services/www` or
-  `services/api`. No rebuild and no checks; Cloudflare keeps the last 100
+  **Rollback**, or `bunx wrangler rollback <version-id> --env production` (or
+  `--env staging`) from `services/www` or `services/api`. No rebuild and no checks; Cloudflare keeps the last 100
   versions. Always name the version: after a run that stopped before
   promoting, a bare `wrangler rollback` picks the live one again. Roll back
   both Workers, www first, so a new site never meets an old api. The next
@@ -201,8 +208,14 @@ read-only access, and no checkout keeps credentials on disk.
 `gatezh-com-email-worker`. Those names are historical. **Renaming them is a
 cutover, not an edit** — a renamed Worker is a new Worker, the old one keeps
 serving the custom domain until the domain is moved, and the contact form breaks
-in between. Only `staging` has an `env` block in `wrangler.jsonc` for exactly
-this reason; there is no `production` block.
+in between.
+
+Each `wrangler.jsonc` names every deployed Worker in its own `env` block
+(`staging`, `production`), and its top-level `name` is a local-only
+placeholder (`gatezh-com-local`, `gatezh-com-email-worker-local`) that only
+`wrangler dev` uses. So a wrangler command run without `--env` (a `secret
+put`, a `rollback`, a `tail`) reaches no deployed Worker: always pass
+`--env staging` or `--env production`.
 
 | Surface | staging                                                      | production                                   |
 | ------- | ------------------------------------------------------------ | -------------------------------------------- |
@@ -245,8 +258,18 @@ the repo-root `.env.local` (copy `.env.example`).
 | `ALLOWED_ORIGIN`               | api Worker CORS — **required**                    | `https://staging-www.gatezh.com`  | `https://gatezh.com`             |
 | `CLOUDFLARE_ZERO_CLIENT_ID`    | staging verify, only behind Access                | optional                          | —                                |
 
-A deploy **fails** without `HUGO_BASEURL` (every URL would be localhost) or
-`ALLOWED_ORIGIN` (every request would fail CORS). Everything else is optional.
+A deploy **fails** in `preflight`, before CI or anything else runs, without
+`HUGO_BASEURL` (every URL would be localhost) or `ALLOWED_ORIGIN` (every
+request would fail CORS), and when `ALLOWED_ORIGIN` or `HUGO_PARAMS_APIURL` is
+not a bare origin (a path or a trailing slash breaks CORS or the form's POST).
+Everything else is optional.
+Without the repository variable `CLOUDFLARE_ACCOUNT_ID` (a fork, a fresh copy),
+the staging workflow skips every job instead of failing; it must stay a
+repository variable, because a job-level `if` cannot read an environment's.
+The manual Release workflow has no such guard: it fails loudly.
+Should a Worker ever run without `ALLOWED_ORIGIN` anyway, it answers every
+request with `503 {"code": "CONFIG_ERROR"}` (the missing name goes to its log),
+so `go-live`'s check of `GET /` fails instead of the contact form failing later.
 
 ### Secrets
 
@@ -260,26 +283,34 @@ A deploy **fails** without `HUGO_BASEURL` (every URL would be localhost) or
 | `HUGO_PARAMS_POSTHOGAPIHOST`    | PostHog reverse proxy URL, production only    | a secret to keep it off blocklists; see docs/posthog.md |
 | `CLOUDFLARE_ZERO_CLIENT_SECRET` | staging verify, only behind Access            | optional                                                |
 
-The Worker degrades one feature at a time, and each api deploy reports what is
-missing (`.github/actions/check-deploy-config`) instead of failing:
+The Worker degrades one feature at a time, and each deploy's `preflight`
+(`.github/actions/check-deploy-config/check.sh`, tested by `check.test.sh` in
+CI) reports what is missing:
 
 - Contact form needs `RESEND_API_KEY` + `TO_EMAIL` + `FROM_EMAIL`. Without all
-  three, `POST /` returns 503.
+  three, `POST /` returns 503. A warning, not a failure.
 - Bot gate needs `TURNSTILE_SECRET_KEY` + `HUGO_PARAMS_TURNSTILESITEKEY`. **Set
-  both or neither** — half a bot gate either accepts submissions unverified or
-  rejects every one.
+  both or neither**: half a bot gate either accepts submissions unverified or
+  rejects every one, so the deploy fails. It also fails on one of Cloudflare's
+  [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/),
+  which pass or fail every visitor whatever they do. The check sees only
+  whether the secret is set and whether it ends like a test key, never its
+  value.
 
 The rate limit is not configuration: `services/api/wrangler.jsonc` declares it
 (5 `POST`s a minute per client IP, then 429), in both environments, and it is
 on in every deploy.
 
 Secrets go up with the code, in the same Worker version
-(`wrangler versions upload --secrets-file`). A deploy only ever **adds or replaces**
+(`wrangler versions upload --secrets-file`); a secret unset in GitHub is left
+out of the file rather than uploaded empty. Each env's `secrets.required` in
+`services/api/wrangler.jsonc` would fail the upload of a version that lacks a
+listed secret; it lists none, because every secret above is optional. A deploy only ever **adds or replaces**
 secrets: one GitHub does not hold is left alone on the Worker. So deleting a
 GitHub secret does not remove it from the Worker — do that as well:
 
 ```bash
-cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY            # production
+cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env production
 cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env staging
 ```
 
@@ -306,9 +337,9 @@ the new Worker in the dashboard under its exact name (**Workers & Pages →
 Create**, any starter). The release then uploads into it, and `go-live`'s
 `triggers deploy` attaches the custom domain from `wrangler.jsonc`.
 
-- **Each Worker — about a minute of downtime.** Add a `production` env block
-  with `"name": "gatezh-api-production"` (or `gatezh-www-production`) and move
-  the top-level `routes` into it. A custom domain belongs to one Worker at a
+- **Each Worker — about a minute of downtime.** Change `env.production`'s
+  `name` to `gatezh-api-production` (or `gatezh-www-production`), and the
+  `API_WORKER` / `WWW_WORKER` names in `release.yml` with it. A custom domain belongs to one Worker at a
   time, so detach `api.gatezh.com` (or `gatezh.com`) from the old Worker
   immediately before the release, then delete the old Worker. Skip it if the
   names do not bother you.
@@ -331,10 +362,18 @@ tunnel do not use the zone's origin connection settings.
 
 ## Cloudflare API token
 
-One **account-owned** token, `gatezh-github-actions`, stored as the
-`CLOUDFLARE_API_TOKEN` secret in **both** GitHub Environments. An account token
-survives changes to individual members; a user token (My Profile → API Tokens)
-stops working if that user is removed.
+One **account-owned** token, `gatezh-github-actions`, meant to be stored as the
+`CLOUDFLARE_API_TOKEN` secret in **both** GitHub Environments.
+
+**Pending, owner step:** it is still a _repository_ secret (neither environment
+holds it), which a workflow on any same-repo branch can read. GitHub never shows
+a secret again, so roll the token (Account API Tokens → ⋯ → **Roll**: same
+permissions, new value, the old one stops working), add the new value as in
+step 6, then delete the repository secret. Step 7 is done. No workflow
+changes: every job that reads it already names its environment.
+
+An account token survives changes to individual members; a user token (My
+Profile → API Tokens) stops working if that user is removed.
 
 Only a **Super Administrator**, or a member with the **API Token Provisioning**
 role, can create one — an Administrator gets _Unauthorized to access requested
@@ -358,21 +397,35 @@ permissions.
    Token**. Copy it now; it is not shown again.
 6. Add it as the environment secret `CLOUDFLARE_API_TOKEN` in `staging` and
    `production`. Every job that deploys names its environment, so no workflow
-   reads a repository-level token — delete that one and revoke the token it held.
+   reads a repository-level token — delete that one. Revoke the token it held
+   only if it is not the one you just stored (a rolled token is the same token).
 7. Restrict both environments' **Deployment branches** to `master`. On a public
    repository GitHub enforces this on every plan, so a pushed branch cannot
    reach the token.
 
-Within a job, the token is set only on the steps that call the Cloudflare API
-(the two `versions upload` steps, and `go-live`'s stage, promote and restore),
-never on the job: `bun ci` and the Hugo build run third-party npm code, and a
-job-level `env` would hand it the token. That keeps the token out of an
-environment dump during install and build. It is not isolation: every step in
-a job shares the runner's filesystem, and `bunx wrangler` runs the copy in
-`node_modules`, so a dependency that rewrites wrangler there still reaches the
-token in a later step. The boundary for that is a separate job, and even a
-token-only upload job runs wrangler's own dependencies with it; for one site
-that second runner is not worth it.
+Two layers keep the token away from third-party npm code:
+
+- **Step scope.** Within a job, the token is set only on the steps that call
+  the Cloudflare API (the two `versions upload` steps, and `go-live`'s stage,
+  promote and restore), never on the job or the workflow: `bun ci` runs
+  third-party npm code, and a job-level `env` would hand it the token. A new
+  step that calls the Cloudflare API gets its own token line. This is hygiene,
+  not isolation: every step in a job shares the runner's filesystem, and
+  `bunx wrangler` runs the copy in `node_modules`, so a dependency that
+  rewrites wrangler there still reaches the token in a later step.
+- **A build job of its own.** The Hugo build (Tailwind and Hugo's Node
+  tooling) runs in `build`, which never references the token, and hands
+  `services/www/public` to `upload` as an artifact; `upload` never rebuilds.
+  So nothing the build ran or changed shares a runner with the token. It costs
+  one more runner start-up per deploy, and the artifact is kept 3 days, long
+  enough to re-run a failed upload.
+
+What is left: `upload` and `go-live` still run `bun ci` to get wrangler, so
+wrangler's own dependencies run beside the token. And `build` declares the
+same GitHub Environment (for its variables), where the token is an
+environment secret: GitHub documents that it scrubs secrets a workflow does
+not reference, but not that a job's runner gets only the secrets that job
+references.
 
 **Blast radius.** Workers Admin at account scope reaches every Worker in this
 shared account, not only this project's. Narrowing it to **Specified Workers**
@@ -404,6 +457,40 @@ subdomain.
 - Change the key and `FROM_EMAIL` together. Both are uploaded with each
   deploy, and staging deploys on every push to `master`.
 
+## Claude Code (optional)
+
+`.github/workflows/claude.yml` answers an `@claude` mention on an issue, a pull
+request or a review from the repository's owner, a member or a collaborator; the
+job skips anyone else's. Claude's own `git` rules are read-only and the
+action's push wrapper updates only its branch, but any allowed `bun` command
+runs code that can read the push token, so the `master` ruleset (step 1) is
+what keeps `master` safe. Set it up in this order; it does nothing until
+steps 2 and 3 are done:
+
+1. `master` has a ruleset (Settings → Rules → Rulesets → New branch ruleset,
+   target `master`): **Restrict updates**, block force pushes and deletion,
+   with **Repository admin** as the only bypass actor, set to **For pull
+   requests only**. Requiring a pull request alone is not enough: the
+   action's token can open and merge one itself, and a push to `master`
+   deploys staging. Your own merges then take the bypass checkbox, or
+   `gh pr merge --admin`. A stack cannot bypass rules as a whole (neither
+   `gh stack merge` nor its top PR), so merge it one PR at a time from the
+   bottom, with the merge box's bypass or
+   `gh api -X PUT repos/gatezh/blog/pulls/<bottom>/merge-async -F bypass_rules=true -f merge_method=merge`.
+   That returns 202 before rules are checked: poll
+   `gh api repos/gatezh/blog/pulls/<bottom>/merge-async/<details.uuid> -q .status`
+   until it is no longer `pending`: `merged` is done, `failed` gives the reason
+   in `.details.message`. GitHub then retargets the next PR to `master`.
+   Also move `CLOUDFLARE_API_TOKEN` into
+   the environments first (see [Cloudflare API token](#cloudflare-api-token)).
+2. The Claude GitHub App is installed on the repository
+   (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
+3. The repository secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from
+   `claude setup-token` (Settings → Secrets and variables → Actions).
+4. A smoke test passes: comment `@claude what files are in this repo?` on a pull
+   request, and Claude replies within a few minutes. A 403 on a push or a comment
+   means the app is not installed.
+
 ## Local development
 
 ```bash
@@ -433,7 +520,8 @@ Check the Resend dashboard, that `FROM_EMAIL` is on `notify.gatezh.com`, that
 the environment's API key may send from that domain, and the api Worker's logs
 for Resend errors.
 
-### Build fails with "Set HUGO_BASEURL"
+### Deploy fails with "HUGO_BASEURL not set"
 
-The deploy job's environment has no `HUGO_BASEURL`. Add it — see the variables
+The deploy's environment has no `HUGO_BASEURL`, so `preflight` stopped it (the
+build would also refuse with "Set HUGO_BASEURL"). Add it — see the variables
 table above.

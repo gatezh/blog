@@ -33,6 +33,12 @@ export default defineConfig({
   /* Reporter configuration */
   reporter: [["html", { open: "never" }], ["list"]],
 
+  /* On CI the diff capture can run `git fetch --depth=1` on the PR base
+     (Playwright < 1.63.0, microsoft/playwright#42203), grafting the clone
+     shallow after checkout, so every sitemap <lastmod> becomes that commit's
+     date. The diff only enriches the HTML report. */
+  captureGitInfo: { diff: false },
+
   /* Shared settings for all projects */
   use: {
     /* Base URL for navigation */
@@ -110,7 +116,15 @@ export default defineConfig({
       // otherwise writes into ./public and never prunes files a rebuild no
       // longer produces, so a test asserting a URL is *gone* would pass or fail
       // on leftovers from an earlier build rather than on the config under test.
-      command: "hugo server --renderToMemory --bind 0.0.0.0",
+      // --disableLiveReload keeps the injected livereload.js script and its
+      // websocket out of the pages under test; production never has them. That
+      // holds on CI only: locally a running `bun run dev` server, livereload
+      // and drafts included, is reused instead.
+      command: "hugo server --renderToMemory --disableLiveReload --bind 127.0.0.1",
+      // Playwright discards a web server's stdout by default, and Hugo prints
+      // its build summary and WARN lines there: without this they never reach
+      // the CI log.
+      stdout: "pipe",
       url: "http://localhost:1313",
       reuseExistingServer: !process.env.CI,
       timeout: 120000,

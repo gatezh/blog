@@ -18,3 +18,10 @@ go = "1.26.10"
 # so CI and the devcontainer lint alike: the runner image's own copy (0.9.0
 # on ubuntu-24.04) reported SC2015 where the devcontainer's 0.11.0 did not.
 "aqua:koalaman/shellcheck" = "0.11.0"
+
+# mise.lock pins each download's sha256; CI's mise-action installs with --locked once it
+# exists, so a swapped release asset fails the install. `mise install` rewrites it after a
+# version change: commit it with the bump. Platforms: CI runners (linux-x64) and the
+# devcontainer on either architecture.
+[settings]
+lockfile_platforms = ["linux-x64", "linux-arm64"]

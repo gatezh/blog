@@ -30,6 +30,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # `check` builds the site, and enableGitInfo reads each page's
+          # <lastmod> from git: a shallow clone stamps one date on every page.
+          fetch-depth: 0
 
       # Names the tree this pull request run tests, so deploy-staging.yml's
       # preflight can skip CI for a merge commit with the same tree. Not on a
@@ -61,7 +64,10 @@ jobs:
       - uses: $/.github/actions/setup
 
       # `check` is lint + actionlint + format + hugo-format + typecheck +
-      # build. The production build runs here, which is why there is no
+      # build + dedupe check + `check:extra` (the hook and preflight table
+      # tests, which need bash, git and jq, and the client-config assertion).
+      # Everything runs through it, so a local `bun run check` is this exact
+      # gate. The production build runs here, which is why there is no
       # separate build job — adding one back would build the site twice per
       # PR. actionlint also runs shellcheck (pinned in .mise.toml) on every
       # `run:` block.
@@ -81,6 +87,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The suite's hugo server reads <lastmod> from git (enableGitInfo),
+          # and seo.spec.ts fails when a shallow clone collapses them to one
+          # date. Needed on its own account, apart from playwright.config.ts's
+          # captureGitInfo, which stops Playwright re-shallowing the clone.
+          fetch-depth: 0
 
       - uses: $/.github/actions/setup
 

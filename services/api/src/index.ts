@@ -7,13 +7,15 @@ import { methodNotAllowed } from "hono/method-not-allowed";
 import { validator } from "hono/validator";
 import { Resend } from "resend";
 
-// Environment bindings type
+// What every route needs: the gate after `cors` answers 503 CONFIG_ERROR
+// without it. Feature credentials are deliberately left out: a bare deploy
+// degrades one feature at a time (POST / alone answers 503 without Resend, and
+// runs without a captcha when Turnstile is unset), so they must never 503 the
+// GET / the deploy checks. Local dev sets ALLOWED_ORIGIN in package.json's dev script.
+const REQUIRED_ENV_VARS = ["ALLOWED_ORIGIN"] as const;
+
 type Env = {
-  Bindings: {
-    // Only ALLOWED_ORIGIN is required. Every feature credential is optional so
-    // a bare deploy succeeds and degrades one feature at a time, rather than
-    // the whole Worker failing because one secret was never set.
-    ALLOWED_ORIGIN: string;
+  Bindings: Record<(typeof REQUIRED_ENV_VARS)[number], string> & {
     // Contact form (all three needed together, or POST / returns 503)
     RESEND_API_KEY?: string;
     TO_EMAIL?: string;
@@ -237,6 +239,19 @@ app.use(
     maxAge: 86400,
   }),
 );
+
+// Missing config fails every request loudly instead of deep inside a handler.
+// After `cors`, which answers preflights itself and sets its headers before
+// calling next(), so a preflight never reaches this. Names go to the log, never
+// to the response, and never a value.
+app.use("*", async (c, next) => {
+  const missing = REQUIRED_ENV_VARS.filter((name) => !c.env[name]);
+  if (missing.length > 0) {
+    console.error("[env] missing required vars:", missing.join(", "));
+    return c.json({ error: "Service unavailable", code: "CONFIG_ERROR" }, 503);
+  }
+  await next();
+});
 
 // A known path with an unsupported method is 405 with the `Allow` header
 // RFC 9110 requires, built from the routes below. Registered after `cors` so

@@ -6,16 +6,40 @@
       "Bash(git:*)",
       "Bash(curl:*)",
       "Bash(mkdir:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(gh pr checks *)",
+      "Bash(gh run view *)",
+      "Bash(gh run watch *)"
     ],
     "deny": [
       "EnterWorktree",
-      "WorktreeCreate"
+      "WorktreeCreate",
+      "Bash(git *--no-veri*)"
+    ],
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh * pr merge*)"
     ]
   },
   "attribution": {
     "commit": "",
-    "pr": ""
+    "pr": "",
+    "sessionUrl": false
+  },
+  "disableClaudeAiConnectors": true,
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-green-pr.sh\"",
+            "timeout": 90,
+            "statusMessage": "Checking the PRs this session pushed"
+          }
+        ]
+      }
+    ]
   },
   "extraKnownMarketplaces": {
     "typescript-native-lsp": {

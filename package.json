@@ -12,6 +12,7 @@
     }
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "bun --env-file=.env.local run --parallel --filter '*' dev",
     "dev:www": "bun --env-file=.env.local --filter @gatezh/www dev",
     "dev:api": "bun --env-file=.env.local --filter @gatezh/api dev",
@@ -26,11 +27,12 @@
     "format:check": "bunx oxfmt --check .",
     "format:hugo": "gotmplfmt -w services/www/themes services/www/layouts",
     "format:hugo:check": "! gotmplfmt -l services/www/themes services/www/layouts | grep .",
-    "check": "bun run lint && bun run lint:actions && bun run format:check && bun run format:hugo:check && bun run typecheck && bun run build",
+    "check": "bun run lint && bun run lint:actions && bun run format:check && bun run format:hugo:check && bun run typecheck && bun run build && bun dedupe --check && bun run check:extra",
+    "check:extra": "bash .githooks/protect-master.test.sh && bash .claude/hooks/require-green-pr.test.sh && bash .github/actions/check-deploy-config/check.test.sh && bun services/www/scripts/assert-client-config.ts",
     "outdated": "bun outdated --recursive",
     "test": "bun run test:deploy && bun run test:api && bun run test:www",
     "test:deploy": "bun test ./.github",
-    "test:api": "bun run --cwd services/api test",
+    "test:api": "bun run --cwd services/api test && bun run --cwd services/api test:workers",
     "test:www": "bun run --cwd services/www test",
     "test:ui": "bun run --cwd services/www test:ui",
     "test:report": "bun run --cwd services/www test:report"

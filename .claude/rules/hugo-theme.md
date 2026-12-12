@@ -13,6 +13,10 @@ globs: services/www/**
   fingerprint, loaded with SRI). Pass Hugo values via `data-*` attributes and
   read them from `document.currentScript.dataset`. The CSP in the generated
   `_headers` allows no inline script. JSON-LD stays inline (it is data).
+  Never `jsonify` or hand-quote such a value: it reaches the script with
+  literal quotes. `services/www/scripts/assert-client-config.ts` (`bun run
+  check`) builds with sentinels and fails on that; add a new attribute to its
+  `CHECKS`.
 
 ## Layout structure (Hugo v0.146+)
 
@@ -65,8 +69,16 @@ directory = page path" rule applies to *directories*; do not "fix" these into
 
 ## Build notes
 
-- `hugo.yaml` sets `security.node.permissions.allowRead: ["*"]`. Hugo v0.161+
-  runs Tailwind under `node --permission`, and this monorepo hoists
-  `node_modules` above the Hugo root. Removing it breaks the build.
+- `hugo.yaml` sets `security.node.permissions.allowRead: [".", "../../node_modules"]`.
+  Hugo v0.161+ runs Tailwind under `node --permission`, and this monorepo hoists
+  `node_modules` to the repo root; without that entry the build fails with
+  "Access to this API has been restricted".
+- `security.exec.allow` replaces Hugo's default list, so it must keep
+  `^tailwindcss$` (dropped from the defaults in 0.165) and `^git$`
+  (`enableGitInfo`). A new external tool Hugo runs needs its own entry.
+- Tailwind's classes come from `hugo_stats.json` (`buildStats`, `@source` in
+  the theme's `main.css`), so `head.html` renders `css.html` inside
+  `templates.Defer`: called directly, it would build the CSS before the
+  stats are complete. Keep it deferred.
 - Hugo templates are formatted by `gotmplfmt` (`bun run format:hugo`), not
   oxfmt — oxfmt would mangle Go template syntax and is configured to skip them.

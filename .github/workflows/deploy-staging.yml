@@ -37,7 +37,15 @@ defaults:
 jobs:
   # Before CI or anything else: the deploy configuration, and whether a pull
   # request run already tested this exact tree.
+  #
+  # Forks and fresh copies have no Cloudflare account configured: every job
+  # skips instead of failing. A job-level `if` runs before `environment:`
+  # applies, so this reads the repository-level variable, never a secret.
+  # Every job below already skips with it, since each requires its dependency's
+  # `success`; those with `!cancelled()` repeat the guard anyway, so no later
+  # change to that condition can start a deploy job with no account configured.
   preflight:
+    if: vars.CLOUDFLARE_ACCOUNT_ID != ''
     # bash, jq and gh only: the single-CPU runner is enough (15-minute cap).
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -57,12 +65,15 @@ jobs:
           environment: staging
         env:
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
+          HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
           HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
           HAS_TO_EMAIL: ${{ secrets.TO_EMAIL != '' }}
           HAS_FROM_EMAIL: ${{ secrets.FROM_EMAIL != '' }}
           HAS_TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY != '' }}
+          # A flag, never the value: Cloudflare's test secrets end like this.
+          TURNSTILE_SECRET_IS_TEST_KEY: ${{ endsWith(secrets.TURNSTILE_SECRET_KEY, 'x0000000000000000000000000000000AA') }}
 
       # ci.yml's lint job records each pull request run's tree. A merge commit
       # with the same tree has the same files, so it needs no second CI run.
@@ -92,28 +103,26 @@ jobs:
     if: needs.preflight.outputs.run == ''
     uses: $/.github/workflows/ci.yml
 
-  # Same two phases as release.yml: upload both services as versions that serve
-  # no traffic, then go-live promotes both. See the comment above `upload` there.
-  upload:
+  # Builds www in a job that never references the Cloudflare token, so the
+  # build's npm code (Tailwind, Hugo's Node tooling) and anything it leaves in
+  # node_modules never share a runner with it. See release.yml's `build`.
+  build:
     needs: [preflight, ci]
     # After CI passed, or was skipped by preflight; never when preflight failed.
     if: >-
-      ${{ !cancelled() && needs.preflight.result == 'success'
+      ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' && !cancelled() && needs.preflight.result == 'success'
         && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.preflight.outputs.run != '')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # For the build variables only.
     environment:
       name: staging
       deployment: false
     outputs:
-      www_version: ${{ steps.www.outputs.version_id }}
-      api_version: ${{ steps.api.outputs.version_id }}
-      # Names this build of www; go-live waits for it. A re-run of go-live
-      # alone keeps this output, so it still names the build it deploys.
+      # Names this build of www; go-live waits for it. Set here, where the
+      # build stamps it: a re-run of upload or go-live alone keeps this output,
+      # so it still names the build they deploy.
       build_id: ${{ github.run_id }}-${{ github.run_attempt }}
-    # The Cloudflare token is on the two upload steps only, not the job:
-    # setup (bun ci) and the Hugo build run third-party npm code, which has
-    # no reason to see it.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -140,6 +149,47 @@ jobs:
           # override would ship every canonical, sitemap and JSON-LD URL wrong.
           : "${HUGO_BASEURL:?Set HUGO_BASEURL on the staging environment}"
           bun run --cwd services/www build
+
+      - name: Hand the site to upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: www-public
+          path: services/www/public
+          if-no-files-found: error
+          # "Re-run all jobs" builds and uploads it again.
+          overwrite: true
+          # Long enough to re-run a failed upload; go-live never needs it.
+          retention-days: 3
+          # Off by default: a future static/.well-known/ would ship without it.
+          include-hidden-files: true
+
+  # Same two phases as release.yml: upload both services as versions that serve
+  # no traffic, then go-live promotes both. See the comment above `upload` there.
+  upload:
+    needs: build
+    if: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' && !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: staging
+      deployment: false
+    outputs:
+      www_version: ${{ steps.www.outputs.version_id }}
+      api_version: ${{ steps.api.outputs.version_id }}
+    # The Cloudflare token is on the two upload steps only, not the job:
+    # setup (bun ci) runs third-party npm code, which has no reason to see it.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+
+      # Exactly what `build` produced; never rebuilt here.
+      - name: Fetch the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: www-public
+          path: services/www/public
 
       # The secrets go up in the same Worker version as the code (`versions
       # upload --secrets-file`), not as a separate `wrangler secret bulk`
@@ -201,9 +251,9 @@ jobs:
   # go-live action (.github/actions/go-live/go-live.sh).
   # https://developers.cloudflare.com/workers/versions-and-deployments/version-overrides/
   go-live:
-    needs: upload
+    needs: [build, upload]
     # Stated outright: a skipped ci above would otherwise skip this job too.
-    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    if: ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' && !cancelled() && needs.upload.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -212,14 +262,14 @@ jobs:
     # What the go-live action reads (go-live.sh lists it).
     env:
       WRANGLER_ENV: staging
-      # wrangler.jsonc's names plus "-staging": an env block appends its name.
+      # env.staging's names in wrangler.jsonc.
       API_WORKER: gatezh-com-email-worker-staging
       WWW_WORKER: gatezh-com-staging
       API_VERSION_ID: ${{ needs.upload.outputs.api_version }}
       WWW_VERSION_ID: ${{ needs.upload.outputs.www_version }}
       WWW_URL: https://staging-www.gatezh.com
       API_URL: https://staging-api.gatezh.com
-      EXPECT_BUILD: ${{ needs.upload.outputs.build_id }}
+      EXPECT_BUILD: ${{ needs.build.outputs.build_id }}
       DEPLOY_LABEL: staging
       DEPLOY_MESSAGE: ${{ github.sha }}
       # Optional: only needed once staging-www sits behind Cloudflare Access.

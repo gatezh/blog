@@ -422,6 +422,49 @@ describe("optional feature credentials", () => {
   });
 });
 
+describe("required config", () => {
+  test("a complete environment reaches the route", async () => {
+    const res = await app.request("/", { method: "GET" }, ENV);
+
+    expect(res.status).toBe(200);
+  });
+
+  for (const value of [undefined, ""]) {
+    test(`ALLOWED_ORIGIN ${value === undefined ? "unset" : "empty"} is a generic 503 on every route`, async () => {
+      const env: Record<string, unknown> = { ...ENV, ALLOWED_ORIGIN: value };
+
+      for (const res of [
+        await app.request("/", { method: "GET" }, env),
+        await app.request("/", request(VALID), env),
+      ]) {
+        expect(res.status).toBe(503);
+        // The body never names the missing variable.
+        expect((await res.json()) as unknown).toEqual({
+          error: "Service unavailable",
+          code: "CONFIG_ERROR",
+        });
+      }
+      expect(sentEmail).toBeNull();
+    });
+  }
+
+  // `cors` answers a preflight before the gate runs. It cannot name an origin
+  // it does not have, but the preflight is still the 204 it always was.
+  test("a preflight is still answered by cors, not the gate", async () => {
+    const res = await app.request(
+      "/",
+      {
+        method: "OPTIONS",
+        headers: { Origin: "https://gatezh.com", "Access-Control-Request-Method": "POST" },
+      },
+      { ...ENV, ALLOWED_ORIGIN: undefined },
+    );
+
+    expect(res.status).toBe(204);
+    expect(res.headers.get("Access-Control-Allow-Methods")).toBe("POST,OPTIONS");
+  });
+});
+
 describe("crawlability", () => {
   // Googlebot crawls this host with GET. A 405 landed the origin in Search
   // Console's "Blocked due to other 4xx issue" bucket.

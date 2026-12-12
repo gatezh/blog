@@ -1,9 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
-  "rules": {
-    "typescript": "warn",
-    "import": "warn",
-    "unicorn": "warn"
+  // Listing plugins replaces oxlint's default set, so the defaults (typescript, unicorn, oxc)
+  // are listed along with import.
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  // Rules default to warnings, and warnings exit 0: correctness findings must fail lint.
+  "categories": {
+    "correctness": "error"
   },
   "ignorePatterns": [
     "**/node_modules",

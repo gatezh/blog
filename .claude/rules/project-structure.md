@@ -31,6 +31,8 @@ This is a Bun monorepo for gatezh.com:
 │   └── api/                    # Cloudflare Worker
 │       ├── src/
 │       │   └── index.ts        # Worker entry point
+│       ├── tests/              # `bun test` unit tests
+│       │   └── workers/        # Vitest in workerd (`test:workers`, vitest.config.ts)
 │       ├── package.json        # Worker dependencies
 │       ├── wrangler.jsonc      # Cloudflare Workers config
 │       └── tsconfig.json       # TypeScript configuration
@@ -39,10 +41,11 @@ This is a Bun monorepo for gatezh.com:
 │   ├── workflows/
 │   │   ├── ci.yml              # PR checks + tests; also called by both deploys
 │   │   ├── deploy-staging.yml  # push to master → staging
-│   │   └── release.yml         # dispatch → v* tag → production
+│   │   ├── release.yml         # dispatch → v* tag → production
+│   │   └── claude.yml          # answers @claude mentions (Claude GitHub App)
 │   ├── actions/
 │   │   ├── setup/              # mise tools + bun install (composite)
-│   │   ├── check-deploy-config/ # api deploy config gate (composite)
+│   │   ├── check-deploy-config/ # deploy config gate (composite + tested script)
 │   │   └── go-live/            # stage at 0%, wait, promote, restore (composite + tested script)
 │   ├── dependabot.yml          # keeps action SHA pins current (7-day cooldown)
 │   ├── actionlint.yaml         # actionlint config (runs in `bun run check`)
@@ -50,7 +53,8 @@ This is a Bun monorepo for gatezh.com:
 │
 ├── .claude/                    # Claude Code configuration
 │   ├── CLAUDE.md               # Critical rules
-│   ├── settings.json           # Permissions, TS 7 LSP plugin (typescript-native-lsp)
+│   ├── settings.json           # Permissions, hooks, TS 7 LSP plugin (typescript-native-lsp)
+│   ├── hooks/                  # Stop hook: no ending a session on a red PR (+ test)
 │   ├── skills/                 # Project skills (stacked PRs, upstream devcontainer sync,
 │   │                           #   sandbox-fetch-docs)
 │   └── rules/                  # Modular topic rules
@@ -60,8 +64,10 @@ This is a Bun monorepo for gatezh.com:
 │   ├── init-plugins.sh         # Claude Code marketplaces + plugins (run once after sign-in)
 │   └── claude-sandbox/         # Sandbox variant (image firewall + allowed-domains.txt)
 ├── docs/                       # Documentation and ADRs
+├── .githooks/                  # pre-push: refuses pushes to master/main (bun install enables)
 ├── .mise.toml                  # Tool versions (bun, hugo, actionlint, shellcheck)
-├── oxlint.json                 # OXC linter configuration
+├── mise.lock                   # Their download checksums (CI installs --locked)
+├── .oxlintrc.json              # OXC linter configuration (found by name; no -c)
 ├── tsconfig.json               # Root TypeScript configuration
 └── package.json                # Root workspace config
 ```

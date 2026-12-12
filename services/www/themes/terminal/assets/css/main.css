@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* The classes the rendered HTML uses, written by Hugo's buildStats. Named
+   explicitly because Tailwind skips gitignored files, and this one is. */
+@source "hugo_stats.json";
 
 /* =============================================================================
    Self-hosted JetBrains Mono (latin subset)

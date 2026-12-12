@@ -10,7 +10,8 @@ enableRobotsTXT: true
 # Makes .Lastmod (and so <lastmod> in the sitemap) the git author date of the
 # last commit touching each page, instead of the `date` front matter. Without
 # it, editing a post sends search engines no freshness signal at all. Requires
-# full history in CI — the deploy workflow checks out with fetch-depth: 0.
+# full history in every CI job that builds or serves the site (fetch-depth: 0):
+# on a shallow clone every page gets one identical date, without any message.
 enableGitInfo: true
 
 # `updated:` front matter marks a change readers should know about (an update
@@ -142,22 +143,56 @@ related:
     - name: date
       weight: 10
 
-# Hugo v0.161+ runs Node tools (Tailwind) under `node --permission`, defaulting
-# allowRead to ["."] — the Hugo project root, services/www. This is a bun
-# monorepo with node_modules hoisted one directory above, and Hugo passes
-# allowRead straight through to Node's --allow-fs-read, which requires absolute
-# paths; relative entries like ".." silently no-op. "*" is the documented escape
-# hatch for monorepos that hoist dependencies outside the Hugo project root.
+# Hugo v0.161+ runs Node tools (Tailwind) under `node --permission` and
+# defaults allowRead to ["."], the Hugo project root (services/www). Bun hoists
+# this monorepo's node_modules to the repo root, so it is listed too; Hugo
+# resolves relative entries against the project root before handing them to
+# Node. Setting the key replaces the default, so "." is restated.
+#
+# Hugo 0.165 drops tailwindcss from the default exec allowlist
+# (gohugoio/hugo#15178), and setting `allow` replaces the defaults rather than
+# extending them. This list is the 0.165 defaults, sass-embedded (a default
+# before 0.165) and ^tailwindcss$, so it holds on the pinned Hugo and after a
+# bump. ^git$ is what enableGitInfo runs.
 security:
+  exec:
+    allow:
+      - "^(dart-)?sass(-embedded)?$"
+      - "^go$"
+      - "^git$"
+      - "^node$"
+      - "^postcss$"
+      - "^tailwindcss$"
   node:
     permissions:
       allowRead:
-        - "*"
+        - "."
+        - "../../node_modules"
 
-# Build configuration for Tailwind CSS v4
+# Tailwind CSS v4 reads the classes the rendered HTML uses from hugo_stats.json
+# (`@source` in the theme's main.css); head.html renders the stylesheet inside
+# templates.Defer, after every page, so the stats are complete. Setting
+# cacheBusters replaces Hugo's default, so the default entry is restated; the
+# first one rebuilds the CSS under `hugo server` when the stats change.
 build:
   buildStats:
     enable: true
+  cacheBusters:
+    - source: assets/notwatching/hugo_stats\.json
+      target: css
+    - source: (postcss|tailwind)\.config\.(js|mjs|cjs)
+      target: (css|styles|scss|sass)
+
+# Declaring an assets mount replaces Hugo's default one, so assets -> assets is
+# restated. disableWatch stops every rebuild's new stats from triggering
+# another rebuild; the cache buster above handles the CSS instead.
+module:
+  mounts:
+    - source: assets
+      target: assets
+    - source: hugo_stats.json
+      target: assets/notwatching/hugo_stats.json
+      disableWatch: true
 
 services:
   googleAnalytics:

@@ -29,12 +29,13 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
   (`staging-www.gatezh.com`, `staging-api.gatezh.com`).
 - `release.yml` — manual dispatch → `v*` tag → production. **The only
   production path**; `action: redeploy` rolls back to an earlier tag, and
-  `wrangler rollback` / the dashboard rolls back instantly.
-- Both run `preflight → ci → upload → go-live` (release adds `release` after
+  `wrangler rollback --env production` / the dashboard rolls back instantly.
+- Both run `preflight → ci → build → upload → go-live` (release adds `release` after
   `ci`). `preflight` checks the environment's config before CI; in staging it
   also skips CI when a pull request run already passed on the same tree (a
   `tested-tree-*` artifact from `ci.yml`'s lint job, from a same-repo branch
-  only: a fork's PR runs its own `ci.yml`). `upload` puts www and api
+  only: a fork's PR runs its own `ci.yml`). `build` builds www and hands
+  `services/www/public` over as an artifact; `upload` puts that site and the api
   up with `wrangler versions upload`; `go-live` reads what is live, stages both
   new versions at 0% (`triggers deploy` first, api first), verifies them
   through a `Cloudflare-Workers-Version-Overrides` header, then promotes both
@@ -44,8 +45,9 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
   back to the live version silently. A failed check promotes nothing, and
   restore takes the staged versions out again; only a failed promote prints
   the restore command. `CLOUDFLARE_API_TOKEN` goes on the steps that call
-  Cloudflare, never a job's `env` (setup and the build run npm code; a step
-  is not an isolation boundary, see docs/deployment.md). CI
+  Cloudflare, never a job's `env` (setup runs npm code), and never in
+  `build`, which runs the site build in a job of its own (a step is not an
+  isolation boundary, see docs/deployment.md). CI
   cannot create a Worker — create it in the dashboard first (docs/deployment.md, "Upload, then
   promote").
 - Every job below one that can be skipped needs an explicit
@@ -59,16 +61,18 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
   self-repository syntax, which loads them from the workflow's own commit even
   when a job has checked out an older tag. `go-live`'s logic is
   `go-live/go-live.sh`, tested by `go-live.test.ts` (`bun run test:deploy`,
-  part of `bun run test`) against stubbed wrangler and curl; change the
-  shared deploy steps there, not in the workflows.
+  part of `bun run test`) against stubbed wrangler and curl, and
+  `check-deploy-config`'s is `check.sh`, tested by `check.test.sh` (`bun run
+  check`); change the shared deploy steps there, not in the workflows.
 - Only the Release workflow's tagging job gets `contents: write`; every
   checkout sets `persist-credentials: false`.
 
 Deployed Worker names are `gatezh-com` and `gatezh-com-email-worker` and do not
 match the directory names. Renaming them (to `gatezh-www-*` / `gatezh-api-*`)
-is planned in docs/deployment.md ("Remaining") — a cutover, not an edit. Only
-`staging` has an `env` block in `wrangler.jsonc` until then, deliberately.
-Production's api is on `api.gatezh.com`. Every Worker sets `workers_dev` and
+is planned in docs/deployment.md ("Remaining") — a cutover, not an edit. Each
+`wrangler.jsonc` names them in `env.staging` / `env.production`; its top-level
+`name` (`*-local`) is a placeholder only `wrangler dev` uses, so every wrangler
+command that should reach a deployed Worker passes `--env`. Production's api is on `api.gatezh.com`. Every Worker sets `workers_dev` and
 `preview_urls` to false in `wrangler.jsonc`; a dashboard toggle does not
 survive a deploy.
 
@@ -86,5 +90,9 @@ there; secret values are masked. Anything not meant to be public — email
 addresses included — is a secret, never a variable.
 
 Cloudflare credentials:
-- `CLOUDFLARE_API_TOKEN` (secret, per environment) - Workers Admin + gatezh.com Workers Routes Edit; see docs/deployment.md
-- `CLOUDFLARE_ACCOUNT_ID` (variable)
+- `CLOUDFLARE_API_TOKEN` (secret) - Workers Admin + gatezh.com Workers Routes Edit; see docs/deployment.md.
+  Meant to be an environment secret in `staging` and `production`; it is still a
+  repository secret until the owner moves it (docs/deployment.md, "Cloudflare API token").
+- `CLOUDFLARE_ACCOUNT_ID` (variable) - must stay a **repository** variable:
+  `deploy-staging.yml`'s job `if`s read it before `environment:` applies, so moving it
+  into an environment silently skips every staging deploy.
