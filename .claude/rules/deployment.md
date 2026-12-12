@@ -30,11 +30,12 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
 - `release.yml` — manual dispatch → `v*` tag → production. **The only
   production path**; `action: redeploy` rolls back to an earlier tag, and
   `wrangler rollback --env production` / the dashboard rolls back instantly.
-- Both run `preflight → ci → upload → go-live` (release adds `release` after
+- Both run `preflight → ci → build → upload → go-live` (release adds `release` after
   `ci`). `preflight` checks the environment's config before CI; in staging it
   also skips CI when a pull request run already passed on the same tree (a
   `tested-tree-*` artifact from `ci.yml`'s lint job, from a same-repo branch
-  only: a fork's PR runs its own `ci.yml`). `upload` puts www and api
+  only: a fork's PR runs its own `ci.yml`). `build` builds www and hands
+  `services/www/public` over as an artifact; `upload` puts that site and the api
   up with `wrangler versions upload`; `go-live` reads what is live, stages both
   new versions at 0% (`triggers deploy` first, api first), verifies them
   through a `Cloudflare-Workers-Version-Overrides` header, then promotes both
@@ -44,8 +45,9 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
   back to the live version silently. A failed check promotes nothing, and
   restore takes the staged versions out again; only a failed promote prints
   the restore command. `CLOUDFLARE_API_TOKEN` goes on the steps that call
-  Cloudflare, never a job's `env` (setup and the build run npm code; a step
-  is not an isolation boundary, see docs/deployment.md). CI
+  Cloudflare, never a job's `env` (setup runs npm code), and never in
+  `build`, which runs the site build in a job of its own (a step is not an
+  isolation boundary, see docs/deployment.md). CI
   cannot create a Worker — create it in the dashboard first (docs/deployment.md, "Upload, then
   promote").
 - Every job below one that can be skipped needs an explicit

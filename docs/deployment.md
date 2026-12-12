@@ -43,8 +43,10 @@ phases with Cloudflare's
    marker
    ([stacked pull requests](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests)),
    so merging part of a stack runs CI in full.
-2. `upload` builds www and uploads both services with `wrangler versions
-upload`: new versions that serve no traffic.
+2. `build` builds www, in a job that never references the Cloudflare token,
+   and hands `services/www/public` to `upload` as an artifact. `upload`
+   uploads that site and the api with `wrangler versions upload`: new versions
+   that serve no traffic.
 3. `go-live` runs only when the upload succeeded. It reads which version each
    Worker serves at 100% (`wrangler deployments status --json`), then deploys
    each new version at **0%** beside it, api first
@@ -100,8 +102,9 @@ leaves the environment untouched: re-run the failed jobs, unless a later run
 has deployed since. A failed promote never leaves the site newer than the api.
 
 Each job adds its own runner start-up and setup (checkout, mise, `bun
-install`), so a step that marks no new stage stays a step: `preflight` decides whether CI runs, `upload` changes nothing live, and
-`go-live` is the one job that does. Every job below `ci` states its condition on
+install`), so a step that marks no new stage stays a step: `preflight` decides whether CI runs, `build` keeps the build away
+from the Cloudflare token, `upload` changes nothing live, and `go-live` is the
+one job that does. Every job below `ci` states its condition on
 its direct `needs`: with the default `success()`, a skipped `ci` would skip
 every job after it.
 
@@ -377,16 +380,29 @@ permissions.
    repository GitHub enforces this on every plan, so a pushed branch cannot
    reach the token.
 
-Within a job, the token is set only on the steps that call the Cloudflare API
-(the two `versions upload` steps, and `go-live`'s stage, promote and restore),
-never on the job: `bun ci` and the Hugo build run third-party npm code, and a
-job-level `env` would hand it the token. That keeps the token out of an
-environment dump during install and build. It is not isolation: every step in
-a job shares the runner's filesystem, and `bunx wrangler` runs the copy in
-`node_modules`, so a dependency that rewrites wrangler there still reaches the
-token in a later step. The boundary for that is a separate job, and even a
-token-only upload job runs wrangler's own dependencies with it; for one site
-that second runner is not worth it.
+Two layers keep the token away from third-party npm code:
+
+- **Step scope.** Within a job, the token is set only on the steps that call
+  the Cloudflare API (the two `versions upload` steps, and `go-live`'s stage,
+  promote and restore), never on the job or the workflow: `bun ci` runs
+  third-party npm code, and a job-level `env` would hand it the token. A new
+  step that calls the Cloudflare API gets its own token line. This is hygiene,
+  not isolation: every step in a job shares the runner's filesystem, and
+  `bunx wrangler` runs the copy in `node_modules`, so a dependency that
+  rewrites wrangler there still reaches the token in a later step.
+- **A build job of its own.** The Hugo build (Tailwind and Hugo's Node
+  tooling) runs in `build`, which never references the token, and hands
+  `services/www/public` to `upload` as an artifact; `upload` never rebuilds.
+  So nothing the build ran or changed shares a runner with the token. It costs
+  one more runner start-up per deploy, and the artifact is kept 3 days, long
+  enough to re-run a failed upload.
+
+What is left: `upload` and `go-live` still run `bun ci` to get wrangler, so
+wrangler's own dependencies run beside the token. And `build` declares the
+same GitHub Environment (for its variables), where the token is an
+environment secret: GitHub documents that it scrubs secrets a workflow does
+not reference, but not that a job's runner gets only the secrets that job
+references.
 
 **Blast radius.** Workers Admin at account scope reaches every Worker in this
 shared account, not only this project's. Narrowing it to **Specified Workers**

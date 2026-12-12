@@ -28,7 +28,7 @@
 #   API_VERSION_ID, WWW_VERSION_ID  the versions `upload` made
 #   WWW_URL                 the site, without a trailing slash
 #   API_URL                 the api; empty skips the api's identity check
-#   EXPECT_BUILD            the build www's build-id must name: upload's
+#   EXPECT_BUILD            the build www's build-id must name: `build`'s
 #                           build_id. Not the commit: a redeploy of the live
 #                           commit would match the live version too.
 #   DEPLOY_LABEL            "staging" or "production", for messages

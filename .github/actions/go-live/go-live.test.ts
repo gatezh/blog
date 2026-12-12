@@ -20,7 +20,7 @@ const ROOT = join(import.meta.dir, "../../..");
 const SCRIPT = join(import.meta.dir, "go-live.sh");
 
 const COMMIT = "b".repeat(40);
-// upload's build_id: `<run id>-<run attempt>`.
+// build's build_id: `<run id>-<run attempt>`.
 const OLD_BUILD = "41964656268-1";
 const NEW_BUILD = "42320493291-2";
 
