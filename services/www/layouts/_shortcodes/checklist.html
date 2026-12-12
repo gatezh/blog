@@ -1,10 +1,7 @@
-{{/* A post's closing checklist as a tool: tick what your app already does, copy it as Markdown. */}}
-{{/*
-The inner Markdown is ordinary text and numbered lists (docs/writing-posts.md).
-Each list item gets its checkbox here, on the server, so nothing moves when the
-script loads; js/checklist.ts keeps the ticks in this browser (localStorage,
-nothing is sent) and turns on the copy button, whose bar holds its space until
-then. The Markdown mirror and llms-full.txt get the list as written.
+{{/* A post's closing checklist: tick what your app already does, copy it as
+   Markdown. The inner Markdown is text and numbered lists. The checkboxes are
+   rendered here, so nothing moves when js/checklist.ts loads; the bar keeps
+   its space until the script turns it on.
 
 Usage:
 {{< checklist >}}
@@ -22,6 +19,9 @@ Usage:
 		<button type="button" data-copy>Copy as Markdown</button>
 	</div>
 </div>
-{{- with partial "js.html" "js/checklist.ts" }}
-	<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
+{{- if not (.Page.Store.Get "checklist-js") }}
+	{{- .Page.Store.Set "checklist-js" true }}
+	{{- with partial "js.html" "js/checklist.ts" }}
+		<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
+	{{- end }}
 {{- end }}

@@ -1,22 +1,19 @@
 // Reading rail (layouts/_partials/reading-rail.html): marks the section being
-// read in the contents beside a long post. The rail shows only on wide screens
-// (main.css); the progress line along the top is CSS alone (a scroll timeline).
+// read. The progress line is CSS alone (a scroll timeline).
 
-const links = [...document.querySelectorAll<HTMLAnchorElement>(".rail a[href^='#']")];
-const headings = links
-  .map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))))
-  .filter((h): h is HTMLElement => h !== null);
+const entries = [...document.querySelectorAll<HTMLAnchorElement>(".rail a[href^='#']")]
+  .map((link) => ({ link, heading: document.getElementById(decodeURIComponent(link.hash.slice(1))) }))
+  .filter((e): e is { link: HTMLAnchorElement; heading: HTMLElement } => e.heading !== null);
 
-// The current section is the last heading above the top quarter of the window.
-// The observer only says when a heading crosses that line; the answer is
-// worked out again each time, so a jump past several headings lands right.
+// The current section is the last heading above the top quarter of the window,
+// worked out afresh each time, so a jump past several headings lands right.
 const mark = (): void => {
   const line = innerHeight / 4;
-  const current = headings.filter((h) => h.getBoundingClientRect().top <= line).at(-1) ?? headings[0];
-  for (const a of links) a.toggleAttribute("aria-current", a.hash === `#${current?.id}`);
+  const current = entries.filter((e) => e.heading.getBoundingClientRect().top <= line).at(-1) ?? entries[0];
+  for (const e of entries) e.link.toggleAttribute("aria-current", e === current);
 };
 
 const observer = new IntersectionObserver(mark, { rootMargin: "0px 0px -75% 0px" });
-for (const h of headings) observer.observe(h);
+for (const e of entries) observer.observe(e.heading);
 
 export {};

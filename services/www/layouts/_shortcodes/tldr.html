@@ -9,7 +9,7 @@ Usage: {{< tldr >}} after the introduction.
 */}}
 {{- $groups := slice }}
 {{- $count := 0 }}
-{{- range partial "rule-groups.html" .Page }}
+{{- range partialCached "rule-groups.html" .Page .Page.Path }}
 	{{- if .items }}
 		{{- $groups = $groups | append . }}
 		{{- $count = add $count (len .items) }}
