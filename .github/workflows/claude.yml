@@ -56,7 +56,9 @@ jobs:
           # Read-only git: the action commits and pushes through its own wrapper
           # scripts, which it allows itself and which can update only the session's
           # branch; `Bash(git:*)` would also allow `git push origin master` and
-          # `git rebase --exec` (docs/security.md). No bare wrangler: nothing here
+          # `git rebase --exec` (docs/security.md). An allowed `bun` command can
+          # still read the push token, so the `master` ruleset is the real guard
+          # (docs/deployment.md, "Claude Code"). No bare wrangler: nothing here
           # deploys, and this job holds no Cloudflare token.
           claude_args: |
             --allowedTools "Bash(bun:*),Bash(bunx:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),Bash(find:*),Bash(head:*),Bash(tail:*),Bash(hugo:*),Bash(actionlint:*),Bash(shellcheck:*),Bash(gotmplfmt:*)"

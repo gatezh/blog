@@ -366,8 +366,10 @@ One **account-owned** token, `gatezh-github-actions`, meant to be stored as the
 `CLOUDFLARE_API_TOKEN` secret in **both** GitHub Environments.
 
 **Pending, owner step:** it is still a _repository_ secret (neither environment
-holds it), which a workflow on any same-repo branch can read. Do steps 6 and 7:
-add it to both environments, then delete the repository secret. No workflow
+holds it), which a workflow on any same-repo branch can read. GitHub never shows
+a secret again, so roll the token (Account API Tokens → ⋯ → **Roll**: same
+permissions, new value, the old one stops working), add the new value as in
+step 6, then delete the repository secret. Step 7 is done. No workflow
 changes: every job that reads it already names its environment.
 
 An account token survives changes to individual members; a user token (My
@@ -395,7 +397,8 @@ permissions.
    Token**. Copy it now; it is not shown again.
 6. Add it as the environment secret `CLOUDFLARE_API_TOKEN` in `staging` and
    `production`. Every job that deploys names its environment, so no workflow
-   reads a repository-level token — delete that one and revoke the token it held.
+   reads a repository-level token — delete that one. Revoke the token it held
+   only if it is not the one you just stored (a rolled token is the same token).
 7. Restrict both environments' **Deployment branches** to `master`. On a public
    repository GitHub enforces this on every plan, so a pushed branch cannot
    reach the token.
@@ -465,8 +468,12 @@ what keeps `master` safe. Set it up in this order; it does nothing until
 steps 2 and 3 are done:
 
 1. `master` has a ruleset (Settings → Rules → Rulesets → New branch ruleset,
-   target `master`): require a pull request, block force pushes and deletion.
-   A push to `master` deploys staging. Also move `CLOUDFLARE_API_TOKEN` into
+   target `master`): **Restrict updates**, block force pushes and deletion,
+   with **Repository admin** as the only bypass actor, set to **For pull
+   requests only**. Requiring a pull request alone is not enough: the
+   action's token can open and merge one itself, and a push to `master`
+   deploys staging. Your own merges then take the bypass checkbox, or
+   `gh pr merge --admin`. Also move `CLOUDFLARE_API_TOKEN` into
    the environments first (see [Cloudflare API token](#cloudflare-api-token)).
 2. The Claude GitHub App is installed on the repository
    (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
