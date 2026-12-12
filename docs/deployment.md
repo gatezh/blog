@@ -479,7 +479,8 @@ steps 2 and 3 are done:
    `gh api -X PUT repos/gatezh/blog/pulls/<bottom>/merge-async -F bypass_rules=true -f merge_method=merge`.
    That returns 202 before rules are checked: poll
    `gh api repos/gatezh/blog/pulls/<bottom>/merge-async/<details.uuid> -q .status`
-   until it reads `merged`. GitHub then retargets the next PR to `master`.
+   until it is no longer `pending`: `merged` is done, `failed` gives the reason
+   in `.details.message`. GitHub then retargets the next PR to `master`.
    Also move `CLOUDFLARE_API_TOKEN` into
    the environments first (see [Cloudflare API token](#cloudflare-api-token)).
 2. The Claude GitHub App is installed on the repository
