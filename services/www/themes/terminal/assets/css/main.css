@@ -1920,6 +1920,17 @@
     color: transparent;
   }
 
+  /* Forced colors override `transparent`; hide the answers outright there. */
+  @media (forced-colors: active) {
+    .guess:not(:has(.guess-toggle:checked)) .ans {
+      visibility: hidden;
+    }
+
+    .guess .ans::before {
+      visibility: visible;
+    }
+  }
+
   .guess:has(.guess-toggle:checked) .ans::before {
     opacity: 0;
   }

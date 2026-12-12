@@ -63,11 +63,11 @@ Split the typed text at the point, and round on the first digit you drop.
 `parseFloat("1.005") * 100` is `100.49999999999999`, and `(1.005).toFixed(2)` is `"1.00"`. A person rounding 1.005 to the cent gets 1.01, and `Math.floor(parseFloat("8.20") * 100)` saves $8.20 as $8.19. Parse the text as a decimal string instead: split it at the point, take the digits, and round on the first digit you drop.
 
 ```diff
-- const cents = Math.floor(parseFloat(typed) * 100)
-+ const cents = parseCents(typed) // "8.20": 8 * 100 + 20
+-const cents = Math.floor(parseFloat(typed) * 100)
++const cents = parseCents(typed) // "8.20": 8 * 100 + 20
 ```
 
-Multiply in `BigInt` or a decimal library once products can pass 2⁵³ (9,007,199,254,740,991), which happens sooner than it sounds when a quantity meets a price in millionths and a couple of percentage factors.
+Multiply in `BigInt` or a decimal library once products can pass 2⁵³ − 1 (9,007,199,254,740,991), which happens sooner than it sounds when a quantity meets a price in millionths and a couple of percentage factors.
 
 > [!gets] What the user gets
 > rounding that agrees with the one they would do on paper.

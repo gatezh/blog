@@ -83,6 +83,9 @@ test.describe("Reader-friendly post", () => {
     await expect(widget.locator("[data-out=fair-sum]")).toContainText("$1,234.56");
     await widget.locator("[name=total]").fill("12..3");
     await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
+    // The people count follows the slider even while the total is wrong.
+    await range.fill("7");
+    await expect(widget.locator("output")).toHaveText("7");
   });
 
   test("keeps the checklist's ticks in this browser and copies them as Markdown", async ({
@@ -108,7 +111,9 @@ test.describe("Reader-friendly post", () => {
     await list.getByRole("button", { name: "Copy as Markdown" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain("- [x] 1. Store amounts as integers");
-    expect(copied).toContain("- [ ] 2. Parse typed amounts");
+    expect(copied).toContain(
+      "- [ ] 2. Parse typed amounts as decimal strings, and multiply in `BigInt`",
+    );
     expect(copied).toContain("- [x] 6. Set figures in tabular digits");
   });
 

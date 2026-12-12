@@ -1,15 +1,12 @@
-{{- /* A ```diff block as a diff a developer reads every day: removed lines on
-       red, added lines on green, each with its sign. The sign is drawn by CSS
-       (.diff .del::before), so copying the block copies only the code. Lines
-       that start with neither sign are context. The Markdown mirror keeps the
-       fenced block, which GitHub and most readers colour by themselves. */ -}}
+{{- /* A ```diff block in unified diff form: column 0 is the sign ("-", "+" or a
+       space for context), the rest is the code. CSS draws the sign
+       (.diff .del::before), so copying copies only the code. */ -}}
 <pre class="diff"><code>
 		{{- range split (strings.TrimRight "\n" .Inner) "\n" }}
 			{{- $sign := substr . 0 1 }}
-			{{- $kind := cond (eq $sign "-") "del" (cond (eq $sign "+") "ins" "ctx") }}
-			{{- $line := cond (eq $kind "ctx") . (strings.TrimPrefix " " (substr . 1)) -}}
-			<span class="ln {{ $kind }}">{{ $line }}</span>
+			{{- $kind := cond (eq $sign "-") "del" (cond (eq $sign "+") "ins" "ctx") -}}
+			<span class="ln {{ $kind }}">{{ substr . 1 }}</span>
 		{{- end -}}
 	</code>
-	{{- /* Inside <pre> whitespace shows, so none goes between the tags. */ -}}
+	{{- /* No whitespace between the tags: it would show inside <pre>. */ -}}
 </pre>

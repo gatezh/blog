@@ -1,8 +1,6 @@
-// Bill-split widget (layouts/_partials/widgets/bill-split.html): rounding each
-// share on its own loses or gains cents; working in whole cents and handing the
-// leftover out one at a time collects the bill exactly. Every figure is an
-// integer number of cents, and the typed total is parsed as a decimal string,
-// never through a float, as the post says.
+// Bill-split widget (layouts/_partials/widgets/bill-split.html): rounded shares
+// against handing out the leftover cents. All in integer cents; the typed total
+// is parsed as a decimal string, never through a float.
 
 // "100.00" or "1,234.5" to cents, rounding half up on the first dropped digit.
 function parseCents(text: string): number | null {
@@ -43,12 +41,15 @@ for (const widget of document.querySelectorAll<HTMLElement>("[data-widget=bill-s
   };
 
   const update = (): void => {
+    const n = Number(people.value);
+    shown.value = String(n);
     const bill = parseCents(total.value);
     total.setAttribute("aria-invalid", String(bill === null));
     if (bill === null) return;
-    const n = Number(people.value);
-    shown.value = String(n);
-    const exact = bill % n === 0 ? money(bill / n) : `$${(bill / n / 100).toFixed(4)}…`;
+    const exact =
+      bill % n === 0
+        ? money(bill / n)
+        : `$${(bill / n / 100).toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}…`;
     const naive = Math.round(bill / n);
     const base = Math.floor(bill / n);
     const left = bill - base * n;
