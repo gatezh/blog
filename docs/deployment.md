@@ -448,7 +448,10 @@ subdomain.
 ## Claude Code (optional)
 
 `.github/workflows/claude.yml` answers an `@claude` mention on an issue, a pull
-request or a review, from a commenter with write access. It does nothing until:
+request or a review from the repository's owner, a member or a collaborator; the
+job skips anyone else's. Claude gets read-only `git`: it commits and pushes
+only through the action's wrappers, which update only its own branch. It does
+nothing until:
 
 1. The Claude GitHub App is installed on the repository
    (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
@@ -457,6 +460,12 @@ request or a review, from a commenter with write access. It does nothing until:
 3. A smoke test passes: comment `@claude what files are in this repo?` on a pull
    request, and Claude replies within a few minutes. A 403 on a push or a comment
    means the app is not installed.
+
+**Pending, owner step:** `master` has no protection, and a push to it deploys
+staging. Add a ruleset for it (Settings → Rules → Rulesets → New branch ruleset,
+target `master`): require a pull request, block force pushes and deletion. The
+action's own docs call branch protection on the default branch "still worth
+having".
 
 ## Local development
 

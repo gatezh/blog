@@ -2,9 +2,10 @@ name: Claude Code
 run-name: "Claude: ${{ github.event_name }}"
 
 # Answers an @claude mention on an issue, a pull request or a review. The action
-# runs only for commenters with write access and skips pull requests from forks
-# (docs/security.md in anthropics/claude-code-action), which matters on a public
-# repository. No concurrency block: the action's own progress comment would
+# refuses commenters without write access (failing the run, after checkout and
+# setup) and skips pull requests from forks (docs/security.md in
+# anthropics/claude-code-action), so the job's `if` skips anyone who is not an
+# owner, member or collaborator first: this repository is public. No concurrency block: the action's own progress comment would
 # start a run that cancels the real one, and the action already ignores itself.
 on:
   issue_comment:
@@ -20,9 +21,12 @@ jobs:
   claude:
     name: Claude
     if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association))
     runs-on: ubuntu-24.04
     # Bounds a job that hangs instead of reporting completion.
     timeout-minutes: 30
@@ -49,6 +53,11 @@ jobs:
           # anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           additional_permissions: |
             actions: read
+          # Read-only git: the action commits and pushes through its own wrapper
+          # scripts, which it allows itself and which can update only the session's
+          # branch; `Bash(git:*)` would also allow `git push origin master` and
+          # `git rebase --exec` (docs/security.md). No bare wrangler: nothing here
+          # deploys, and this job holds no Cloudflare token.
           claude_args: |
-            --allowedTools "Bash(bun:*),Bash(bunx:*),Bash(git:*),Bash(ls:*),Bash(cat:*),Bash(find:*),Bash(head:*),Bash(tail:*),Bash(wrangler:*),Bash(hugo:*),Bash(actionlint:*),Bash(shellcheck:*),Bash(gotmplfmt:*)"
+            --allowedTools "Bash(bun:*),Bash(bunx:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),Bash(find:*),Bash(head:*),Bash(tail:*),Bash(hugo:*),Bash(actionlint:*),Bash(shellcheck:*),Bash(gotmplfmt:*)"
             --append-system-prompt "gatezh.com is a Bun monorepo on Cloudflare Workers: a Hugo blog served as static assets (services/www, dev port 1313) and a Hono contact-form API Worker (services/api, dev port 8787). ALWAYS use bun (never npm/yarn/pnpm), and never deploy: deploys run only through the repo's deploy workflows. Read .claude/CLAUDE.md for full project context."
