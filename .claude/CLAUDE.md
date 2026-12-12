@@ -18,6 +18,14 @@
 - mise itself is not pinned on CI: `.github/actions/setup` installs the newest
   release at least 7 days old, verified against its signed packslip
 
+## Git Guards
+- Never push to `master` (it deploys staging): push a feature branch and open a PR.
+  The `pre-push` hook `.githooks/protect-master.sh` (turned on by `bun install`)
+  refuses any push that updates or deletes `master` or `main`, a deny rule refuses
+  `git … --no-verify`, and `gh pr merge` asks. It is skipped by `--no-verify` outside
+  Claude Code, a `core.hooksPath` override, or a checkout without `.githooks/` or where
+  `bun install` never ran.
+
 ## Pre-Completion Checks
 Before finishing any feature or change, **ALWAYS run verification**:
 - `bun run check` from root — lint, workflow lint (actionlint), format, Hugo

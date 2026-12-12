@@ -10,7 +10,12 @@
     ],
     "deny": [
       "EnterWorktree",
-      "WorktreeCreate"
+      "WorktreeCreate",
+      "Bash(git *--no-veri*)"
+    ],
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh * pr merge*)"
     ]
   },
   "attribution": {

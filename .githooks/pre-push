@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Git needs this name; the check lives in protect-master.sh.
+exec bash "$(dirname "$0")/protect-master.sh" "$@"

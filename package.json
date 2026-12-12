@@ -12,6 +12,7 @@
     }
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "bun --env-file=.env.local run --parallel --filter '*' dev",
     "dev:www": "bun --env-file=.env.local --filter @gatezh/www dev",
     "dev:api": "bun --env-file=.env.local --filter @gatezh/api dev",

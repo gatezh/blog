@@ -58,6 +58,10 @@ jobs:
           # Once expired, the deploy just runs CI.
           retention-days: 30
 
+      # Real pushes to a local bare repo; needs only bash and git.
+      - name: Test the pre-push hook
+        run: bash .githooks/protect-master.test.sh
+
       - uses: $/.github/actions/setup
 
       # `check` is lint + actionlint + format + hugo-format + typecheck +
