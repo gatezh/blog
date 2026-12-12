@@ -7,6 +7,7 @@ images:
   - images/changed-figures.png
 imageAlt: "An invoice just after one quantity changed from 3 to 4, with every figure the change moved tinted yellow: the line's amount, subtotal, discount, GST, total and amount due"
 toc: true
+body: proportional
 draft: false
 ---
 
@@ -14,23 +15,34 @@ In a finance app the numbers are the product. People open it to read a balance o
 
 Most of the money problems I find in finance interfaces start before the screen, in how an amount was stored, parsed or rounded. So this post has two parts: what the back end owes the user, and what the front end does with it. Each rule comes with what the person reading the screen gets from it. The screenshots come from a small demo I built for this post, and every name and figure in them is made up.
 
-## Part 1: behind the screen
+{{< tldr >}}
+
+## Part 1: Behind the screen {.part}
+
+What the back end owes the person reading the figures. Most money bugs on screen start here.
+{.part-lede}
 
 ### 1. Store money as integers
 
-Binary floating point can't hold most decimal amounts exactly:
+Store every amount as a whole number of the currency's smallest unit.
+{.rule-line}
 
+Binary floating point can't hold most decimal amounts exactly. What do these three lines return?
+
+{{< guess hl="3" >}}
 ```js
-0.1 + 0.2           // 0.30000000000000004
-3 * 1.10            // 3.3000000000000003
+0.1 + 0.2               // 0.30000000000000004
+3 * 1.10                // 3.3000000000000003
 Math.floor(4.35 * 100)  // 434, from 434.99999999999994
 ```
+That last line is a common way to convert a typed price to cents, and it turns $4.35 into $4.34.
+{{< /guess >}}
 
-That last line is a common way to convert a typed price to cents, and it turns $4.35 into $4.34. Digits like these end up on screens, in exports and on invoices, and an amount someone typed comes back different from what they typed.
+Digits like these end up on screens, in exports and on invoices, and an amount someone typed comes back different from what they typed.
 
 This should be a rule every developer knows by now, yet somehow people still reach senior without learning it. I've shown these three lines to several of them, and each was surprised. So it bears repeating for each new generation of developers.
 
-Store every amount as a whole number of the currency's smallest unit, and choose a finer unit where prices go past it:
+Choose a finer unit where prices go past the cent:
 
 | Figure | Unit | Example |
 | --- | --- | --- |
@@ -48,18 +60,31 @@ It pays to store a finer unit than people type. If a form takes prices in whole 
 
 ### 2. Parse typed text without a float
 
-`parseFloat("1.005") * 100` is `100.49999999999999`, and `(1.005).toFixed(2)` is `"1.00"`. A person rounding 1.005 to the cent gets 1.01. Parse the text as a decimal string instead: split it at the point, take the digits, and round on the first digit you drop. Multiply in `BigInt` or a decimal library once products can pass 2⁵³ (9,007,199,254,740,991), which happens sooner than it sounds when a quantity meets a price in millionths and a couple of percentage factors.
+Split the typed text at the point, and round on the first digit you drop.
+{.rule-line}
+
+`parseFloat("1.005") * 100` is `100.49999999999999`, and `(1.005).toFixed(2)` is `"1.00"`. A person rounding 1.005 to the cent gets 1.01, and `Math.floor(parseFloat("8.20") * 100)` saves $8.20 as $8.19. Parse the text as a decimal string instead: split it at the point, take the digits, and round on the first digit you drop.
+
+```diff
+- const cents = Math.floor(parseFloat(typed) * 100)
++ const cents = parseCents(typed) // "8.20": 8 * 100 + 20
+```
+
+Multiply in `BigInt` or a decimal library once products can pass 2⁵³ (9,007,199,254,740,991), which happens sooner than it sounds when a quantity meets a price in millionths and a couple of percentage factors.
 
 > [!gets] What the user gets
 > Rounding that agrees with the one they would do on paper.
 
 ### 3. Round once, in a place you chose
 
+Make every total a sum of rounded figures, and hand leftover cents out on purpose.
+{.rule-line}
+
 Decide where rounding happens (each line, each tax, each share of a split) and round there once, half up or by whatever rule your jurisdiction sets. Every total above that point is a sum of figures that were already rounded and are already on the screen. A total worked out from unrounded values, shown under lines that were rounded separately, will sometimes be a cent away from what the lines add up to.
 
-The same rule decides how to split an amount:
+The same rule decides how to split an amount. Try a total that doesn't divide evenly, or more people:
 
-{{< cfimage src="images/bill-split.png" mobile="images/bill-split-mobile.png" alt="Two versions of a $100.00 dinner bill split three ways. In the first, each share is $33.33 and the collected total is $99.99 in red. In the second, the first share is $33.34, the others $33.33, and the collected total is $100.00 in green." caption="A $100 bill split three ways. Rounding each share on its own loses a cent; giving the leftover cent to one share collects the whole bill." >}}
+{{< widget name="bill-split" fallback="images/bill-split.png" alt="Two versions of a $100.00 dinner bill split three ways. In the first, each share is $33.33 and the collected total is $99.99 in red. In the second, the first share is $33.34, the others $33.33, and the collected total is $100.00 in green." caption="Rounding each share on its own collects a few cents too little or too much; handing the leftover cents out one at a time collects the whole bill." >}}
 
 Work out the shares in whole cents, then hand the leftover cents out one at a time, in an order the person can predict (the first person, or the largest share). Loan schedules work the same way: the last payment absorbs the difference, and the schedule says so.
 
@@ -67,6 +92,9 @@ Work out the shares in whole cents, then hand the leftover cents out one at a ti
 > Lines and shares that add up to the total, which they can check with a calculator.
 
 ### 4. Keep one copy of each calculation
+
+Where there are two, test them against each other, and cap inputs so nothing overflows.
+{.rule-line}
 
 When the list of invoices sums its totals in SQL and the invoice page sums them in the app, the two drift apart through a different rounding step or a different order of operations. The user then sees $1,398.98 on the invoice and $1,398.97 in the list, and opens a support ticket. Keep a single implementation, or run both copies on the same data in a test and expect the same cents.
 
@@ -77,14 +105,23 @@ Check what your database does at its limits too. SQLite turns an integer multipl
 
 ### 5. Store "not set" apart from 0
 
+Keep "not set" and a chosen value as states of their own, never a copied default.
+{.rule-line}
+
 A budget with no limit and a budget with a $0 limit are opposite instructions. A payment amount the user never touched should follow the statement balance, and one they typed should stay where they put it. Store the absence as its own state (`null`) and an override as a value the user chose, and never copy a default into the field when saving. A copied default freezes a number nobody chose, and afterwards nothing can tell it apart from a deliberate one.
 
 > [!gets] What the user gets
 > Settings that mean what they set, and amounts that follow the balance until they decide otherwise.
 
-## Part 2: on the screen
+## Part 2: On the screen {.part}
+
+What the front end does with figures it can trust: setting, editing and summing them so a person can read and check them.
+{.part-lede}
 
 ### 6. Set figures in tabular digits
+
+Give every digit the same width and right-align the figures; labels stay in the text font.
+{.rule-line}
 
 In most text fonts a 1 is narrower than an 8, so the width of an amount depends on its digits as well as its size: $1,111.11 can come out no wider than $888.88. Set figures in a mono font, or turn on tabular digits (`font-variant-numeric: tabular-nums`) in a font that has them, and right-align them. Labels stay in the text font.
 
@@ -96,6 +133,9 @@ With tabular digits every comma and decimal point lines up, so the width of a fi
 > The large amounts stand out from the small ones at a glance, and two figures can be compared digit by digit.
 
 ### 7. Let the cents step back
+
+Set the cents smaller and lighter, so the dollars read first.
+{.rule-line}
 
 The cents make an amount exact, but they say little about its size. In $314,987.33 the 33 cents change nothing about what the number means: about 315 thousand dollars. Set at the same size and weight as the dollars, they compete with them, and the reader takes longer to see how big the number is. Keep the cents, but set them smaller and lighter, so the dollars read first and the cents are there for whoever needs them:
 
@@ -117,6 +157,9 @@ The details decide whether this helps or hurts:
 
 ### 8. Show what an edit changed
 
+Tint every figure an edit changed, briefly, with colour only.
+{.rule-line}
+
 Change one quantity on an invoice and the line amount, subtotal, discount, tax, total and amount due all change. Some of them are on the other side of the screen. After each edit, compare the text of every worked-out figure with what it showed before, and give each one that changed a brief background tint:
 
 {{< video src="images/changed-figures.mp4" poster="images/changed-figures.png" mobile="images/changed-figures-mobile.mp4" mobile_poster="images/changed-figures-mobile.png" label="An invoice editor. The quantity on Logo revisions goes from 3 to 4: the line's amount, subtotal, discount, GST and its '5% of' base, total and amount due light up yellow together, hold for a second and fade. Then it goes back to 3 and the same figures light up again. The other lines, the paid amount and '10% of subtotal' never change colour." caption="Logo revisions goes from 3 to 4 and back. Each time, every figure the change moved is tinted, held for a second and faded; the paid amount and '10% of subtotal' kept their text and stay plain." >}}
@@ -128,6 +171,9 @@ Comparing the text on screen keeps the tint honest: "10% of subtotal" was worked
 
 ### 9. Lay the summary out as a sum
 
+Order a summary the way the arithmetic runs, and say what each percentage is a share of.
+{.rule-line}
+
 {{< cfimage src="images/summary.png" alt="An invoice summary: Subtotal $1,480.40, Discount -$148.04 with '10% of subtotal' under it, GST +$66.62 with '5% of $1,332.36' under it, a heavy rule, Total $1,398.98, Paid Nov 28 -$500.00, and Amount due $898.98 on a green band." caption="An invoice summary that reads top to bottom as one calculation, each percentage saying what it is a share of." scale="49" >}}
 
 Order a summary the way the arithmetic runs, give every adjustment its sign, and draw a rule above each figure that is a sum of the rows above it. A percentage goes under its amount and says what it is a share of: "5% of $1,332.36" lets the reader check the tax, and a bare "5%" beside a label reads as a setting someone typed. When a screen shows two ratios of the same amount over different bases, such as markup on cost and margin on price, each one needs to say its base, or people will compare them as if they were the same number.
@@ -136,6 +182,9 @@ Order a summary the way the arithmetic runs, give every adjustment its sign, and
 > A summary they can check line by line.
 
 ### 10. Show "not set" and 0 differently
+
+Say "not set" in words, and show 0 as $0.00.
+{.rule-line}
 
 {{< cfimage src="images/budget-limits.png" alt="A December budget: Groceries with a $600.00 limit and $412.35 spent, Eating out with 'No limit' and $96.40 spent, and Takeout with a $0.00 limit and $0.00 spent." caption="'No limit' and a $0.00 limit say opposite things, so they look different." scale="49" >}}
 
@@ -148,6 +197,9 @@ The screen has to show the difference the data keeps. An empty limit says "No li
 
 ### 11. Point warnings at the missing figure
 
+Name the missing figure, on the field that is missing it.
+{.rule-line}
+
 A line that comes to $0 almost always has a number missing, and an invoice with a $0 line undercharges without anyone noticing. Mark the field that causes it, with words:
 
 {{< cfimage src="images/missing-price.png" mobile="images/missing-price-mobile.png" alt="An invoice whose last line, 'Hosting, 12 months', has quantity 12, an empty price field tinted orange with 'No price' under it, and an amount of 0.00 in orange. The summary under the lines is the same as without it." caption="A line with no price says 'No price' on the field that is empty, and its 0.00 stays whole in the warning colour." >}}
@@ -159,6 +211,9 @@ A line whose figures are all set and that only rounds down to $0 gets no warning
 
 ### 12. State the limit in the error
 
+Say the limit in the error, and keep what they typed.
+{.rule-line}
+
 {{< cfimage src="images/limit-error.png" alt="A Send money form with 5,000.00 in the amount field, underlined in red, and '3,000.00 or less today' in red under it." caption="An amount over the daily limit. The error says the limit." scale="49" >}}
 
 "3,000.00 or less today" tells the person what to type next, where "Invalid amount" sends them looking for the limit. Keep what they typed in the field so they can correct it, keep every total on the last valid value while the field is wrong, and say that something needs fixing where the app would otherwise say "Saved".
@@ -167,6 +222,9 @@ A line whose figures are all set and that only rounds down to $0 gets no warning
 > An error they can act on without leaving the form.
 
 ### 13. Put the unit in the label
+
+Say how the number applies, and show what it works out to.
+{.rule-line}
 
 A field that takes a number has to say what kind of number. Overtime shows why. Some people think of it as a multiplier, so time and a half is 1.5; others as a percentage of the rate, 150, or as the premium on top of it, 50. A column headed "Overtime" gets all three, and each line works out a different rate from the one the person meant.
 
@@ -181,6 +239,9 @@ Units and currency signs belong in the label for one more reason: inside the fie
 
 ### 14. Make typing a number predictable
 
+Show the plain number while it is typed, and accept what people paste.
+{.rule-line}
+
 {{< video src="images/focused-amount.mp4" poster="images/focused-amount.png" label="A Send money form. The amount field shows 1,150.00. Clicked, it shows 1150 with all of it selected. Typing 980 replaces it; Escape puts 1150 back, selected; clicking away shows 1,150.00 again. The dollar sign stays outside the field throughout." caption="In focus, 1,150.00 becomes 1150 with all of it selected, so typing replaces it. Escape puts the old number back, and leaving the field formats it again. The dollar sign stays outside the field." scale="49" >}}
 
 When the cursor enters a money field, show the plain number with all of it selected, and format it again when the cursor leaves. A field that keeps "0.00" while someone clicks into it ends up holding "10.00" or "0.001". Accept the thousands commas and the currency sign people paste, refuse a decimal in a whole-number field with a message instead of rounding it away, and let Escape put back what the field held before.
@@ -190,6 +251,7 @@ When the cursor enters a money field, show the plain number with all of it selec
 
 ## The checklist
 
+{{< checklist >}}
 Behind the screen:
 
 1. Store amounts as integers in the currency's minor unit, with a finer unit for prices that need one.
@@ -209,3 +271,4 @@ On the screen:
 12. State the limit in an error.
 13. Put the unit, and how it applies, in the label, and show what the number works out to.
 14. Show the plain number while it is being typed, and accept the commas and currency signs people paste.
+{{< /checklist >}}
