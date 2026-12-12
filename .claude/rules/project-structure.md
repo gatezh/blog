@@ -31,6 +31,8 @@ This is a Bun monorepo for gatezh.com:
 │   └── api/                    # Cloudflare Worker
 │       ├── src/
 │       │   └── index.ts        # Worker entry point
+│       ├── tests/              # `bun test` unit tests
+│       │   └── workers/        # Vitest in workerd (`test:workers`, vitest.config.ts)
 │       ├── package.json        # Worker dependencies
 │       ├── wrangler.jsonc      # Cloudflare Workers config
 │       └── tsconfig.json       # TypeScript configuration

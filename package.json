@@ -31,7 +31,7 @@
     "outdated": "bun outdated --recursive",
     "test": "bun run test:deploy && bun run test:api && bun run test:www",
     "test:deploy": "bun test ./.github",
-    "test:api": "bun run --cwd services/api test",
+    "test:api": "bun run --cwd services/api test && bun run --cwd services/api test:workers",
     "test:www": "bun run --cwd services/www test",
     "test:ui": "bun run --cwd services/www test:ui",
     "test:report": "bun run --cwd services/www test:report"

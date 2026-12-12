@@ -23,3 +23,14 @@ Full tables in `docs/deployment.md`.
   then 429): it is a `ratelimits` binding, which only `wrangler.jsonc` can
   declare. It is not inherited, so every env repeats it with its own
   `namespace_id`.
+
+# API tests
+
+- `bun run test:api` runs both lanes: `bun test` (`tests/*.test.ts`, Bun
+  runtime, stubbed bindings) and `test:workers` (`tests/workers/`, Vitest in
+  workerd with wrangler.jsonc's bindings). `bun test` ignores
+  `tests/workers/**`, which imports `cloudflare:*` modules it cannot resolve.
+- The workerd lane shares one runtime across files: prefix keys (rate-limit
+  IPs and the like) with the file name, stub bindings on a copy of `env`
+  (`{ ...env, BINDING: stub }`), never on `env`, and check order with
+  `bun run test:workers --sequence.shuffle`.

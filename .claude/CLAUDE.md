@@ -42,5 +42,5 @@ Before finishing any feature or change, **ALWAYS run verification**:
   template format, typecheck, production build and `bun dedupe --check` (no
   removable duplicate in `bun.lock`). This is the exact gate CI runs; running the individual
   commands instead misses the format checks and ships a red build.
-- `bun run test` from root — the go-live action tests, API unit tests and
+- `bun run test` from root — the go-live action tests, API tests (Bun and workerd) and
   the Playwright suite.
