@@ -1,0 +1,29 @@
+{{/* A live example the reader can change, in place of a static figure (docs/writing-posts.md). */}}
+{{/*
+Each widget is a partial, layouts/_partials/widgets/<name>.html, with its own
+script under assets/js/widgets/, loaded only on the posts that use it. The page
+renders the widget's starting state on the server, so without the script it
+still shows the right numbers. Feeds and the Markdown mirror get the static
+figure the widget replaces, and a link to try it on the page.
+
+Parameters:
+name - the widget (required)
+fallback - page resource path to the static figure, for the Markdown mirror (required)
+alt - the figure's alt text (required)
+caption - the figure's caption, which the widget also shows (optional)
+
+Usage: {{< widget name="bill-split" fallback="images/bill-split.png" alt="…" caption="…" >}}
+*/}}
+{{- $name := .Get "name" }}
+{{- if not (templates.Exists (printf "_partials/widgets/%s.html" $name)) }}
+	{{- errorf "widget %q in %s: no layouts/_partials/widgets/%s.html" $name .Page.RelPermalink $name }}
+{{- end }}
+{{- if not (.Page.Resources.GetMatch (.Get "fallback")) }}
+	{{- errorf "widget %q in %s: fallback %q not found" $name .Page.RelPermalink (.Get "fallback") }}
+{{- end -}}
+<figure class="widget" id="try-{{ $name }}">
+	{{ partial (printf "widgets/%s.html" $name) . }}
+	{{- with .Get "caption" }}
+		<figcaption>{{ . | markdownify }}</figcaption>
+	{{- end }}
+</figure>

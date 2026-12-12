@@ -143,6 +143,16 @@ related:
     - name: date
       weight: 10
 
+# Markdown attributes on blocks: a paragraph followed by `{.rule-line}` on its
+# own line gets that class, the way headings already take `{.part}`. Posts use
+# it for the parts of a reader-friendly post (docs/writing-posts.md) instead of
+# raw HTML, which stays off. The Markdown mirror strips the attribute lines.
+markup:
+  goldmark:
+    parser:
+      attribute:
+        block: true
+
 # Hugo v0.161+ runs Node tools (Tailwind) under `node --permission` and
 # defaults allowRead to ["."], the Hugo project root (services/www). Bun hoists
 # this monorepo's node_modules to the repo root, so it is listed too; Hugo

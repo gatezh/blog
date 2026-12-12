@@ -1,0 +1,30 @@
+{{/*
+  Reading rail - the contents of a long post beside it, with the section being
+  read marked, and a progress line along the top of the window
+  (docs/writing-posts.md). Shown on posts with `toc: true`; the rail itself only
+  where the window has room for it beside the text (main.css), the line
+  everywhere. Its parts and rules come from the headings (rule-groups.html).
+
+  Usage: {{ partial "reading-rail.html" . }}
+*/}}
+{{- $groups := partial "rule-groups.html" . }}
+{{- with $groups }}
+	<div class="reading-progress" aria-hidden="true"></div>
+	<nav class="rail" aria-label="In this post">
+		<ol>
+			{{- range . }}
+				{{- if .items }}
+					<li class="rail-part">{{ .title }}</li>
+					{{- range .items }}
+						<li><a href="#{{ .id }}">{{ .num }}. {{ .text }}</a></li>
+					{{- end }}
+				{{- else }}
+					<li><a class="rail-part-link" href="#{{ .id }}">{{ .title }}</a></li>
+				{{- end }}
+			{{- end }}
+		</ol>
+	</nav>
+	{{- with partial "js.html" "js/reading-rail.ts" }}
+		<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
+	{{- end }}
+{{- end }}

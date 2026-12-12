@@ -1,0 +1,140 @@
+import { test, expect } from "@playwright/test";
+
+/**
+ * The components of a reader-friendly post (docs/writing-posts.md), on the
+ * post that uses them all: Money on Screen. Each test also checks the promise
+ * the component makes, most of all that nothing a reader does moves the page.
+ */
+
+const POST = "/posts/money-on-screen/";
+
+test.describe("Reader-friendly post", () => {
+  test("lists its rules up front, linked, in place of the plain contents", async ({ page }) => {
+    await page.goto(POST);
+    const rules = page.locator(".tldr li a");
+    await expect(rules).toHaveCount(14);
+    await expect(page.locator(".toc")).toHaveCount(0);
+
+    // Every entry points at a numbered rule heading on the page.
+    for (const href of await rules.evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
+      await expect(page.locator(`h3[id="${href?.slice(1)}"] .rule-num`)).toHaveCount(1);
+    }
+    // And each rule heading carries its one-line rule.
+    await expect(page.locator("h3:has(.rule-num) + .rule-line")).toHaveCount(14);
+  });
+
+  test("closes each rule with what the user gets, as a passing check", async ({ page }) => {
+    await page.goto(POST);
+    const gets = page.locator(".callout-gets");
+    await expect(gets).toHaveCount(14);
+    await expect(gets.first()).toContainText("What the user gets: the amount they typed");
+  });
+
+  test("hides the guess's results until asked, without changing the code's size", async ({
+    page,
+  }) => {
+    await page.goto(POST);
+    const guess = page.locator(".guess");
+    const code = guess.locator("pre");
+    const answer = guess.locator(".ans").first();
+    const note = guess.locator(".guess-note");
+
+    // The results are in the page (for feeds and the Markdown copy), drawn invisible.
+    await expect(answer).toHaveText("0.30000000000000004");
+    await expect(answer).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    const size = async () => {
+      const box = await code.boundingBox();
+      return { width: box?.width, height: box?.height };
+    };
+    const before = await size();
+
+    await guess.locator(".guess-bar label").click();
+    // One accessible name; the checked state says whether the results show.
+    await expect(guess.getByRole("checkbox", { name: "Show the results" })).toBeChecked();
+    await expect(answer).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    await expect(note).toBeInViewport();
+    expect(await size()).toEqual(before);
+  });
+
+  test("splits a bill live, at the same height for every number of people", async ({ page }) => {
+    await page.goto(POST);
+    const widget = page.locator("[data-widget=bill-split]");
+
+    // Rendered on the server at the post's own example, $100.00 for 3.
+    await expect(widget.locator("[data-out=naive-sum]")).toContainText("$99.99 (−1¢)");
+    await expect(widget.locator("[data-out=fair-sum]")).toContainText("$100.00");
+
+    const range = widget.locator("[name=people]");
+    const heights = new Set<number>();
+    for (let n = 2; n <= 9; n++) {
+      await range.fill(String(n));
+      await expect(widget.locator("output")).toHaveText(String(n));
+      await expect(widget.locator("[data-out=fair-sum]")).toContainText("$100.00");
+      heights.add(Math.round((await widget.boundingBox())?.height ?? 0));
+    }
+    expect([...heights]).toHaveLength(1);
+
+    await range.fill("6");
+    await expect(widget.locator("[data-out=naive-sum]")).toContainText("$100.02 (+2¢)");
+    await expect(widget.locator("[data-out=fair]")).toContainText("4 people pay$16.67");
+
+    // The total is parsed as text, not through a float, and a typo is marked.
+    await widget.locator("[name=total]").fill("1,234.56");
+    await expect(widget.locator("[data-out=fair-sum]")).toContainText("$1,234.56");
+    await widget.locator("[name=total]").fill("12..3");
+    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("keeps the checklist's ticks in this browser and copies them as Markdown", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(POST);
+    const list = page.locator(".checklist");
+    const boxes = list.locator("input[type=checkbox]");
+    await expect(boxes).toHaveCount(14);
+    await expect(list.locator(".checklist-bar")).toBeVisible();
+
+    await boxes.nth(0).check();
+    await boxes.nth(5).check();
+    await expect(list.locator("[data-count]")).toHaveText("2 of 14");
+
+    await page.reload();
+    await expect(boxes.nth(0)).toBeChecked();
+    await expect(boxes.nth(5)).toBeChecked();
+    await expect(boxes.nth(1)).not.toBeChecked();
+
+    await list.getByRole("button", { name: "Copy as Markdown" }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain("- [x] 1. Store amounts as integers");
+    expect(copied).toContain("- [ ] 2. Parse typed amounts");
+    expect(copied).toContain("- [x] 6. Set figures in tabular digits");
+  });
+
+  test("marks the section being read in the rail, even after a jump", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "The rail shows only where the window has room beside the text");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(POST);
+    await expect(page.locator(".rail")).toBeVisible();
+
+    await page.locator(".rail a", { hasText: "9. Lay the summary out as a sum" }).click();
+    await expect(page.locator(".rail a[aria-current]")).toHaveText(
+      "9. Lay the summary out as a sum",
+    );
+  });
+
+  test("gives the Markdown copy the text without the page's styling marks", async ({ request }) => {
+    const md = await (await request.get(`${POST}index.md`)).text();
+    expect(md).not.toMatch(/\{\.[a-z-]+\}/);
+    expect(md).toContain("## Part 1: Behind the screen\n");
+    expect(md).toContain("1. [Store money as integers](#1-store-money-as-integers)");
+    expect(md).toContain("Math.floor(4.35 * 100)  // 434, from 434.99999999999994");
+    expect(md).toContain("```diff");
+    expect(md).toMatch(/!\[[^\]]+\]\(\/posts\/money-on-screen\/images\/bill-split\.png\)/);
+    expect(md).toContain("#try-bill-split)");
+  });
+});

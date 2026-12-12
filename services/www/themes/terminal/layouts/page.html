@@ -9,7 +9,9 @@
   - Comments section (for posts)
 */}}
 {{ define "main" }}
-<article class="single-page" itemscope itemtype="https://schema.org/Article">
+{{/* `body: proportional` sets the post's running text in the system sans-serif;
+   headings, code, figures and the terminal chrome stay mono (docs/writing-posts.md). */}}
+<article class="single-page{{ if eq .Params.body "proportional" }} body-proportional{{ end }}" itemscope itemtype="https://schema.org/Article">
 	{{/* Article Header */}}
 	<header class="mb-8">
 		{{/* Terminal window chrome for title */}}
@@ -76,8 +78,8 @@
 		{{ end }}
 	</header>
 
-	{{/* Table of Contents (optional) */}}
-	{{ if and .Params.toc (gt (len .TableOfContents) 100) }}
+	{{/* Table of Contents (optional). A post with a tldr lists its rules there instead. */}}
+	{{ if and .Params.toc (gt (len .TableOfContents) 100) (not (.HasShortcode "tldr")) }}
 		<nav class="toc mb-8 p-4 bg-terminal-bg-secondary border border-terminal-border rounded-lg">
 			<details open>
 				<summary class="cursor-pointer font-semibold text-sm mb-2">
@@ -97,6 +99,11 @@
 	<div class="article-content prose max-w-none" itemprop="articleBody">
 		{{ .Content }}
 	</div>
+
+	{{/* Contents beside a long post, and a progress line (wide screens only for the contents). */}}
+	{{ if .Params.toc }}
+		{{ partial "reading-rail.html" . }}
+	{{ end }}
 
 	{{/* Tags - uses Hugo's .GetTerms for proper taxonomy handling */}}
 	{{ $tags := .GetTerms "tags" }}

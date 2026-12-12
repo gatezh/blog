@@ -1,0 +1,2 @@
+{{- /* llms-full.txt has the post's text, headings included, so the list of its
+       rules would only repeat them: the tldr emits nothing here. */ -}}

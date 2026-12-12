@@ -1,14 +1,31 @@
 {{- /* Blockquotes, and Markdown alerts as callouts. An alert is a blockquote whose
        first line is `[!type]`, optionally followed by a title (Hugo's extended
-       alert syntax): `> [!gets] What the user gets` renders a callout titled
-       "What the user gets". Styled by .callout in the theme's main.css. Any other
-       blockquote renders as Hugo's own does. */ -}}
+       alert syntax): `> [!note] Before you start` renders a callout titled
+       "Before you start". Styled by .callout in the theme's main.css. Any other
+       blockquote renders as Hugo's own does.
+
+       `[!gets]` closes a rule with what the reader gets from it, so it reads as
+       a passing check: a tick and "What the user gets:" run into the first
+       paragraph, instead of a box with its own title (docs/writing-posts.md). */ -}}
 {{- if eq .Type "alert" }}
 	{{- $title := .AlertTitle | default (.AlertType | title) }}
-	<div class="callout callout-{{ .AlertType }}" role="note">
-		<p class="callout-title">{{ $title }}</p>
-		{{ .Text }}
-	</div>
+	{{- if eq .AlertType "gets" }}
+		{{- $label := printf `<p><span class="gets-label">%s:</span> ` (htmlEscape $title) }}
+		{{- $text := string .Text }}
+		{{- /* The text now runs on after a colon, so an ordinary first word loses
+		       its capital ("The amount" reads "the amount"); "ISO" keeps it. */}}
+		{{- with findRESubmatch `^\s*<p>([A-Z])[a-z]` $text 1 }}
+			{{- $text = replaceRE `^\s*<p>[A-Z]` (printf "<p>%s" (lower (index (index . 0) 1))) $text 1 }}
+		{{- end }}
+		<div class="callout-gets" role="note">
+			{{ replaceRE `^\s*<p>` $label $text 1 | safeHTML }}
+		</div>
+	{{- else }}
+		<div class="callout callout-{{ .AlertType }}" role="note">
+			<p class="callout-title">{{ $title }}</p>
+			{{ .Text }}
+		</div>
+	{{- end }}
 {{- else }}
 	<blockquote {{- range $k, $v := .Attributes }} {{ $k }}="{{ $v }}"{{ end }}>
 		{{ .Text }}

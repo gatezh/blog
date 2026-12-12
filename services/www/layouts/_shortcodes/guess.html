@@ -1,0 +1,56 @@
+{{/* Guess the outputs: a code example whose results stay hidden until the reader asks. */}}
+{{/*
+The question and the answer are one element, so nothing next to it gives the
+answer away (docs/writing-posts.md). The inner Markdown is a fenced code block
+whose results follow `//` on each line, then an optional note that explains the
+answer and appears with it.
+
+Parameters:
+hl - the line to highlight when the results show, counting from 1 (optional)
+
+Usage:
+{{< guess hl="3" >}}
+```js
+0.1 + 0.2               // 0.30000000000000004
+Math.floor(4.35 * 100)  // 434
+```
+That last line saves $4.35 as $4.34.
+{{< /guess >}}
+
+No script: a checkbox and CSS. Each result is in the page from the start, its
+"?" drawn over it by CSS, so revealing it changes nothing's size; the note
+slides open from a 0fr grid row. RSS readers, which drop the CSS, show the
+results and the note as plain text, and so does the Markdown mirror.
+*/}}
+{{- $m := findRESubmatch "(?s)```[^\n]*\n(.*?)\n```\\s*(.*)" .Inner 1 }}
+{{- if not $m }}
+	{{- errorf "guess in %s: expected a fenced code block" .Page.RelPermalink }}
+{{- end }}
+{{- $code := index (index $m 0) 1 }}
+{{- $note := strings.TrimSpace (index (index $m 0) 2) }}
+{{- $hl := int (.Get "hl" | default 0) -}}
+<div class="guess">
+	<pre><code>
+			{{- range $i, $line := split $code "\n" }}
+				{{- $class := cond (eq (add $i 1) $hl) "ln guess-hl" "ln" }}
+				{{- with findRESubmatch `^(.*?)//\s?(.*)$` $line 1 -}}
+					<span class="{{ $class }}">{{ index (index . 0) 1 }}<span class="c">// <span class="ans">{{ index (index . 0) 2 }}</span></span></span>
+				{{- else -}}
+					<span class="{{ $class }}">{{ $line }}</span>
+				{{- end }}
+			{{- end -}}
+		</code>
+		{{- /* Inside <pre> whitespace shows, so none goes between the tags. */ -}}
+	</pre>
+	<div class="guess-bar">
+		<span>Guess each result first.</span>
+		<label><input type="checkbox" class="guess-toggle" aria-label="Show the results"><span class="slot" aria-hidden="true"><span class="guess-show">Show the results</span><span class="guess-hide">Hide the results</span></span></label>
+	</div>
+	{{- with $note }}
+		<div class="guess-note-wrap">
+			<div>
+				<div class="guess-note">{{ $.Page.RenderString (dict "display" "block") . }}</div>
+			</div>
+		</div>
+	{{- end }}
+</div>

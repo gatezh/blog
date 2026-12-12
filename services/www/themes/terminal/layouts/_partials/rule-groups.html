@@ -1,0 +1,23 @@
+{{- /* The rules of a reader-friendly post, read from its headings, for the tldr
+       shortcode and the reading rail. Takes the page; returns a slice of
+       dicts {title, id, items}, one per h2, where items holds {num, text, id}
+       for each numbered h3 under it ("### 1. Store money as integers"). An h2
+       with no numbered h3s ("The checklist") has no items. Titles drop a
+       "Part 1:" kicker. */ -}}
+{{- $groups := slice }}
+{{- range .Fragments.Headings }}
+	{{- /* With no h1 in the content, Hugo nests the h2s under an empty level-1
+	       entry; read both shapes. */}}
+	{{- $level2 := cond (eq .Level 2) (slice .) .Headings }}
+	{{- range $level2 }}
+		{{- $items := slice }}
+		{{- range .Headings }}
+			{{- $id := .ID }}
+			{{- with findRESubmatch `^(\d+)\.\s+(.+)$` (htmlUnescape .Title) 1 }}
+				{{- $items = $items | append (dict "num" (index (index . 0) 1) "text" (index (index . 0) 2) "id" $id) }}
+			{{- end }}
+		{{- end }}
+		{{- $groups = $groups | append (dict "title" (replaceRE `^[^:]+:\s*` "" (htmlUnescape .Title)) "id" .ID "items" $items) }}
+	{{- end }}
+{{- end }}
+{{- return $groups -}}

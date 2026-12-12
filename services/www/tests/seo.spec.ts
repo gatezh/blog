@@ -368,6 +368,8 @@ test.describe("internal linking", () => {
   const NO_RELATED_CONTENT = [
     "/posts/graphql-schema-use-it-in-a-sentence/",
     "/posts/using-anki-to-study-programming/",
+    // The only post on interface design and money so far.
+    "/posts/money-on-screen/",
   ];
 
   test("posts link out to related posts", async ({ page, request }) => {

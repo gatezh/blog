@@ -1,0 +1,45 @@
+{{/* The rules of a post, up front, as the output of `tldr` (docs/writing-posts.md). */}}
+{{/*
+Built from the post's own headings (.Page.Fragments), so it never drifts from the
+text: each h2 that has numbered h3s under it is a group, titled without its
+"Part 1:" kicker, and each numbered h3 ("### 1. Store money as integers") is a
+linked rule. A post with a tldr skips the plain table of contents (page.html).
+
+Usage: {{< tldr >}} after the introduction.
+*/}}
+{{- $groups := slice }}
+{{- $count := 0 }}
+{{- range partial "rule-groups.html" .Page }}
+	{{- if .items }}
+		{{- $groups = $groups | append . }}
+		{{- $count = add $count (len .items) }}
+	{{- end }}
+{{- end }}
+{{- with $groups }}
+	<nav class="tldr terminal-window" aria-label="The rules in this post">
+		<div class="terminal-window-header" aria-hidden="true">
+			<span class="terminal-window-dot red"></span>
+			<span class="terminal-window-dot yellow"></span>
+			<span class="terminal-window-dot green"></span>
+			<span class="terminal-window-title">{{ $count }} rules</span>
+		</div>
+		<div class="terminal-window-content">
+			<div aria-hidden="true">
+				<span class="terminal-prompt"></span>
+				<span class="terminal-command">tldr {{ $.Page.File.ContentBaseName }}</span>
+			</div>
+			<div class="tldr-out">
+				{{- range . }}
+					<div>
+						<p class="tldr-group">{{ .title }}</p>
+						<ol>
+							{{- range .items }}
+								<li><span>{{ .num }}</span><a href="#{{ .id }}">{{ .text }}</a></li>
+							{{- end }}
+						</ol>
+					</div>
+				{{- end }}
+			</div>
+		</div>
+	</nav>
+{{- end }}

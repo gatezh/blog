@@ -1,0 +1,3 @@
+{{- /* llms-full.txt: the caption, or the alt text, of the figure the widget
+       replaces (see the cfimage variant). */ -}}
+{{- with (.Get "caption" | default (.Get "alt")) }}{{ printf "\n*%s*\n" . }}{{ end -}}
