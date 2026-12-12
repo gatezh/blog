@@ -22,13 +22,15 @@
 
   // POST / accepts 5 submissions a minute per client IP, then answers 429
   // (gatezh/blog#104). Counted per Cloudflare location, so the cap is
-  // approximate. namespace_id only has to be unique in the account; staging
-  // has its own so the two never share counters. Not inherited: repeated in
-  // env.staging.
+  // approximate. namespace_id is unique per env (201901 top-level, 201902
+  // staging): bindings that share an id share their counters across the whole
+  // Cloudflare account, so staging traffic would use up production's limit.
+  // 1001 is the docs' example value, so other Workers in this shared account
+  // may already use it. Not inherited: repeated in env.staging.
   "ratelimits": [
     {
       "name": "CONTACT_RATE_LIMIT",
-      "namespace_id": "1001",
+      "namespace_id": "201901",
       "simple": { "limit": 5, "period": 60 },
     },
   ],
@@ -65,7 +67,7 @@
       "ratelimits": [
         {
           "name": "CONTACT_RATE_LIMIT",
-          "namespace_id": "1002",
+          "namespace_id": "201902",
           "simple": { "limit": 5, "period": 60 },
         },
       ],
