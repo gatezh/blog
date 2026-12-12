@@ -1,9 +1,5 @@
-{{/* The rules of a post, up front, as the output of `tldr` (docs/writing-posts.md). */}}
-{{/*
-Built from the post's own headings (.Page.Fragments), so it never drifts from the
-text: each h2 that has numbered h3s under it is a group, titled without its
-"Part 1:" kicker, and each numbered h3 ("### 1. Store money as integers") is a
-linked rule. A post with a tldr skips the plain table of contents (page.html).
+{{/* The post's rules up front, as `tldr` output, built from its headings
+   (rule-groups.html) so it can't drift. Replaces the plain contents (page.html).
 
 Usage: {{< tldr >}} after the introduction.
 */}}

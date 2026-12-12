@@ -1,10 +1,6 @@
-{{/* A live example the reader can change, in place of a static figure (docs/writing-posts.md). */}}
-{{/*
-Each widget is a partial, layouts/_partials/widgets/<name>.html, with its own
-script under assets/js/widgets/, loaded only on the posts that use it. The page
-renders the widget's starting state on the server, so without the script it
-still shows the right numbers. Feeds and the Markdown mirror get the static
-figure the widget replaces, and a link to try it on the page.
+{{/* A live example in place of a static figure: _partials/widgets/<name>.html
+   renders its starting state, assets/js/widgets/<name>.ts makes it live. The
+   Markdown mirror gets the static figure.
 
 Parameters:
 name - the widget (required)

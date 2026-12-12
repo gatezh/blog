@@ -1,9 +1,7 @@
-{{/* Guess the outputs: a code example whose results stay hidden until the reader asks. */}}
-{{/*
-The question and the answer are one element, so nothing next to it gives the
-answer away (docs/writing-posts.md). The inner Markdown is a fenced code block
-whose results follow `//` on each line, then an optional note that explains the
-answer and appears with it.
+{{/* Guess the outputs: a code block whose results, after `//` on each line,
+   stay hidden until asked, then an optional note shown with them. CSS only: a
+   checkbox; each result sits under a "?" from the start, so revealing it
+   resizes nothing.
 
 Parameters:
 hl - the line to highlight when the results show, counting from 1 (optional)
@@ -16,11 +14,6 @@ Math.floor(4.35 * 100)  // 434
 ```
 That last line saves $4.35 as $4.34.
 {{< /guess >}}
-
-No script: a checkbox and CSS. Each result is in the page from the start, its
-"?" drawn over it by CSS, so revealing it changes nothing's size; the note
-slides open from a 0fr grid row. RSS readers, which drop the CSS, show the
-results and the note as plain text, and so does the Markdown mirror.
 */}}
 {{- $m := findRESubmatch "(?s)```[^\n]*\n(.*?)\n```\\s*(.*)" .Inner 1 }}
 {{- if not $m }}

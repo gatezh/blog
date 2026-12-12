@@ -5,15 +5,12 @@
  *
  *   bun figures/money-on-screen/render.ts [--gif DIR]
  *
- * Needs Google Chrome, so the labels use the system font, whose digits are
- * proportional, and ffmpeg. Not the devcontainer: it has no ffmpeg, and its
- * sans-serif has tabular digits, which would flatten the digits figure.
+ * Needs Google Chrome (its system sans has the proportional digits the digits
+ * figure shows; the devcontainer's has tabular ones) and ffmpeg.
  *
- * Pairs are drawn for the text column (736px at 2x) and a phone (358px at 3x);
- * single cards once, at phone size. The cfimage and video shortcodes use
- * `-mobile` below 640px. Clips are stepped, not filmed: each new animation is
- * paused and seeked per frame, so a re-run gives the same video. --gif also
- * writes the clips as GIFs, for the dev.to cross-post.
+ * Pairs: text column (736px at 2x) and phone (358px at 3x, the `-mobile` files);
+ * single cards: phone only. Clips are stepped, not filmed, so a re-run gives
+ * the same video. --gif also writes GIFs, for the dev.to cross-post.
  */
 import { spawnSync } from "node:child_process";
 import { createReadStream } from "node:fs";

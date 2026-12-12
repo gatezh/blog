@@ -68,15 +68,13 @@
   --color-terminal-code-bg: light-dark(#e5e5e0, #161b22);
   --color-terminal-removed: light-dark(#b42318, #f87171); /* diff deletions */
   --color-terminal-pending: light-dark(#b45309, #fbbf24); /* still open (upstream) */
-  /* Tints behind fg or muted text: diff lines, "What the user gets", a
-     highlighted code line. */
+  /* Tints behind text: diff lines, "What the user gets", a highlighted line. */
   --color-terminal-ins-bg: light-dark(#dcefdc, #12301d);
   --color-terminal-del-bg: light-dark(#f6dcd8, #3a1717);
   --color-terminal-mark: light-dark(#fde68a, #3d3208);
 
   /* Font family */
-  /* Running text of a post with `body: proportional`: the system's own sans,
-     so there is nothing to download. */
+  /* `body: proportional` running text: the system sans, nothing to download. */
   --font-reading: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
@@ -1515,9 +1513,8 @@
     }
   }
 
-  /* Callouts: Markdown alerts, `> [!type] Title` (layouts/_markup/render-blockquote.html).
-     Upright and in the body colour, unlike a quotation; the accent bar and the
-     title carry the weight. Accent on bg-secondary: 5.8:1 light, ~10:1 dark. */
+  /* Callouts: Markdown alerts (_markup/render-blockquote.html). Upright, unlike
+     a quotation. Accent on bg-secondary: 5.8:1 light, ~10:1 dark. */
   .prose .callout {
     margin: 1.25em 0 2em;
     padding: 0.75em 1em;
@@ -1839,8 +1836,7 @@
   }
 
   /* Diff blocks (layouts/_markup/render-codeblock-diff.html). */
-  /* The <code> sizes to the longest line (see the code blocks above); each
-     line takes over its side padding, so a tint spans the whole scroll. */
+  /* Each line takes over the side padding, so a tint spans the whole scroll. */
   .article-content :is(pre.diff, .guess pre) code {
     padding-left: 0;
     padding-right: 0;
@@ -1881,9 +1877,8 @@
     color: var(--color-terminal-accent);
   }
 
-  /* Guess the outputs (layouts/_shortcodes/guess.html). Each result is laid
-     out from the start under a "?", so revealing it changes no size; the note
-     slides open from a 0fr row. */
+  /* Guess the outputs (_shortcodes/guess.html): results under a "?", the note
+     in a 0fr row, so revealing resizes nothing. */
   .guess {
     margin: 1.5em 0;
   }
@@ -1974,7 +1969,7 @@
     border-radius: 2px;
   }
 
-  /* Two labels in one grid cell, crossfading, so the control keeps its width. */
+  /* Both labels in one grid cell, crossfading: the width never changes. */
   .slot {
     display: inline-grid;
   }
@@ -2016,8 +2011,8 @@
     margin-bottom: 0;
   }
 
-  /* Checklist (layouts/_shortcodes/checklist.html). The bar keeps its space
-     until the script turns it on, so nothing moves when it does. */
+  /* Checklist (_shortcodes/checklist.html). The bar holds its space until the
+     script shows it. */
   .prose .checklist ol {
     padding-left: 2.25em;
   }
@@ -2066,7 +2061,7 @@
     visibility: visible;
   }
 
-  /* Wide enough for "14 of 14", so a tick never moves the words after it. */
+  /* Fits "14 of 14", so a tick never moves the text after it. */
   .checklist-bar [data-count] {
     display: inline-block;
     min-width: 8ch;
@@ -2088,8 +2083,8 @@
     color: var(--color-terminal-accent);
   }
 
-  /* Widgets (layouts/_shortcodes/widget.html). The receipts are drawn like
-     the post's figures, light in both themes, as app screenshots are. */
+  /* Widgets (_shortcodes/widget.html). Receipts stay light in both themes,
+     like the post's figures. */
   .prose figure.widget {
     margin: 1.75em 0;
   }
@@ -2197,10 +2192,8 @@
     color: #166534;
   }
 
-  /* Reading rail (layouts/_partials/reading-rail.html): the contents beside
-     the 48rem column where 82rem leaves room for them, and a progress line
-     driven by the page's scroll position, with no script. Browsers without
-     scroll timelines show no line. */
+  /* Reading rail (_partials/reading-rail.html): beside the 48rem column from
+     82rem up. The progress line is a scroll timeline; without one, no line. */
   .reading-progress {
     display: none;
   }
@@ -2290,10 +2283,8 @@
     }
   }
 
-  /* `body: proportional`: the running text in the system sans-serif, which
-     costs no download. Headings, code, figures and chrome stay mono; only the
-     article's own paragraphs, lists and tables change, and the prose inside
-     the components. */
+  /* `body: proportional`: the post's paragraphs, lists, tables and component
+     prose in the system sans; headings, code and chrome stay mono. */
   .body-proportional .article-content > :is(p:not(h3:has(> .rule-num) + p), ul, ol, table),
   .body-proportional .callout-gets p,
   .body-proportional .guess-note,

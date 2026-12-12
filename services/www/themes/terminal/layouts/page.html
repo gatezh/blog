@@ -9,8 +9,7 @@
   - Comments section (for posts)
 */}}
 {{ define "main" }}
-{{/* `body: proportional` sets the post's running text in the system sans-serif;
-   headings, code, figures and the terminal chrome stay mono (docs/writing-posts.md). */}}
+{{/* `body: proportional`: running text in the system sans (docs/writing-posts.md). */}}
 <article class="single-page{{ if eq .Params.body "proportional" }} body-proportional{{ end }}" itemscope itemtype="https://schema.org/Article">
 	{{/* Article Header */}}
 	<header class="mb-8">
@@ -100,7 +99,7 @@
 		{{ .Content }}
 	</div>
 
-	{{/* Contents beside a long post, and a progress line (wide screens only for the contents). */}}
+	{{/* Contents beside a long post, and a progress line. */}}
 	{{ if .Params.toc }}
 		{{ partial "reading-rail.html" . }}
 	{{ end }}
@@ -137,9 +136,8 @@
 		</div>
 	{{ end }}
 
-	{{/* Post Navigation. Related entries come from the dated sections only
-	   (site.MainSections, as in the RSS feed): matched against every regular
-	   page, a post sharing a keyword with Projects listed it, as "Jan 0001". */}}
+	{{/* Post Navigation. Related posts from the dated sections only, as in the
+	   RSS feed: otherwise Projects showed up, dated "Jan 0001". */}}
 	{{ $related := (where site.RegularPages "Section" "in" site.MainSections).Related . | first 3 }}
 	{{ with $related }}
 		<nav class="mt-10 pt-6 border-t border-terminal-border">
