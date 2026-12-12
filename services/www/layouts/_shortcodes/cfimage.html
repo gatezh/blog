@@ -1,54 +1,16 @@
-{{/* Cloudflare Images Transformations */}}
-{{/* https://developers.cloudflare.com/images/transform-images/transform-via-url/ */}}
-{{/* Cloudflare image optimization is only enabled for the production domain, */}}
-{{/* so the CDN prefix is added only in production environment. */}}
+{{/* A figure through Cloudflare Images (https://developers.cloudflare.com/images/transform-images/transform-via-url/).
+   Transformations are on for the production domain only, so the prefix is too.
+   Styled by .cfimage in the theme's main.css. */}}
 {{/*
 Parameters:
 src - page resource path (required)
-alt - alt text for accessibility (required)
-caption - figcaption text, supports inline markdown (optional)
-scale - max width as % of container on wide screens (optional, default 100)
-mobile - page resource path to a version drawn for a phone (optional): shown below
-         640px, where a figure made for the text column would be too small to read
+alt - alt text (required)
+caption - figcaption, inline Markdown (optional)
+scale - max width as % of the column on wide screens (optional)
+mobile - page resource path to a version drawn for a phone, shown below 640px (optional)
 */}}
-
-{{- if not (.Page.Store.Get "cfimage-style") }}
-	{{- .Page.Store.Set "cfimage-style" true }}
-<style>
-  .cfimage {
-    margin: 1rem 0 2rem;
-  }
-
-  .cfimage img {
-    max-width: 100%;
-    height: auto;
-  }
-
-  .cfimage picture {
-    display: block;
-  }
-
-  .cfimage figcaption {
-    text-align: center;
-    font-style: italic;
-    margin-top: 0.5rem;
-  }
-
-  @media (min-width: 768px) {
-    .cfimage[style*="--img-scale"] {
-      max-width: calc(var(--img-scale) * 1%);
-      margin-inline: auto;
-    }
-  }
-</style>
-{{- end }}
-
-{{- $src := .Get "src" -}}
+{{- $img := .Page.Resources.GetMatch (.Get "src") -}}
 {{- $alt := .Get "alt" -}}
-{{- $caption := .Get "caption" -}}
-{{- $scale := .Get "scale" -}}
-
-{{- $img := .Page.Resources.GetMatch $src -}}
 {{- $mobile := "" -}}
 {{- with .Get "mobile" }}
 	{{- $mobile = $.Page.Resources.GetMatch . -}}
@@ -57,24 +19,22 @@ mobile - page resource path to a version drawn for a phone (optional): shown bel
 	{{- end }}
 {{- end -}}
 
-{{- if $img }}
-	<figure class="cfimage" {{- if $scale }} style="--img-scale: {{ $scale }}" {{ end -}}>
-		{{- $cdn := cond (eq hugo.Environment "production") "/cdn-cgi/image/format=auto,width=auto" "" -}}
-		{{- $imgSrc := print $cdn $img.RelPermalink -}}
+{{- with $img }}
+	{{- $cdn := cond hugo.IsProduction "/cdn-cgi/image/format=auto,width=auto" "" -}}
+	<figure class="cfimage" {{- with $.Get "scale" }} style="--img-scale: {{ . }}" {{ end -}}>
+		{{- /* width and height on the img and each source reserve the space. */}}
 		{{- if $mobile }}
-			{{- /* width and height on each source keep its own aspect ratio, so
-			       the page doesn't jump when the image arrives. */}}
 			<picture>
 				<source media="(max-width: 639px)" srcset="{{ print $cdn $mobile.RelPermalink }}"
 					width="{{ $mobile.Width }}" height="{{ $mobile.Height }}">
-				<img src="{{ $imgSrc }}" alt="{{ $alt }}" loading="lazy"
-					width="{{ $img.Width }}" height="{{ $img.Height }}">
+				<img src="{{ print $cdn .RelPermalink }}" alt="{{ $alt }}" loading="lazy"
+					width="{{ .Width }}" height="{{ .Height }}">
 			</picture>
 		{{- else }}
-			<img src="{{ $imgSrc }}" alt="{{ $alt }}" loading="lazy"
-				style="aspect-ratio: {{ $img.Width }}/{{ $img.Height }};">
+			<img src="{{ print $cdn .RelPermalink }}" alt="{{ $alt }}" loading="lazy"
+				width="{{ .Width }}" height="{{ .Height }}">
 		{{- end }}
-		{{- with $caption }}
+		{{- with $.Get "caption" }}
 			<figcaption>{{ . | markdownify }}</figcaption>
 		{{- end }}
 	</figure>

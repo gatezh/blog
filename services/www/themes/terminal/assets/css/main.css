@@ -1481,6 +1481,40 @@
     margin-top: 0.5rem;
   }
 
+  /* cfimage and video shortcodes. `scale` narrows them on wide screens. */
+  .prose :is(figure.cfimage, figure.video) {
+    margin: 1rem 0 2rem;
+
+    @variant md {
+      max-width: calc(var(--img-scale, 100) * 1%);
+      margin-inline: auto;
+    }
+  }
+
+  .prose :is(.cfimage, .video) figcaption {
+    font-style: italic;
+  }
+
+  .cfimage img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .cfimage picture,
+  .video video {
+    display: block;
+  }
+
+  .video video {
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--ar);
+
+    @variant max-sm {
+      aspect-ratio: var(--ar-m, var(--ar));
+    }
+  }
+
   /* Callouts: Markdown alerts, `> [!type] Title` (layouts/_markup/render-blockquote.html).
      Upright and in the body colour, unlike a quotation; the accent bar and the
      title carry the weight. Accent on bg-secondary: 5.8:1 light, ~10:1 dark. */
