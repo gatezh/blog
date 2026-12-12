@@ -82,6 +82,23 @@ test.describe("sitemap", () => {
     expect(paths.filter((p) => p.startsWith("/tags") || p.startsWith("/categories"))).toEqual([]);
   });
 
+  test("every URL has a lastmod from its own history", async ({ request }) => {
+    const xml = await (await request.get("/sitemap.xml")).text();
+    const locs = sitemapPaths(xml);
+    const lastmods = [...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+    expect(locs.length).toBeGreaterThan(0);
+    expect(lastmods).toHaveLength(locs.length);
+    for (const lastmod of lastmods) {
+      expect(Number.isNaN(Date.parse(lastmod)), `${lastmod} is not a date`).toBe(false);
+    }
+    // A shallow clone makes git report its one boundary commit as touching
+    // every file, so enableGitInfo stamps the same date on every page.
+    expect(
+      new Set(lastmods).size,
+      "all lastmod values identical, is this a shallow checkout?",
+    ).toBeGreaterThan(1);
+  });
+
   test("every listed URL is reachable and indexable", async ({ page, request }) => {
     const paths = sitemapPaths(await (await request.get("/sitemap.xml")).text());
     expect(paths.length).toBeGreaterThan(0);

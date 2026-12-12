@@ -10,7 +10,8 @@ enableRobotsTXT: true
 # Makes .Lastmod (and so <lastmod> in the sitemap) the git author date of the
 # last commit touching each page, instead of the `date` front matter. Without
 # it, editing a post sends search engines no freshness signal at all. Requires
-# full history in CI — the deploy workflow checks out with fetch-depth: 0.
+# full history in every CI job that builds or serves the site (fetch-depth: 0):
+# on a shallow clone every page gets one identical date, without any message.
 enableGitInfo: true
 
 # `updated:` front matter marks a change readers should know about (an update

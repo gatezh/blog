@@ -132,7 +132,7 @@ Recorded so a future reader does not "discover" and undo any of it.
 | Internal page links all carry a trailing slash            | —                                                                            | `tests/seo.spec.ts`    |
 | Legacy URLs 301 in one hop, with no meta-refresh stub     | `hugo.yaml` → `disableAliases` + `layouts/home._outputformat_redirects_.txt` | `tests/assets.spec.ts` |
 | Every post links out to related posts                     | `hugo.yaml` → `related`                                                      | `tests/seo.spec.ts`    |
-| `<lastmod>` tracks the last commit, not the authored date | `hugo.yaml` → `enableGitInfo`                                                | needs `fetch-depth: 0` |
+| `<lastmod>` tracks the last commit, not the authored date | `hugo.yaml` → `enableGitInfo`                                                | `tests/seo.spec.ts`    |
 | …but `updated:` overrides it, frozen until bumped         | `hugo.yaml` → `frontmatter.lastmod`, theme `page.html`                       | `tests/seo.spec.ts`    |
 | The deployed artifact is the build CI expects             | `<meta name="build-commit">`, `<meta name="build-id">`                       | `go-live` wait step    |
 | Stale build output is never deployed                      | `--cleanDestinationDir`                                                      | —                      |
@@ -142,10 +142,14 @@ Recorded so a future reader does not "discover" and undo any of it.
 
 Five things that look redundant but are not:
 
-- **`fetch-depth: 0` on the upload checkout.** `enableGitInfo` reads git
-  history for each page's `<lastmod>`. On a shallow clone Hugo does not warn or
-  error — it silently falls back to the `date` front matter, reproducing exactly
-  the stale-date problem `enableGitInfo` was added to fix.
+- **`fetch-depth: 0` on every checkout that builds or serves the site** (the
+  deploys' uploads, and `ci.yml`'s lint and browser-test jobs). `enableGitInfo`
+  reads git history for each page's `<lastmod>`. On a shallow clone git reports
+  the boundary commit as touching every file, so Hugo silently stamps one date
+  on every page. `playwright.config.ts` also sets `captureGitInfo: { diff: false }`:
+  on CI, Playwright before 1.63 fetches the PR base with `--depth=1` and makes
+  a full clone shallow again. `tests/seo.spec.ts` fails when every `<lastmod>`
+  is the same.
 - **`--renderToMemory` on the Playwright web server.** `hugo server` otherwise
   writes into `./public`, and Hugo never prunes files the current build no longer
   produces, so tests asserting a URL is _gone_ would pass or fail on leftovers
@@ -286,9 +290,9 @@ stack, or a decision only the owner can make.
 - [ ] **Post-deploy redirect check.** Assert in the verify step that one known
       legacy URL (e.g. a `.html` path) answers `301`. Today only
       `tests/assets.spec.ts` covers `_redirects`, locally.
-- [ ] **Sitemap `lastmod` tripwire.** A test that every `<loc>` has a
-      parseable `<lastmod>` and that more than one distinct value exists — a
-      shallow CI checkout collapses them all to one date.
+- [x] **Sitemap `lastmod` tripwire.** Done. `tests/seo.spec.ts` checks that
+      every `<loc>` has a parseable `<lastmod>` and that more than one
+      distinct value exists: a shallow CI checkout collapses them to one date.
 
 Checked and dropped:
 

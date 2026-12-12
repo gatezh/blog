@@ -33,6 +33,12 @@ export default defineConfig({
   /* Reporter configuration */
   reporter: [["html", { open: "never" }], ["list"]],
 
+  /* On CI the diff capture can run `git fetch --depth=1` on the PR base
+     (Playwright < 1.63.0, microsoft/playwright#42203), grafting the clone
+     shallow after checkout, so every sitemap <lastmod> becomes that commit's
+     date. The diff only enriches the HTML report. */
+  captureGitInfo: { diff: false },
+
   /* Shared settings for all projects */
   use: {
     /* Base URL for navigation */
