@@ -71,6 +71,11 @@ jobs:
 
       - uses: $/.github/actions/setup
 
+      # Builds the site with sentinel values and fails when one reaches a
+      # browser script altered (double-encoded); see the script's header.
+      - name: Assert client config renders verbatim
+        run: bun services/www/scripts/assert-client-config.ts
+
       # `check` is lint + actionlint + format + hugo-format + typecheck +
       # build + dedupe check. The production build runs here, which is why
       # there is no separate build job — adding one back would build the site

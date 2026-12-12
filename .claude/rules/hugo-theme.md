@@ -13,6 +13,10 @@ globs: services/www/**
   fingerprint, loaded with SRI). Pass Hugo values via `data-*` attributes and
   read them from `document.currentScript.dataset`. The CSP in the generated
   `_headers` allows no inline script. JSON-LD stays inline (it is data).
+  Never `jsonify` or hand-quote such a value: it reaches the script with
+  literal quotes. `services/www/scripts/assert-client-config.ts` (CI's lint
+  job) builds with sentinels and fails on that; add a new attribute to its
+  `CHECKS`.
 
 ## Layout structure (Hugo v0.146+)
 
