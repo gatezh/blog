@@ -90,5 +90,9 @@ there; secret values are masked. Anything not meant to be public — email
 addresses included — is a secret, never a variable.
 
 Cloudflare credentials:
-- `CLOUDFLARE_API_TOKEN` (secret, per environment) - Workers Admin + gatezh.com Workers Routes Edit; see docs/deployment.md
-- `CLOUDFLARE_ACCOUNT_ID` (variable)
+- `CLOUDFLARE_API_TOKEN` (secret) - Workers Admin + gatezh.com Workers Routes Edit; see docs/deployment.md.
+  Meant to be an environment secret in `staging` and `production`; it is still a
+  repository secret until the owner moves it (docs/deployment.md, "Cloudflare API token").
+- `CLOUDFLARE_ACCOUNT_ID` (variable) - must stay a **repository** variable:
+  `deploy-staging.yml`'s job `if`s read it before `environment:` applies, so moving it
+  into an environment silently skips every staging deploy.

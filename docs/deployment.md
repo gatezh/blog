@@ -99,7 +99,9 @@ override. Nothing Cloudflare offers restricts who may send an override.
 
 So a failed upload, for example a Cloudflare API error during the asset upload,
 leaves the environment untouched: re-run the failed jobs, unless a later run
-has deployed since. A failed promote never leaves the site newer than the api.
+has deployed since. That works for 3 days, while the built site's artifact
+lasts; after that, re-run all jobs, which builds it again. A failed promote
+never leaves the site newer than the api.
 
 Each job adds its own runner start-up and setup (checkout, mise, `bun
 install`), so a step that marks no new stage stays a step: `preflight` decides whether CI runs, `build` keeps the build away
@@ -291,8 +293,9 @@ CI) reports what is missing:
   both or neither**: half a bot gate either accepts submissions unverified or
   rejects every one, so the deploy fails. It also fails on one of Cloudflare's
   [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/),
-  which always pass. The check sees only whether the secret is set and whether
-  it ends like a test key, never its value.
+  which pass or fail every visitor whatever they do. The check sees only
+  whether the secret is set and whether it ends like a test key, never its
+  value.
 
 The rate limit is not configuration: `services/api/wrangler.jsonc` declares it
 (5 `POST`s a minute per client IP, then 429), in both environments, and it is
@@ -359,10 +362,16 @@ tunnel do not use the zone's origin connection settings.
 
 ## Cloudflare API token
 
-One **account-owned** token, `gatezh-github-actions`, stored as the
-`CLOUDFLARE_API_TOKEN` secret in **both** GitHub Environments. An account token
-survives changes to individual members; a user token (My Profile → API Tokens)
-stops working if that user is removed.
+One **account-owned** token, `gatezh-github-actions`, meant to be stored as the
+`CLOUDFLARE_API_TOKEN` secret in **both** GitHub Environments.
+
+**Pending, owner step:** it is still a _repository_ secret (neither environment
+holds it), which a workflow on any same-repo branch can read. Do steps 6 and 7:
+add it to both environments, then delete the repository secret. No workflow
+changes: every job that reads it already names its environment.
+
+An account token survives changes to individual members; a user token (My
+Profile → API Tokens) stops working if that user is removed.
 
 Only a **Super Administrator**, or a member with the **API Token Provisioning**
 role, can create one — an Administrator gets _Unauthorized to access requested

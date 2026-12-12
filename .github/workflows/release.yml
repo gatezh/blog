@@ -257,6 +257,8 @@ jobs:
           overwrite: true
           # Long enough to re-run a failed upload; go-live never needs it.
           retention-days: 3
+          # Off by default: a future static/.well-known/ would ship without it.
+          include-hidden-files: true
 
   upload:
     needs: [release, build]
