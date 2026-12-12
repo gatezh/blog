@@ -72,5 +72,9 @@ directory = page path" rule applies to *directories*; do not "fix" these into
 - `security.exec.allow` replaces Hugo's default list, so it must keep
   `^tailwindcss$` (dropped from the defaults in 0.165) and `^git$`
   (`enableGitInfo`). A new external tool Hugo runs needs its own entry.
+- Tailwind's classes come from `hugo_stats.json` (`buildStats`, `@source` in
+  the theme's `main.css`), so `head.html` renders `css.html` inside
+  `templates.Defer`: called directly, it would build the CSS before the
+  stats are complete. Keep it deferred.
 - Hugo templates are formatted by `gotmplfmt` (`bun run format:hugo`), not
   oxfmt — oxfmt would mangle Go template syntax and is configured to skip them.

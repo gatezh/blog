@@ -170,10 +170,30 @@ security:
         - "."
         - "../../node_modules"
 
-# Build configuration for Tailwind CSS v4
+# Tailwind CSS v4 reads the classes the rendered HTML uses from hugo_stats.json
+# (`@source` in the theme's main.css); head.html renders the stylesheet inside
+# templates.Defer, after every page, so the stats are complete. Setting
+# cacheBusters replaces Hugo's default, so the default entry is restated; the
+# first one rebuilds the CSS under `hugo server` when the stats change.
 build:
   buildStats:
     enable: true
+  cacheBusters:
+    - source: assets/notwatching/hugo_stats\.json
+      target: css
+    - source: (postcss|tailwind)\.config\.(js|mjs|cjs)
+      target: (css|styles|scss|sass)
+
+# Declaring an assets mount replaces Hugo's default one, so assets -> assets is
+# restated. disableWatch stops every rebuild's new stats from triggering
+# another rebuild; the cache buster above handles the CSS instead.
+module:
+  mounts:
+    - source: assets
+      target: assets
+    - source: hugo_stats.json
+      target: assets/notwatching/hugo_stats.json
+      disableWatch: true
 
 services:
   googleAnalytics:
