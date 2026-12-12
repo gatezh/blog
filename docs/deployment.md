@@ -404,6 +404,19 @@ subdomain.
 - Change the key and `FROM_EMAIL` together. Both are uploaded with each
   deploy, and staging deploys on every push to `master`.
 
+## Claude Code (optional)
+
+`.github/workflows/claude.yml` answers an `@claude` mention on an issue, a pull
+request or a review, from a commenter with write access. It does nothing until:
+
+1. The Claude GitHub App is installed on the repository
+   (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
+2. The repository secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from
+   `claude setup-token` (Settings → Secrets and variables → Actions).
+3. A smoke test passes: comment `@claude what files are in this repo?` on a pull
+   request, and Claude replies within a few minutes. A 403 on a push or a comment
+   means the app is not installed.
+
 ## Local development
 
 ```bash
