@@ -28,7 +28,7 @@ Math.floor(4.35 * 100)  // 434, from 434.99999999999994
 
 That last line is a common way to convert a typed price to cents, and it turns $4.35 into $4.34. Digits like these end up on screens, in exports and on invoices, and an amount someone typed comes back different from what they typed.
 
-This should be a rule every developer knows by now. For some reason it isn't: I keep meeting developers who have never heard it, including senior ones who were surprised when I showed them these three lines. So it bears repeating for each new generation of developers.
+This should be a rule every developer knows by now, yet somehow people still reach senior without learning it. I've shown these three lines to several of them, and each was surprised. So it bears repeating for each new generation of developers.
 
 Store every amount as a whole number of the currency's smallest unit, and choose a finer unit where prices go past it:
 
@@ -86,9 +86,9 @@ A budget with no limit and a budget with a $0 limit are opposite instructions. A
 
 ### 6. Set figures in tabular digits
 
-In most text fonts a 1 is narrower than an 8, so the same amount of money takes a different width depending on its digits. Set figures in a mono font, or turn on tabular digits (`font-variant-numeric: tabular-nums`) in a font that has them, and right-align them. Labels stay in the text font.
+In most text fonts a 1 is narrower than an 8, so the width of an amount depends on its digits as well as its size: $1,111.11 can come out no wider than $888.88. Set figures in a mono font, or turn on tabular digits (`font-variant-numeric: tabular-nums`) in a font that has them, and right-align them. Labels stay in the text font.
 
-{{< cfimage src="images/tabular-digits.png" mobile="images/tabular-digits-mobile.png" alt="The same November transactions twice, with a dashed line down through the first amount's decimal point. In the first, the amounts are in a mono font, and every decimal point sits on the line. In the second, they are in a proportional font, and the points drift off it." caption="The same transactions in tabular and proportional digits. The dashed line runs through the first decimal point; with tabular digits every point below sits on it." >}}
+{{< cfimage src="images/tabular-digits.png" mobile="images/tabular-digits-mobile.png" alt="The same November transactions twice, in the same font, with a dashed line down through the first amount's decimal point. In the first, with proportional digits, the decimal points drift off the line and −$1,111.11 is no wider than −$888.88 under it. In the second, with tabular digits, every decimal point sits on the line and the thousands are wider than the hundreds." caption="The same transactions in proportional, then tabular digits. Ones are narrow and eights are wide, so with proportional digits the decimal points drift off the dashed line and $1,111.11 looks no bigger than $888.88." >}}
 
 With tabular digits every comma and decimal point lines up, so the width of a figure tells you its size before you read it. That matters most where figures stack: a statement, an invoice's lines, a summary.
 
@@ -97,9 +97,9 @@ With tabular digits every comma and decimal point lines up, so the width of a fi
 
 ### 7. Let the cents step back
 
-The dollars carry an amount's size and the cents make it exact. Keep the cents, but set them smaller and lighter so the dollars read first:
+The cents make an amount exact, but they say little about its size. In $314,987.33 the 33 cents change nothing about what the number means: about 315 thousand dollars. Set at the same size and weight as the dollars, they compete with them, and the reader takes longer to see how big the number is. Keep the cents, but set them smaller and lighter, so the dollars read first and the cents are there for whoever needs them:
 
-{{< cfimage src="images/cents-step-back.png" mobile="images/cents-step-back-mobile.png" alt="Two copies of a balance card. In the first, the available balance reads $12,480 in large digits with a small grey .52 raised beside it, and the rows below have smaller grey cents. In the second, every amount has its cents at full size and colour." caption="A balance with the cents stepping back, and the same balance with plain cents. With the cents stepping back, $12,480 reads first." >}}
+{{< cfimage src="images/cents-step-back.png" mobile="images/cents-step-back-mobile.png" alt="Two copies of a balance card. In the first, every amount has its cents at full size and colour, and the available balance reads $314,987.33. In the second, the balance reads $314,987 in large digits with a small grey .33 raised beside it, and the rows below have smaller grey cents too." caption="The same balance with plain cents, then with the cents stepping back. With the cents stepping back, $314,987 reads first." >}}
 
 The details decide whether this helps or hurts:
 
@@ -166,11 +166,24 @@ A line whose figures are all set and that only rounds down to $0 gets no warning
 > [!gets] What the user gets
 > An error they can act on without leaving the form.
 
-### 13. Make typing a number predictable
+### 13. Put the unit in the label
+
+A field that takes a number has to say what kind of number. Overtime shows why. Some people think of it as a multiplier, so time and a half is 1.5; others as a percentage of the rate, 150, or as the premium on top of it, 50. A column headed "Overtime" gets all three, and each line works out a different rate from the one the person meant.
+
+In an estimating tool I built, that column's header reads "OT +%": the unit, and the fact that it's added on top, sit in the label, and the field holds only the number. Under the field the app works out the result, "= $127.50/h", so a 1.5 typed out of habit shows up as a rate barely above the base one. The short header explains itself on hover (an overtime premium, added on top of the hourly rate, where 50 is time and a half), and a screen reader hears the full name.
+
+{{< cfimage src="images/unit-label.png" mobile="images/unit-label-mobile.png" alt="Two copies of a labour table with a Carpenter row and an Electrician row. In the first, the last column is headed 'Overtime' and holds 1.5 in one row and 50 in the other. In the second, the headers read 'Rate $/h' and 'OT +%', both rows hold 50, and under each overtime field the resulting rate is worked out: '= 127.50/h' and '= 144.00/h'." caption="A bare 'Overtime' column gets 1.5 from one person and 50 from another, both meaning time and a half. 'OT +%' says what to type, and the line under the field shows what it did." >}}
+
+Units and currency signs belong in the label for one more reason: inside the field they become text that people select, delete and type around, and that the app has to strip out again before it can read the number.
+
+> [!gets] What the user gets
+> They know what to type, and they can see what their number did.
+
+### 14. Make typing a number predictable
 
 {{< video src="images/focused-amount.mp4" poster="images/focused-amount.png" label="A Send money form. The amount field shows 1,150.00. Clicked, it shows 1150 with all of it selected. Typing 980 replaces it; Escape puts 1150 back, selected; clicking away shows 1,150.00 again. The dollar sign stays outside the field throughout." caption="In focus, 1,150.00 becomes 1150 with all of it selected, so typing replaces it. Escape puts the old number back, and leaving the field formats it again. The dollar sign stays outside the field." scale="49" >}}
 
-When the cursor enters a money field, show the plain number with all of it selected, and format it again when the cursor leaves. A field that keeps "0.00" while someone clicks into it ends up holding "10.00" or "0.001". Keep units and currency signs outside the editable text: a field that shows "20%" becomes "20%5" when someone clicks at the end and types. Accept the thousands commas and the currency sign people paste, refuse a decimal in a whole-number field with a message instead of rounding it away, and let Escape put back what the field held before.
+When the cursor enters a money field, show the plain number with all of it selected, and format it again when the cursor leaves. A field that keeps "0.00" while someone clicks into it ends up holding "10.00" or "0.001". Accept the thousands commas and the currency sign people paste, refuse a decimal in a whole-number field with a message instead of rounding it away, and let Escape put back what the field held before.
 
 > [!gets] What the user gets
 > The number they meant to type, on the first try.
@@ -194,4 +207,5 @@ On the screen:
 10. Show "not set" in words and 0 as $0.00.
 11. Name the missing figure in a warning.
 12. State the limit in an error.
-13. Show the plain number while it is being typed, and keep units outside the field.
+13. Put the unit, and how it applies, in the label, and show what the number works out to.
+14. Show the plain number while it is being typed, and accept the commas and currency signs people paste.

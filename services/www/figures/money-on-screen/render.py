@@ -12,7 +12,8 @@ the blog's text column (736 CSS px, captured at 2x) and an iPhone's (358, at 3x)
 where pairs stack. Figures that are one card are phone-sized already and get one
 image. The post's cfimage and video shortcodes swap in `-mobile` below 640 px.
 
-    stills  tabular-digits, cents-step-back, bill-split, payment-amount, missing-price
+    stills  tabular-digits, cents-step-back, bill-split, payment-amount, missing-price,
+            unit-label
             (+ -mobile); summary, budget-limits, limit-error (one size)
     clips   changed-figures.mp4 (+ -mobile.mp4), focused-amount.mp4; each clip's
             poster is <name>.png (+ -mobile.png), a frame that makes the point on its own
@@ -48,7 +49,7 @@ FPS = 30
 COLUMN = (736, 2)  # the blog's text column, max-w-3xl less its padding
 PHONE = (358, 3)  # an iPhone's 390 less the same padding
 
-PAIRS = ["tabular-digits", "cents-step-back", "bill-split", "payment-amount", "missing-price"]
+PAIRS = ["tabular-digits", "cents-step-back", "bill-split", "payment-amount", "missing-price", "unit-label"]
 SINGLES = ["summary", "budget-limits", "limit-error"]
 
 
