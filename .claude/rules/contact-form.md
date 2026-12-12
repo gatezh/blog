@@ -21,5 +21,5 @@ Full tables in `docs/deployment.md`.
 - Local dev reads the repo-root `.env.local` (see `.env.example`).
 - The one exception is the rate limit (5 `POST`s a minute per client IP,
   then 429): it is a `ratelimits` binding, which only `wrangler.jsonc` can
-  declare. It is not inherited, so `env.staging` repeats it with its own
+  declare. It is not inherited, so every env repeats it with its own
   `namespace_id`.

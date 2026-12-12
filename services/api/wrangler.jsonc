@@ -1,10 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Deployed Worker name, deliberately still "email-worker" while the directory
-  // is services/api. Renaming this orphans the live Worker and breaks the
-  // contact form until production's HUGO_PARAMS_APIURL is repointed, so it
-  // happens as the planned rename in docs/deployment.md — not here.
-  "name": "gatezh-com-email-worker",
+  // Local only: what `wrangler dev` runs as, never deployed. Every deployed
+  // Worker is named in its env below, so a wrangler command run without
+  // `--env` cannot reach production or staging.
+  "name": "gatezh-com-email-worker-local",
   "main": "src/index.ts",
   // Kept equal to services/www's, and bumped together with it and the wrangler
   // catalog pin — see the note there.
@@ -21,27 +20,27 @@
   // inherits it.
   "upload_source_maps": true,
   // GET / returns the running version id, so the deploy can tell the version
-  // it staged at 0% from the live one. Not inherited: repeated in env.staging.
+  // it staged at 0% from the live one. Not inherited: repeated in every env.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
 
   // POST / accepts 5 submissions a minute per client IP, then answers 429
   // (gatezh/blog#104). Counted per Cloudflare location, so the cap is
-  // approximate. namespace_id is unique per env (201901 top-level, 201902
-  // staging): bindings that share an id share their counters across the whole
-  // Cloudflare account, so staging traffic would use up production's limit.
-  // 1001 is the docs' example value, so other Workers in this shared account
-  // may already use it. Not inherited: repeated in env.staging.
+  // approximate. namespace_id is unique per env (201903 local, 201902 staging,
+  // 201901 production): bindings that share an id share their counters across
+  // the whole Cloudflare account, so staging traffic would use up production's
+  // limit. 1001 is the docs' example value, so other Workers in this shared
+  // account may already use it. Not inherited: repeated in every env.
   "ratelimits": [
     {
       "name": "CONTACT_RATE_LIMIT",
-      "namespace_id": "201901",
+      "namespace_id": "201903",
       "simple": { "limit": 5, "period": 60 },
     },
   ],
 
-  // Custom domain only. preview_urls also covers Version URLs. All three keys
-  // are inherited, so env.staging must keep its own `routes`.
-  "routes": [{ "pattern": "api.gatezh.com", "custom_domain": true }],
+  // Custom domain only, set per env: top-level `routes` would be inherited by
+  // the local placeholder. preview_urls also covers Version URLs. Both keys
+  // below are inherited by every env.
   "workers_dev": false,
   "preview_urls": false,
 
@@ -60,11 +59,15 @@
   // Vars (passed with `--var` on the upload):
   // - ALLOWED_ORIGIN (required — the deploy fails without it)
 
-  // Staging only — see the note in services/www/wrangler.jsonc. `vars` is not
-  // inherited by an env block, so the empty object is explicit rather than
-  // implied: everything arrives from the workflow.
+  // Each env names the Worker it deploys today. The names are historical
+  // ("email-worker" while the directory is services/api): renaming one deploys
+  // a new Worker and orphans the live one, so that is the planned cutover in
+  // docs/deployment.md, not an edit here. `vars` is not inherited by an env
+  // block, so the empty object is explicit rather than implied: everything
+  // arrives from the workflow.
   "env": {
     "staging": {
+      "name": "gatezh-com-email-worker-staging",
       "routes": [{ "pattern": "staging-api.gatezh.com", "custom_domain": true }],
       "vars": {},
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
@@ -72,6 +75,19 @@
         {
           "name": "CONTACT_RATE_LIMIT",
           "namespace_id": "201902",
+          "simple": { "limit": 5, "period": 60 },
+        },
+      ],
+    },
+    "production": {
+      "name": "gatezh-com-email-worker",
+      "routes": [{ "pattern": "api.gatezh.com", "custom_domain": true }],
+      "vars": {},
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "ratelimits": [
+        {
+          "name": "CONTACT_RATE_LIMIT",
+          "namespace_id": "201901",
           "simple": { "limit": 5, "period": 60 },
         },
       ],

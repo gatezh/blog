@@ -212,7 +212,7 @@ jobs:
     # What the go-live action reads (go-live.sh lists it).
     env:
       WRANGLER_ENV: staging
-      # wrangler.jsonc's names plus "-staging": an env block appends its name.
+      # env.staging's names in wrangler.jsonc.
       API_WORKER: gatezh-com-email-worker-staging
       WWW_WORKER: gatezh-com-staging
       API_VERSION_ID: ${{ needs.upload.outputs.api_version }}

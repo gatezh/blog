@@ -6,7 +6,9 @@
 // generated public/_redirects. See docs/adr-005-static-headers-no-worker-code.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gatezh-com",
+  // Local only, never deployed: every deployed Worker is named in its env
+  // below, so a wrangler command run without `--env` cannot reach production.
+  "name": "gatezh-com-local",
   // Newest date the pinned wrangler/workerd supports (4.114.0 ships
   // workerd 1.20260722). Raising it past the runtime's own ceiling makes
   // `wrangler dev` refuse to start. Bump together with the wrangler catalog pin.
@@ -20,7 +22,7 @@
   },
   // Custom domain only. Without `routes`, wrangler infers workers_dev: true on
   // every deploy. preview_urls also covers Version URLs, which would expose
-  // each version staged at 0%. Both are inherited by env.staging.
+  // each version staged at 0%. Both are inherited by every env.
   "workers_dev": false,
   "preview_urls": false,
   "observability": {
@@ -29,17 +31,20 @@
     },
   },
 
-  // Staging only. Production deliberately has NO env block: it keeps deploying
-  // under the top-level config and the existing Worker name, so nothing is
-  // orphaned and the gatezh.com custom domain does not have to move. Adding a
-  // `production` block here renames the deployed Worker — see
-  // "Remaining: rename the Workers" in docs/deployment.md before doing that.
+  // Each env names the Worker it deploys today. Renaming one deploys a new
+  // Worker and orphans the live one with its custom domain: see "Remaining:
+  // rename the Workers" in docs/deployment.md before changing a name.
+  // Production's gatezh.com domain is attached to its Worker outside this file.
   //
   // Staging differs from production only at build time: the deploy builds it
   // with HUGO_ENVIRONMENT=staging, which adds X-Robots-Tag: noindex to _headers.
   "env": {
     "staging": {
+      "name": "gatezh-com-staging",
       "routes": [{ "pattern": "staging-www.gatezh.com", "custom_domain": true }],
+    },
+    "production": {
+      "name": "gatezh-com",
     },
   },
 }

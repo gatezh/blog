@@ -1,8 +1,8 @@
 // Runs go-live.sh against stubbed `bunx` (wrangler), `curl` and `sleep`, with
 // each workflow's own go-live environment read from its YAML. The stubbed
 // Cloudflare applies a version override only when it names the Worker by its
-// deployed name, derived from wrangler.jsonc as Cloudflare derives it (a
-// wrangler env appends "-<env>"), so a wrong name in a workflow fails here.
+// deployed name, derived from wrangler.jsonc as wrangler derives it (an env's
+// own `name`, else "-<env>" appended), so a wrong name in a workflow fails here.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -24,14 +24,16 @@ const COMMIT = "b".repeat(40);
 const OLD_BUILD = "41964656268-1";
 const NEW_BUILD = "42320493291-2";
 
-// The deployed name of a Worker: wrangler.jsonc's `name`, plus "-<env>".
+// The deployed name of a Worker, as wrangler derives it: the env's own `name`,
+// else the top-level `name` plus "-<env>".
 function deployedName(service: "api" | "www", wranglerEnv: string): string {
   const config = Bun.JSONC.parse(
     readFileSync(join(ROOT, "services", service, "wrangler.jsonc"), "utf8"),
   ) as {
     name: string;
+    env?: Record<string, { name?: string }>;
   };
-  return wranglerEnv ? `${config.name}-${wranglerEnv}` : config.name;
+  return config.env?.[wranglerEnv]?.name ?? `${config.name}-${wranglerEnv}`;
 }
 
 // The static part of a workflow's go-live env; expressions are replaced per test.
@@ -221,7 +223,7 @@ const wranglerCalls = (h: Harness) => h.read("calls.log").split("\n").filter(Boo
 
 for (const [workflow, envArg] of [
   ["deploy-staging.yml", "--env=staging"],
-  ["release.yml", "--env="],
+  ["release.yml", "--env=production"],
 ] as const) {
   describe(workflow, () => {
     test("stage deploys each new version at 0% beside the live one, triggers and api first", () => {
@@ -524,4 +526,14 @@ for (const [workflow, envArg] of [
 test("an unknown command fails", () => {
   const h = harness("release.yml");
   expect(h.run("deploy").code).toBe(2);
+});
+
+// An empty env selects wrangler.jsonc's top level: the local-only placeholder.
+test("an empty WRANGLER_ENV fails before any wrangler call", () => {
+  const h = harness("release.yml");
+  const { code, out } = h.run("stage", { WRANGLER_ENV: "" });
+
+  expect(code).not.toBe(0);
+  expect(out).toContain("WRANGLER_ENV is empty");
+  expect(wranglerCalls(h)).toEqual([]);
 });

@@ -6,11 +6,9 @@ run-name: "${{ inputs.action == 'create' && format('Release ({0})', inputs.bump)
 # a revert commit. For an instant rollback without a rebuild, see "Rolling back"
 # in docs/deployment.md.
 #
-# NOTE: this deploys under the CURRENT Worker names (gatezh-com,
-# gatezh-com-email-worker) using the top-level wrangler config. There is
-# deliberately no `production` env block — adding one renames the deployed
-# Workers and orphans the live ones. See "Remaining: rename the Workers" in
-# docs/deployment.md.
+# Every wrangler call names `--env production`, whose block in each
+# wrangler.jsonc keeps the historical Worker names (gatezh-com,
+# gatezh-com-email-worker); the top level is a local-only placeholder.
 on:
   workflow_dispatch:
     inputs:
@@ -142,6 +140,11 @@ jobs:
             # A tag can point anywhere; production only ships commits on master.
             git merge-base --is-ancestor "${sha}" HEAD \
               || { echo "::error::v${version} (${sha}) is not on master"; exit 1; }
+            # Older tags deploy production from the top-level config, which this
+            # workflow no longer targets: their upload would go to a Worker that
+            # does not exist. Stop before anything runs.
+            grep -q '"production"[[:space:]]*:' <(git show "${sha}:services/api/wrangler.jsonc") \
+              || { echo "::error::v${version} predates the production env in wrangler.jsonc; roll back to it from the dashboard (docs/deployment.md, Rolling back)"; exit 1; }
             echo "Redeploying v${version} (${sha})"
             echo "version=${version}" >> "$GITHUB_OUTPUT"
             echo "commit_sha=${sha}" >> "$GITHUB_OUTPUT"
@@ -187,8 +190,6 @@ jobs:
   # Wrangler runs directly, not through cloudflare/wrangler-action: the action
   # only adds `--var` to commands that start with `deploy`, and the version id
   # comes from Wrangler's own machine-readable output (WRANGLER_OUTPUT_FILE_PATH).
-  # `--env=""` names the top-level config explicitly: production has no env
-  # block (see the NOTE at the top).
   upload:
     needs: release
     # Stated outright: only the release job's result matters here, not that
@@ -265,7 +266,7 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-api.json
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
         run: |
-          bunx wrangler versions upload --env="" \
+          bunx wrangler versions upload --env production \
             --secrets-file "${RUNNER_TEMP}/secrets.json" \
             --var "ALLOWED_ORIGIN:${ALLOWED_ORIGIN}" \
             --tag "v${VERSION}" --message "${COMMIT_SHA}"
@@ -287,7 +288,7 @@ jobs:
         run: |
           # The release tag on the version maps it to its release in the
           # dashboard (docs/deployment.md, "Rolling back").
-          bunx wrangler versions upload --env="" --tag "v${VERSION}" --message "${COMMIT_SHA}"
+          bunx wrangler versions upload --env production --tag "v${VERSION}" --message "${COMMIT_SHA}"
           id=$(jq -r 'select(.type == "version-upload") | .version_id // empty' "${WRANGLER_OUTPUT_FILE_PATH}")
           [ -n "${id}" ] || { echo "::error::wrangler reported no version id"; exit 1; }
           echo "version_id=${id}" >> "$GITHUB_OUTPUT"
@@ -308,8 +309,8 @@ jobs:
       url: https://gatezh.com
     # What the go-live action reads (go-live.sh lists it).
     env:
-      # Production has no env block: the top-level names in wrangler.jsonc.
-      WRANGLER_ENV: ""
+      # env.production's names in wrangler.jsonc.
+      WRANGLER_ENV: production
       API_WORKER: gatezh-com-email-worker
       WWW_WORKER: gatezh-com
       API_VERSION_ID: ${{ needs.upload.outputs.api_version }}

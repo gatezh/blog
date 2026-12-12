@@ -159,12 +159,14 @@ version that passed its checks:
   tag, stages and checks it at 0%, then promotes it, without re-running CI — a
   rollback must not wait on, or be blocked by, today's checks against an old
   tree. It accepts any `vX.Y.Z` tag whose commit is on `master`, including one
-  pushed by hand with no GitHub release behind it. To see which release is
-  live: `git tag --points-at <build-commit of https://gatezh.com/>`.
+  pushed by hand with no GitHub release behind it, but refuses one from before
+  `env.production` existed in `wrangler.jsonc`, which deployed from the top
+  level: roll back to one of those instantly, below. To see
+  which release is live: `git tag --points-at <build-commit of https://gatezh.com/>`.
 - **Instantly, either environment:** Workers & Pages → the Worker →
   **Deployments** → the version tagged with the previous release →
-  **Rollback**, or `bunx wrangler rollback <version-id>` from `services/www` or
-  `services/api`. No rebuild and no checks; Cloudflare keeps the last 100
+  **Rollback**, or `bunx wrangler rollback <version-id> --env production` (or
+  `--env staging`) from `services/www` or `services/api`. No rebuild and no checks; Cloudflare keeps the last 100
   versions. Always name the version: after a run that stopped before
   promoting, a bare `wrangler rollback` picks the live one again. Roll back
   both Workers, www first, so a new site never meets an old api. The next
@@ -201,8 +203,14 @@ read-only access, and no checkout keeps credentials on disk.
 `gatezh-com-email-worker`. Those names are historical. **Renaming them is a
 cutover, not an edit** — a renamed Worker is a new Worker, the old one keeps
 serving the custom domain until the domain is moved, and the contact form breaks
-in between. Only `staging` has an `env` block in `wrangler.jsonc` for exactly
-this reason; there is no `production` block.
+in between.
+
+Each `wrangler.jsonc` names every deployed Worker in its own `env` block
+(`staging`, `production`), and its top-level `name` is a local-only
+placeholder (`gatezh-com-local`, `gatezh-com-email-worker-local`) that only
+`wrangler dev` uses. So a wrangler command run without `--env` (a `secret
+put`, a `rollback`, a `tail`) reaches no deployed Worker: always pass
+`--env staging` or `--env production`.
 
 | Surface | staging                                                      | production                                   |
 | ------- | ------------------------------------------------------------ | -------------------------------------------- |
@@ -282,7 +290,7 @@ secrets: one GitHub does not hold is left alone on the Worker. So deleting a
 GitHub secret does not remove it from the Worker — do that as well:
 
 ```bash
-cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY            # production
+cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env production
 cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env staging
 ```
 
@@ -309,9 +317,9 @@ the new Worker in the dashboard under its exact name (**Workers & Pages →
 Create**, any starter). The release then uploads into it, and `go-live`'s
 `triggers deploy` attaches the custom domain from `wrangler.jsonc`.
 
-- **Each Worker — about a minute of downtime.** Add a `production` env block
-  with `"name": "gatezh-api-production"` (or `gatezh-www-production`) and move
-  the top-level `routes` into it. A custom domain belongs to one Worker at a
+- **Each Worker — about a minute of downtime.** Change `env.production`'s
+  `name` to `gatezh-api-production` (or `gatezh-www-production`), and the
+  `API_WORKER` / `WWW_WORKER` names in `release.yml` with it. A custom domain belongs to one Worker at a
   time, so detach `api.gatezh.com` (or `gatezh.com`) from the old Worker
   immediately before the release, then delete the old Worker. Skip it if the
   names do not bother you.

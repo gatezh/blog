@@ -22,7 +22,8 @@
 #            only say so.
 #
 # Environment, set by the calling job:
-#   WRANGLER_ENV            the wrangler env: "staging", or "" for the top level
+#   WRANGLER_ENV            the wrangler env: "staging" or "production"; never
+#                           empty, the top level is a local-only placeholder
 #   API_WORKER, WWW_WORKER  deployed Worker names, the override's keys
 #   API_VERSION_ID, WWW_VERSION_ID  the versions `upload` made
 #   WWW_URL                 the site, without a trailing slash
@@ -38,6 +39,7 @@
 #                           stage's outputs
 set -eo pipefail
 
+[ -n "${WRANGLER_ENV}" ] || { echo "::error::WRANGLER_ENV is empty: name the wrangler env to deploy"; exit 1; }
 env_arg="--env=${WRANGLER_ENV}"
 
 # A curl `-H @file` for every request: the Access service token when there is

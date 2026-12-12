@@ -29,7 +29,7 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
   (`staging-www.gatezh.com`, `staging-api.gatezh.com`).
 - `release.yml` — manual dispatch → `v*` tag → production. **The only
   production path**; `action: redeploy` rolls back to an earlier tag, and
-  `wrangler rollback` / the dashboard rolls back instantly.
+  `wrangler rollback --env production` / the dashboard rolls back instantly.
 - Both run `preflight → ci → upload → go-live` (release adds `release` after
   `ci`). `preflight` checks the environment's config before CI; in staging it
   also skips CI when a pull request run already passed on the same tree (a
@@ -66,9 +66,10 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
 
 Deployed Worker names are `gatezh-com` and `gatezh-com-email-worker` and do not
 match the directory names. Renaming them (to `gatezh-www-*` / `gatezh-api-*`)
-is planned in docs/deployment.md ("Remaining") — a cutover, not an edit. Only
-`staging` has an `env` block in `wrangler.jsonc` until then, deliberately.
-Production's api is on `api.gatezh.com`. Every Worker sets `workers_dev` and
+is planned in docs/deployment.md ("Remaining") — a cutover, not an edit. Each
+`wrangler.jsonc` names them in `env.staging` / `env.production`; its top-level
+`name` (`*-local`) is a placeholder only `wrangler dev` uses, so every wrangler
+command that should reach a deployed Worker passes `--env`. Production's api is on `api.gatezh.com`. Every Worker sets `workers_dev` and
 `preview_urls` to false in `wrangler.jsonc`; a dashboard toggle does not
 survive a deploy.
 
