@@ -458,23 +458,23 @@ subdomain.
 
 `.github/workflows/claude.yml` answers an `@claude` mention on an issue, a pull
 request or a review from the repository's owner, a member or a collaborator; the
-job skips anyone else's. Claude gets read-only `git`: it commits and pushes
-only through the action's wrappers, which update only its own branch. It does
-nothing until:
+job skips anyone else's. Claude's own `git` rules are read-only and the
+action's push wrapper updates only its branch, but any allowed `bun` command
+runs code that can read the push token, so the `master` ruleset (step 1) is
+what keeps `master` safe. Set it up in this order; it does nothing until
+steps 2 and 3 are done:
 
-1. The Claude GitHub App is installed on the repository
+1. `master` has a ruleset (Settings → Rules → Rulesets → New branch ruleset,
+   target `master`): require a pull request, block force pushes and deletion.
+   A push to `master` deploys staging. Also move `CLOUDFLARE_API_TOKEN` into
+   the environments first (see [Cloudflare API token](#cloudflare-api-token)).
+2. The Claude GitHub App is installed on the repository
    (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
-2. The repository secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from
+3. The repository secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from
    `claude setup-token` (Settings → Secrets and variables → Actions).
-3. A smoke test passes: comment `@claude what files are in this repo?` on a pull
+4. A smoke test passes: comment `@claude what files are in this repo?` on a pull
    request, and Claude replies within a few minutes. A 403 on a push or a comment
    means the app is not installed.
-
-**Pending, owner step:** `master` has no protection, and a push to it deploys
-staging. Add a ruleset for it (Settings → Rules → Rulesets → New branch ruleset,
-target `master`): require a pull request, block force pushes and deletion. The
-action's own docs call branch protection on the default branch "still worth
-having".
 
 ## Local development
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Table test for check.sh. Needs only bash. Exits non-zero if any case fails
-# (CI's lint job runs it).
+# (`bun run check` runs it).
 set -uo pipefail
 
 S="$(cd "$(dirname "$0")" && pwd)/check.sh"
