@@ -65,11 +65,19 @@
   // docs/deployment.md, not an edit here. `vars` is not inherited by an env
   // block, so the empty object is explicit rather than implied: everything
   // arrives from the workflow.
+  //
+  // `secrets.required` fails an upload that lacks a listed secret. Per env on
+  // purpose: it is not inherited, and at the top level `wrangler dev` would
+  // load only the listed names from .env.local. Empty because every secret is
+  // optional: the Worker degrades one feature at a time without it
+  // (docs/deployment.md, "Secrets"). Only a secret the whole Worker cannot run
+  // without belongs here.
   "env": {
     "staging": {
       "name": "gatezh-com-email-worker-staging",
       "routes": [{ "pattern": "staging-api.gatezh.com", "custom_domain": true }],
       "vars": {},
+      "secrets": { "required": [] },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "ratelimits": [
         {
@@ -83,6 +91,7 @@
       "name": "gatezh-com-email-worker",
       "routes": [{ "pattern": "api.gatezh.com", "custom_domain": true }],
       "vars": {},
+      "secrets": { "required": [] },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "ratelimits": [
         {

@@ -285,7 +285,10 @@ The rate limit is not configuration: `services/api/wrangler.jsonc` declares it
 on in every deploy.
 
 Secrets go up with the code, in the same Worker version
-(`wrangler versions upload --secrets-file`). A deploy only ever **adds or replaces**
+(`wrangler versions upload --secrets-file`); a secret unset in GitHub is left
+out of the file rather than uploaded empty. Each env's `secrets.required` in
+`services/api/wrangler.jsonc` would fail the upload of a version that lacks a
+listed secret; it lists none, because every secret above is optional. A deploy only ever **adds or replaces**
 secrets: one GitHub does not hold is left alone on the Worker. So deleting a
 GitHub secret does not remove it from the Worker — do that as well:
 
