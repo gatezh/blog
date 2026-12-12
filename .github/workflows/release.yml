@@ -403,6 +403,15 @@ jobs:
             preflight=$(fetch -i -X OPTIONS -H "Origin: ${ALLOWED_ORIGIN}" -H "Access-Control-Request-Method: POST" "${API_URL}" | tr -d '\r')
             grep -qi "^access-control-allow-origin: ${ALLOWED_ORIGIN}$" <<< "${preflight}" \
               || { echo "::error::API CORS preflight did not allow ${ALLOWED_ORIGIN}"; fail=1; }
+
+            # Googlebot crawls the API host too (the domain property covers
+            # it): GET / must be 200 + noindex, as staging checks. Not a
+            # robots.txt Disallow, which would hide the header from Google.
+            api_headers=$(fetch -i "${API_URL%/}/" | tr -d '\r')
+            head -1 <<< "${api_headers}" | grep -q ' 200' \
+              || { echo "::error::GET ${API_URL%/}/ did not return 200"; fail=1; }
+            grep -qi '^x-robots-tag: noindex' <<< "${api_headers}" \
+              || { echo "::error::GET ${API_URL%/}/ is missing X-Robots-Tag: noindex"; fail=1; }
           fi
 
           # Unknown paths must return a real 404 (not_found_handling: 404-page),
