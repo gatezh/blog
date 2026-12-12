@@ -20,7 +20,7 @@ describe("the ratelimits binding from wrangler.jsonc", () => {
   test("the sixth POST in a minute from one IP is a 429", async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) {
-      // An empty body is a 400 from the validator, which runs after the limiter.
+      // `{}` is a 400 from the validator, which runs after the limiter.
       const res = await exports.default.fetch("https://api.test/", {
         method: "POST",
         headers: { "CF-Connecting-IP": `${KEY}-ip-1`, "Content-Type": "application/json" },

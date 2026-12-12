@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --env-file=../../.env.local x wrangler dev --env-file=../../.env.local --var ALLOWED_ORIGIN:http://localhost:${WWW_PORT:-1313} --port ${API_PORT:-8787}",
-    "build": "wrangler deploy --dry-run --outdir=dist",
+    "build": "wrangler deploy --dry-run --env production --outdir=dist",
     "types": "wrangler types",
     "test": "bun test --path-ignore-patterns='tests/workers/**'",
     "test:workers": "vitest run",
