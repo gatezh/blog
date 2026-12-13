@@ -60,4 +60,5 @@ globs: services/www/**
   size is fitted into 1200 × 630 and padded with the light page colour. One partial
   (`share-image.html`) feeds both the meta tags and the Article JSON-LD
   `image`, which is set only from a post's own `images:` (Google requires an
-  Article image to represent the article).
+  Article image to represent the article), as the same figure fitted into 16:9,
+  4:3 and 1:1.

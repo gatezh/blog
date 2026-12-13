@@ -1,9 +1,10 @@
 {{/*
   Share-image partial - Resolves the page's link-preview image
 
-  Returns a dict (url, width, height, alt, own) or false. Used by head.html for
-  the og:image and twitter:image tags and by seo.html for the JSON-LD `image`,
-  so the meta tags and the structured data always name the same file.
+  Returns a dict (url, width, height, alt, own, images) or false. Used by
+  head.html for the og:image and twitter:image tags and by seo.html for the
+  JSON-LD `image`, so the meta tags and the structured data always show the
+  same figure.
 
   Source, first match wins. The keys are Hugo's own (`images`, as read by its
   embedded opengraph.html and twitter_cards.html), first entry only:
@@ -14,8 +15,10 @@
 
   A page's own image is fitted into 1200 × 630, the 1.91:1 card every platform
   crops to, and the rest filled with the light page colour its figure was
-  drawn on (--color-terminal-bg in main.css): a cropped figure loses its top
-  and bottom, often the point of it. The site-wide card is drawn at that size.
+  drawn on (share-image-fit.html): a cropped figure loses its top and bottom,
+  often the point of it. The site-wide card is drawn at that size. `images`
+  holds the same figure fitted into 16:9, 4:3 and 1:1, the ratios Google
+  recommends for an Article image; it is set for a page's own image only.
 
   Images are fingerprinted, so a changed image is a new URL and platforms that
   cache previews by URL pick it up. The URL is absolute (.Permalink), which the
@@ -33,17 +36,18 @@
 {{- $result := false -}}
 {{- with $src -}}
 	{{- with $.Resources.Get . | default (resources.Get .) -}}
-		{{- $img := . -}}
-		{{- if and $own (or (ne .Width 1200) (ne .Height 630)) -}}
-			{{- $fit := .Process "fit 1200x630" -}}
-			{{- $left := div (sub 1200 $fit.Width) 2 -}}
-			{{- $top := div (sub 630 $fit.Height) 2 -}}
-			{{- $pad := images.Padding $top (sub 1200 $fit.Width $left) (sub 630 $fit.Height $top) $left "#f5f5f0" -}}
-			{{- $img = $fit | images.Filter $pad -}}
+		{{- $res := . -}}
+		{{- $card := . | fingerprint -}}
+		{{- $images := slice -}}
+		{{- if $own -}}
+			{{- $card = partial "share-image-fit.html" (dict "image" $res "width" 1200 "height" 630) -}}
+			{{- range slice (slice 1200 675) (slice 1200 900) (slice 1200 1200) -}}
+				{{- with partial "share-image-fit.html" (dict "image" $res "width" (index . 0) "height" (index . 1)) -}}
+					{{- $images = $images | append (dict "url" .Permalink "width" .Width "height" .Height) -}}
+				{{- end -}}
+			{{- end -}}
 		{{- end -}}
-		{{- with $img | fingerprint -}}
-			{{- $result = dict "url" .Permalink "width" .Width "height" .Height "alt" $alt "own" $own -}}
-		{{- end -}}
+		{{- $result = dict "url" $card.Permalink "width" $card.Width "height" $card.Height "alt" $alt "own" $own "images" $images -}}
 	{{- else -}}
 		{{- errorf "share image %q not found for %q: expected a page resource or a file under assets/" $src $.RelPermalink -}}
 	{{- end -}}

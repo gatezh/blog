@@ -271,9 +271,23 @@ test.describe("link previews", () => {
     const res = await request.get(new URL(image as string).pathname);
     expect(pngSize(await res.body())).toEqual({ width: 1200, height: 630 });
 
+    // Google recommends Article images in 16:9, 4:3 and 1:1: the same figure,
+    // fitted into each.
     const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
     const article = blocks.map((b) => JSON.parse(b)).find((b) => b["@type"] === "Article");
-    expect(article.image.url).toBe(image);
+    const sizes = [
+      { width: 1200, height: 675 },
+      { width: 1200, height: 900 },
+      { width: 1200, height: 1200 },
+    ];
+    expect(article.image).toHaveLength(sizes.length);
+    for (const [i, size] of sizes.entries()) {
+      const { url, width, height } = article.image[i];
+      expect(url).toMatch(/\/posts\/money-on-screen\/images\/changed-figures_hu_[\w.]+\.png$/);
+      expect({ width, height }).toEqual(size);
+      const file = await request.get(new URL(url).pathname);
+      expect(pngSize(await file.body())).toEqual(size);
+    }
   });
 
   test("a short seoTitle replaces only the search result's title", async ({ page }) => {

@@ -1,0 +1,20 @@
+{{/*
+  Fits an image into width × height without cropping and pads the rest with the
+  light page colour the post figures are drawn on (--color-terminal-bg in
+  main.css), so the seam doesn't show. `fit` never upscales: a smaller image is
+  padded, not blurred. An image already that size is used as it is.
+
+  Takes a dict: image (a resource), width, height. Returns the fingerprinted
+  resource, so a changed image gets a new URL.
+*/}}
+{{- $img := .image -}}
+{{- $w := .width -}}
+{{- $h := .height -}}
+{{- if or (ne $img.Width $w) (ne $img.Height $h) -}}
+	{{- $fit := $img.Process (printf "fit %dx%d" $w $h) -}}
+	{{- $left := div (sub $w $fit.Width) 2 -}}
+	{{- $top := div (sub $h $fit.Height) 2 -}}
+	{{- $pad := images.Padding $top (sub $w $fit.Width $left) (sub $h $fit.Height $top) $left "#f5f5f0" -}}
+	{{- $img = $fit | images.Filter $pad -}}
+{{- end -}}
+{{- return (fingerprint $img) -}}
