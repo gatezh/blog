@@ -1102,3 +1102,64 @@ sitemap-wide sweeps in `seo.spec.ts` on desktop-dark ("internal page links all c
 slash", "posts link out to related posts"), the same load timeouts as in round 3. Both pass when
 run again alone in all four projects (8 passed). Round 1 #7's open item is unchanged: `render.ts`
 has still not been run with Chrome and real ffmpeg on the Mac.
+
+## Review Round 6
+
+Reviewed: #190's head `7cb46a8` (the round 5 fixes `e98cb89`..`9fee5f8`, pushed; Lint and Test
+(Browser) pass). #187 and #188 have had no change since round 5. Same versions as round 1.
+Probes: a production build of `7cb46a8` into the scratchpad, served statically and driven with
+agent-browser (Chromium 156) at 390px; a read of every `transition` and `animation` in
+`main.css` against `master`'s (`ce189dc`).
+
+| #    | Round 5 finding                          | Status                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 21   | Reduced motion loses the cascade         | **Resolved**: every `transition` #190 adds (eight rules, the slides, guess, checklist and rail) nests its own `@variant motion-reduce`, so the override has the rule's specificity. The ones left (`main.css:115`–`1621`) come from `master`. The progress line's scroll-driven animation stays, as round 5 decided.                                                                           |
+| 22   | Clipping wrappers cut the focus ring     | **Resolved**: at 390px, the menu's first and last links and the contents box's first and last links have 4px of room left and right, at least 4px below, and 13px (contents) or 33px (menu) above, more than the ring's 4px. The new test checks left, right and bottom; the top has room by layout. `margin-inline: -4px` adds no horizontal scroll (`scrollWidth` 390 at 390).               |
+| 23   | Error while still typing                 | **Resolved**: `input` runs `update` only for a value that parses, `change` runs it always. Values over the cap parse to a message, so their error also waits for `change`. The field isn't in a `<form>`, so Enter fires `change` and submits nothing. The guide says so.                                                                                                                      |
+| 24   | Older posts' rail styled as parts        | **Resolved**. The new selector `.rail:has(.rail-part) .rail-part-link` weighs (0,3,0), more than `.rail a:hover` and `.rail a[aria-current]` (0,2,1), so it now beats both where the old one lost. No visible change: all three set the same `color: var(--color-terminal-fg)`, and the part rule doesn't set the border, which is what marks the current entry.                               |
+| 25   | Forced colors mark every link current    | **Resolved**: `Canvas` and `Highlight` borders; the test polls until the border transition settles.                                                                                                                                                                                                                                                                                            |
+| Nits | Print, dead CSS, widget ids, ledger      | **Resolved**: print hides the rail and the progress line (the print block is outside the layers, so it wins). The `[hidden]` rule keeps only what preflight doesn't set, with a comment saying why. The ledger has the Keep and Later rows, each with where it was checked.                                                                                                                    |
+| 7    | (round 1) `render.ts` never run for real | **Still open, and recorded**: #190's Notes now say it ran only in the devcontainer with a stub ffmpeg and must run once on macOS before the next figure change. This container has no `ffmpeg`, so the review can't close it either. Not a merge blocker as long as it stays in the Notes: the committed figures came from `render.py`, and nothing renders them again until a figure changes. |
+
+### Summary
+
+Every round 5 finding is fixed correctly and covered by a test that fails without the fix.
+This round found nothing new. The fixes changed little: CSS nesting, two selectors, a padding
+pair and two event listeners. Each was checked in the cascade or in the browser, not only read.
+From the review's side, #190 is ready to merge. The one open item, round 1's #7, is a
+pre-release step for the next figure change, and the PR's Notes record it.
+
+### Important
+
+None.
+
+### Minor
+
+None.
+
+### Nits
+
+None.
+
+### Native-first audit
+
+Earlier rounds' tables stand, and the ledger now holds them. The round 5 fixes add no custom
+piece: `@variant motion-reduce` and `@variant forced-colors` are Tailwind 4.3.3's own variants,
+and `change` is the platform's commit event for a text field. Constraint validation
+(`:user-invalid`, `setCustomValidity`) was considered again for #23's timing. It stays **Keep**
+as the ledger records: `:user-invalid` would style the field, but the message line and the
+receipts' dimming still need the script, so it would delete nothing.
+
+### Checked and correct
+
+- **Round 5 fixes:** each one in the code, its test and the browser; see the table at the top.
+- **Stale receipts while typing:** with an unparsed value in the field (cleared, or `1,`), the
+  receipts keep showing the last amount that parsed, undimmed, until the reader leaves the
+  field. Dimming them on every `input` would bring back the flicker #23 removed, once per
+  thousands comma. **Keep** as it is.
+- **Specificity of the new rail selector** (#24): see the table. `:has()` is Baseline 2023, and
+  the rail appears only from 82rem.
+- **Guide and PR description:** `docs/writing-posts.md` describes the widget's new error timing,
+  and #190's description matches the code: error on leaving the field, plain entries on older
+  posts, focus rings, forced colors, print.
+- **Security:** nothing new. The widget still writes only `textContent`.
