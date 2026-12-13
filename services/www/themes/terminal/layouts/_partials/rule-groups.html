@@ -1,6 +1,9 @@
 {{- /* A post's rules, from its headings, for the tldr and the reading rail.
        Returns one {title, id, items} per h2 ("Part 1:" dropped from the title);
-       items are {num, text, id} for each "### 1. …" under it. */ -}}
+       items are {num, text, id} for each "### 1. …" under it, on a rules post
+       (one with a tldr) only. Titles are plain text: a heading's code stays
+       its text, not escaped tags. */ -}}
+{{- $rules := .HasShortcode "tldr" }}
 {{- $groups := slice }}
 {{- range .Fragments.Headings }}
 	{{- /* With no h1, Hugo nests the h2s under an empty level-1 entry. */}}
@@ -9,11 +12,11 @@
 		{{- $items := slice }}
 		{{- range .Headings }}
 			{{- $id := .ID }}
-			{{- with findRESubmatch `^(\d+)\.\s+(.+)$` (htmlUnescape .Title) 1 }}
+			{{- with and $rules (findRESubmatch `^(\d+)\.\s+(.+)$` (.Title | plainify | htmlUnescape) 1) }}
 				{{- $items = $items | append (dict "num" (index (index . 0) 1) "text" (index (index . 0) 2) "id" $id) }}
 			{{- end }}
 		{{- end }}
-		{{- $groups = $groups | append (dict "title" (replaceRE `^Part \d+:\s*` "" (htmlUnescape .Title)) "id" .ID "items" $items) }}
+		{{- $groups = $groups | append (dict "title" (replaceRE `^Part \d+:\s*` "" (.Title | plainify | htmlUnescape)) "id" .ID "items" $items) }}
 	{{- end }}
 {{- end }}
 {{- return $groups -}}

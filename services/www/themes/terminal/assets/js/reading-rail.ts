@@ -10,7 +10,11 @@ const entries = [...document.querySelectorAll<HTMLAnchorElement>(".rail a[href^=
 const mark = (): void => {
   const line = innerHeight / 4;
   const current = entries.filter((e) => e.heading.getBoundingClientRect().top <= line).at(-1) ?? entries[0];
-  for (const e of entries) e.link.toggleAttribute("aria-current", e === current);
+  // An empty aria-current means false, so it gets a value: the reader's location.
+  for (const e of entries) {
+    if (e === current) e.link.setAttribute("aria-current", "location");
+    else e.link.removeAttribute("aria-current");
+  }
 };
 
 const observer = new IntersectionObserver(mark, { rootMargin: "0px 0px -75% 0px" });

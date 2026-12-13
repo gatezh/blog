@@ -1,5 +1,6 @@
-{{- /* Headings as Hugo renders them, plus two conventions read from the text
-       (docs/writing-posts.md):
+{{- /* Headings as Hugo renders them, plus two conventions read from the text on
+       a rules post, one with a tldr (docs/writing-posts.md); other posts'
+       numbered steps stay plain:
        - "### 1. Store money as integers": the number gets its own span, hung in
          the margin on wide screens.
        - "## Part 1: Behind the screen": class "part", with "Part 1" as a kicker. */ -}}
@@ -7,13 +8,14 @@
 {{- $lead := "" }}
 {{- $leadClass := "" }}
 {{- $class := .Attributes.class | default "" }}
-{{- if eq .Level 3 }}
+{{- $rules := .Page.HasShortcode "tldr" }}
+{{- if and $rules (eq .Level 3) }}
 	{{- with findRESubmatch `^(\d+)\.\s+(.+)$` .Text 1 }}
 		{{- $lead = index (index . 0) 1 }}
 		{{- $text = index (index . 0) 2 }}
 		{{- $leadClass = "rule-num" }}
 	{{- end }}
-{{- else if eq .Level 2 }}
+{{- else if and $rules (eq .Level 2) }}
 	{{- with findRESubmatch `^(Part \d+):\s+(.+)$` .Text 1 }}
 		{{- $lead = index (index . 0) 1 }}
 		{{- $text = index (index . 0) 2 }}

@@ -7,6 +7,8 @@ import { test, expect } from "@playwright/test";
  */
 
 const POST = "/posts/money-on-screen/";
+// An older post with numbered steps, a heading with code and the rail, but no tldr.
+const OLDER = "/posts/docker-desktop-disk-full-macos/";
 
 test.describe("Reader-friendly post", () => {
   test("lists its rules up front, linked, in place of the plain contents", async ({ page }) => {
@@ -127,9 +129,28 @@ test.describe("Reader-friendly post", () => {
     await expect(page.locator(".rail")).toBeVisible();
 
     await page.locator(".rail a", { hasText: "9. Lay the summary out as a sum" }).click();
-    await expect(page.locator(".rail a[aria-current]")).toHaveText(
+    // A value, not an empty attribute: an empty aria-current means false.
+    await expect(page.locator(".rail a[aria-current=location]")).toHaveText(
       "9. Lay the summary out as a sum",
     );
+  });
+
+  test("leaves the rules styling to rules posts, and lists code in headings as text", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(OLDER);
+    // Its "### 1. Check whether …" steps are plain headings, not rules.
+    await expect(
+      page.getByRole("heading", { name: "1. Check whether you have this problem" }),
+    ).toBeVisible();
+    await expect(page.locator(".rule-num, h2.part")).toHaveCount(0);
+
+    test.skip(isMobile, "The rail shows only where the window has room beside the text");
+    const rail = page.locator(".rail");
+    await expect(rail).toContainText("Problem 1: df Doesn’t Mean What You Think on APFS");
+    await expect(rail).not.toContainText("<code>");
   });
 
   test("gives the Markdown copy and llms-full.txt the text as written", async ({ request }) => {
