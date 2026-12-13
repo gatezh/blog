@@ -9,8 +9,9 @@
  * figure shows; the devcontainer's has tabular ones) and ffmpeg.
  *
  * Pairs: text column (736px at 2x) and phone (358px at 3x, the `-mobile` files);
- * single cards: phone only. Clips are stepped, not filmed, so a re-run gives
- * the same video. --gif also writes GIFs, for the dev.to cross-post.
+ * single cards: phone only; the widget's fallback: column only. Clips are
+ * stepped, not filmed, so a re-run gives the same video. --gif also writes
+ * GIFs, for the dev.to cross-post.
  */
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -32,12 +33,13 @@ const PHONE = { width: 358, scale: 3 }; // an iPhone's 390 less the padding
 const PAIRS = [
   "tabular-digits",
   "cents-step-back",
-  "bill-split",
   "payment-amount",
   "missing-price",
   "unit-label",
 ];
 const SINGLES = ["summary", "budget-limits", "limit-error"];
+// The widget's Markdown fallback: no phone version.
+const COLUMN_ONLY = ["bill-split"];
 
 type Action = [at: number, run: (page: Page) => Promise<unknown>];
 type Anims = { __anims: Map<Animation, number> };
@@ -257,6 +259,8 @@ try {
   }
   for (const name of SINGLES)
     await figure(phone, name).screenshot({ path: join(OUT, `${name}.png`) });
+  for (const name of COLUMN_ONLY)
+    await figure(column, name).screenshot({ path: join(OUT, `${name}.png`) });
 
   // Each clip on a fresh page, so it starts from the demo's own state.
   await invoiceClip(await openPage(browser, COLUMN), join(OUT, "changed-figures.mp4"), gif);
