@@ -189,6 +189,19 @@ test.describe("Reader-friendly post", () => {
     );
   });
 
+  test("turns its transitions off under reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(POST);
+    for (const sel of [".guess .ln", ".guess .ans", ".checklist input + span"]) {
+      await expect(page.locator(sel).first(), sel).toHaveCSS("transition-duration", "0s");
+    }
+    const before = await page
+      .locator(".guess .ans")
+      .first()
+      .evaluate((el) => getComputedStyle(el, "::before").transitionDuration);
+    expect(before).toBe("0s");
+  });
+
   test("leaves the rules styling to rules posts, and lists code in headings as text", async ({
     page,
     isMobile,

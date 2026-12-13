@@ -1640,6 +1640,10 @@
     transition:
       grid-template-rows 250ms ease,
       content-visibility 250ms allow-discrete;
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   .toc details[open]::details-content {
@@ -1653,6 +1657,10 @@
       grid-template-rows 250ms ease,
       opacity 250ms ease,
       display 250ms allow-discrete;
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   .mobile-menu[hidden] {
@@ -1672,13 +1680,6 @@
   .mobile-menu > div {
     min-height: 0;
     overflow: hidden;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .toc details::details-content,
-    .mobile-menu {
-      transition: none;
-    }
   }
 
   /* -------------------------------------------------------------------------
@@ -1891,6 +1892,10 @@
 
   .guess .ln {
     transition: background-color 250ms ease;
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   .guess .c {
@@ -1902,6 +1907,10 @@
     transition:
       color 250ms ease,
       visibility 250ms;
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   .guess .ans::before {
@@ -1912,6 +1921,10 @@
     color: var(--color-terminal-accent);
     font-weight: 700;
     transition: opacity 250ms ease;
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   /* Hidden, not only transparent: a screen reader would read the answers out,
@@ -1982,6 +1995,10 @@
     transition:
       grid-template-rows 300ms ease,
       content-visibility 300ms allow-discrete;
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   .guess-reveal[open]::details-content {
@@ -2026,6 +2043,10 @@
 
   .checklist input + span {
     transition: color 200ms ease;
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   .checklist input:checked + span {
@@ -2266,6 +2287,10 @@
       transition:
         color 200ms ease,
         border-color 200ms ease;
+
+      @variant motion-reduce {
+        transition: none;
+      }
     }
 
     .rail a:hover {
@@ -2314,15 +2339,6 @@
 
   .body-proportional :is(p, li, td, figcaption) code {
     font-family: var(--font-mono);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .guess *,
-    .guess-reveal::details-content,
-    .checklist *,
-    .rail a {
-      transition: none;
-    }
   }
 }
 
