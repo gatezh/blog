@@ -825,3 +825,280 @@ and gotmplfmt, clean). `bun run test`: go-live 44 pass, API 45 pass, workerd 3 p
 machine's load average of 25 on 8 cores made tests across the spec time out, including ones
 this round doesn't touch. With two workers it passed fully every time. The bill-split test was
 also split in two, because its new steps pushed it past the 30-second limit.
+
+## Review Round 5
+
+Reviewed: #190's head `514a8be` (the round 4 fixes `141f5eb`..`8cb89ba`, pushed; Lint and Test
+(Browser) pass), plus the parts of the three PRs that four rounds read least: the ~740 lines of
+CSS outside the components, the phone menu, the table of contents and the rail on older posts,
+and the committed media. The CSS pass was a separate read, not anchored on the earlier rounds,
+and every finding from it was probed again before it went in here. Same versions as round 1.
+Probes: a production build of `514a8be` into the scratchpad, served statically and driven with
+agent-browser (Chromium 156) at 390 and 1440px, with reduced-motion emulation; Playwright 1.61.1
+on the same Chromium for forced colors and print media; a Python parse of the MP4 boxes.
+
+| #    | Round 4 finding                      | Status                                                                                                                                                                                                                                                                                                        |
+| ---- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 18   | Widget error a red border alone      | **Resolved**: both messages show and are the field's description; the widget stays 455px tall through every input tried; the receipts dim. _When_ the message shows is new (#23).                                                                                                                             |
+| 19   | Guess toggle as a hidden checkbox    | **Resolved**: a `<summary>`, Enter opens it, the slide is `::details-content`. The deviation (Show/Hide still swap) is accepted: the name follows the visible text, so 2.5.3 holds; "expanded" plus "Hide" is redundant, not wrong. Its reduced-motion rule works; the guess's other transitions don't (#21). |
+| 20   | No decimal comma                     | **Resolved**: `100,5` → $100.50, `1,00` → $1.00, `100,505` → $100,505.00, `1,2,3` invalid.                                                                                                                                                                                                                    |
+| Nits | Unused figure, unit, copy groups     | **Resolved**: every file in the built `images/` is referenced (bill-split.png by the Markdown mirror only, as intended); the label reads "Total $"; the copy keeps both group labels.                                                                                                                         |
+| 7    | (round 1) `render.ts` never run real | **Still open after four rounds.** #190 deletes `render.py`, the only script known to have produced the committed clips, and the guide makes `render.ts` the template for every post. One run on the Mac (Chrome, real ffmpeg) before merge closes it; until then, say so in the PR's Notes.                   |
+
+### Summary
+
+The round 4 fixes are correct. This pass read the CSS that four rounds had treated as
+background, and two problems there should be fixed before #190 merges:
+
+- **#21.** The reduced-motion block doesn't win the cascade. `.guess *` and `.checklist *` are
+  weaker than the rules they cancel, so under `prefers-reduced-motion: reduce` the guess
+  answers, their "?", the highlighted line and the checklist items all still transition. Round 1
+  recorded reduced motion as honoured. On a post whose rule 8 is about reduced motion.
+- **#22.** The clipping wrappers this PR adds for the menu and contents slides cut off the
+  keyboard focus ring. On every page's phone menu, the focused last link shows only a line above
+  it, which reads as a divider.
+
+Three smaller ones: the bill-split flags an error while the reader is still typing (#23), the
+rail styles every entry on an older `toc: true` post as a part heading (#24), and in forced
+colors the rail marks every link as current (#25).
+
+### Important
+
+#### 21. Under reduced motion the guess and checklist transitions still run; the block's selectors are too weak (#190)
+
+`services/www/themes/terminal/assets/css/main.css:2319-2326`, against `.guess .ln` (1846, 1892),
+`.guess .ans` (1900), `.guess .ans::before` (1907), `.checklist input + span` (2027)
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  .guess *,
+  .guess-reveal::details-content,
+  .checklist *,
+  .rail a {
+    transition: none;
+  }
+}
+```
+
+`.guess *` has specificity (0,1,0); `.guess .ans` has (0,2,0), and a media query adds nothing,
+so the original rule wins. `*` never matches `::before`. `.checklist input + span` is (0,1,2).
+Probe with reduced-motion emulation (`matchMedia` true) on the built post:
+
+| Element                   | Computed `transition`           |
+| ------------------------- | ------------------------------- |
+| `.guess .ans`             | `color 0.25s, visibility 0.25s` |
+| `.guess .ans::before`     | `opacity 0.25s`                 |
+| `.guess .ln`              | `background-color 0.25s`        |
+| `.checklist input + span` | `color 0.2s`                    |
+| `.rail a`, the slides     | `none` (these selectors win)    |
+
+These are short fades, not large motion, so the harm is small. But
+`docs/writing-posts.md:64` promises that reduced motion turns the animations off, round 1's
+"Checked and correct" and the round 2 resolution both recorded it as true, and no test checks it.
+
+**Fix:** turn transitions off where they are set, so specificity always matches. The file
+already nests `@variant max-sm` inside rules (`main.css:2310`). Tailwind 4.3.3 defines
+`motion-reduce` the same way (`@media (prefers-reduced-motion: reduce)`):
+
+```css
+.guess .ans {
+  transition:
+    color 250ms ease,
+    visibility 250ms;
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+```
+
+Do it for every rule this PR gives a `transition`, then delete both separate blocks
+(`main.css:1677-1682` and `2319-2326`). In `post-components.spec.ts`, add one test under
+`page.emulateMedia({ reducedMotion: "reduce" })` that checks `transition-duration` is `0s` on
+`.guess .ans` and `.checklist input + span`, so this can't come back unnoticed.
+
+#### 22. The menu and contents wrappers clip the keyboard focus ring (#190, every page)
+
+`services/www/themes/terminal/assets/css/main.css:1671-1675` (`.toc-body, .mobile-menu > div
+{ overflow: hidden }`)
+
+The slide needs `overflow: hidden` on the row that shrinks. The global `:focus-visible` outline
+is 2px wide, 2px outside the element, so whatever reaches the wrapper's edge loses that side.
+Probe at 390px, menu open, last link focused: `:focus-visible` matches, outline `solid 2px`,
+offset `2px`; the link's box is x 16–374, bottom 309, and the clipping box is x 16–374, bottom 309. The screenshot shows only a line above "Contact", which looks like a separator, not focus.
+Every menu link loses its left and right sides. In the contents box, each top-level link loses
+its left side (both at x 33). Before this PR, neither sat inside an overflow container. WCAG
+2.4.7 asks that keyboard focus be visible.
+
+**Fix:** give the ring room inside the clipped box:
+
+```css
+.toc-body > div,
+.mobile-menu > div > div {
+  padding: 4px;
+  margin: -4px;
+}
+```
+
+That leaves the layout as it is. `overflow: clip` with `overflow-clip-margin` would be the native
+answer, but BCD has Safari at `false` for `overflow-clip-margin`, so it isn't one yet. Add the
+phone-menu case to the spec: Tab to the last link, and check that its box plus the outline fits
+inside the wrapper.
+
+### Minor
+
+#### 23. The bill-split flags an error while the reader is still typing (#190)
+
+`services/www/themes/terminal/assets/js/widgets/bill-split.ts:73` (`input` → `update`)
+
+Round 4's error runs on every keystroke. Probe, typing `1,234.56`, the example in the error's
+own text, one character at a time:
+
+```text
+1        → $1.00
+1,       → ERROR "Type an amount, like 1,234.56"
+1,2      → $1.20      (the decimal comma, for now)
+1,23     → $1.23
+1,234    → $1,234.00
+```
+
+The commonest path is worse: select the field, delete, type. The empty field is invalid, so the
+message shows, and `aria-live="polite"` announces it before the first digit. A screen reader user
+hears "Type an amount" every time they clear the field or type a thousands comma, and a sighted
+reader sees the text flash red. Rule 12 asks for an error the reader can act on, and a
+half-typed amount isn't one.
+
+**Fix:** "reward early, punish late". On `input`, recompute when the value parses, and clear
+the error as soon as it does. Set `aria-invalid` and the message on `change`, which fires when
+the reader leaves the field or presses Enter. About four lines in the loop:
+
+```ts
+total.addEventListener("input", () => {
+  if (typeof parseCents(total.value) === "number") update();
+});
+total.addEventListener("change", update);
+```
+
+`update()` keeps doing both jobs. The spec's error steps then call `total.blur()` (or
+`press("Enter")`) after each `fill`. The brief `$1.20` on the way to `1,234` is the price of
+the decimal comma, and it is acceptable once no error flashes with it.
+
+#### 24. On an older `toc: true` post, every rail entry is styled as a part heading (#190)
+
+`services/www/themes/terminal/assets/css/main.css:2283-2287`,
+`services/www/themes/terminal/layouts/_partials/reading-rail.html:19`
+
+Since round 2's #9, `rule-groups.html` returns h2 groups without items on a post without a
+`tldr`, so `reading-rail.html` gives every link `.rail-part-link`: bold, in the text colour,
+with `padding-top: 0.75rem`. Probe at 1440px on docker-desktop-disk-full-macos: 14 rail links,
+14 `.rail-part-link`, each `600 | rgb(26, 26, 26) | 12px`. Same on
+publishing-multi-platform-docker-images-… (12 of 12). The muted-versus-current contrast that marks
+the reader's place is gone; only the 2px bar is left. These are the live posts round 2 protected
+from rule styling.
+
+**Fix:** style a part link as a part only beside rules:
+`.rail:has(.rail-part) .rail-part-link { … }`, which is one selector change. A plain h2 link then
+takes `.rail a`'s muted style. These posts also keep their contents box at the top, with the rail
+beside it from 82rem. That is acceptable (the box scrolls away and the rail stays), so this
+review leaves it.
+
+#### 25. In forced colors, the rail marks every link as current (#190)
+
+`services/www/themes/terminal/assets/css/main.css` (`.rail a`, `.rail a[aria-current]`)
+
+Every rail link has a 2px `transparent` left border, and the current one gets the accent colour.
+Forced colors replace both with LinkText. Playwright, `forcedColors: "active"`, after scrolling to
+rule 1: the current link's border is `2px solid rgb(0, 0, 159)`, and so is every other link's.
+The one thing the rail adds over a list of links is lost.
+
+**Fix:**
+
+```css
+@variant forced-colors {
+  .rail a {
+    border-left-color: Canvas;
+  }
+  .rail a[aria-current] {
+    border-left-color: Highlight;
+  }
+}
+```
+
+### Nits
+
+- **Print:** `.reading-progress` keeps `display: block; position: fixed` under `@media print`
+  (probe). Whether Chromium prints it on each page is unverified. Add `.reading-progress, .rail`
+  to the print block's `display: none`. It sits outside the layers, so it wins.
+- **Dead CSS:** `.body-proportional :is(p, li, td, figcaption) code` (`main.css:2315`) repeats
+  preflight, which already gives `code` the mono family, and a matching rule always beats
+  inheritance (probe: `<code>` in a serif paragraph computes to JetBrains Mono).
+  `display: none` in `.mobile-menu[hidden]` (`main.css:1659`) never applies, because preflight's
+  `[hidden]` rule is `!important`. The other two declarations there are needed.
+- **One widget per page:** `id="bill-split-error"` and `id="try-bill-split"` would repeat if a
+  post used the widget twice, and `aria-describedby` would then name the first error. Derive both
+  from a per-call value (`.Ordinal`) when a second widget appears. No change needed now.
+- **Ledger:** `docs/native-first-audit.md` got one row from five rounds of verdicts. Add the
+  Keeps (the `video` shortcode, the checklist's own checkboxes over Goldmark task lists, the
+  hand-set `aria-invalid` over constraint validation, `money()` over `Intl.NumberFormat`, the
+  0fr grid inside `::details-content`) and the Later (`scroll-target-group`), so the next audit
+  doesn't do them again.
+- **Progress line under reduced motion:** it still animates (`animation-name:
+reading-progress`). It moves only with the reader's scroll, so it is no autonomous motion.
+  Keep it. Noted so the choice is on record next to #21.
+
+### Native-first audit
+
+Earlier rounds' tables stand. Pieces this round checked for the first time:
+
+| Custom piece                                                        | Built-in checked (where)                                                                                | Verdict                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Separate reduced-motion blocks                                      | `@variant motion-reduce` nested per rule (Tailwind 4.3.3), as `@variant max-sm` already is              | **Replace** (#21)                                                                                                                                                                                                                                                               |
+| 0fr→1fr grid inside `::details-content`                             | `interpolate-size: allow-keywords` (BCD: Chrome 129, Safari preview, Firefox no)                        | **Keep**: not cross-browser yet. `::details-content` itself is Chrome 131, Firefox 143, Safari 18.4                                                                                                                                                                             |
+| Phone menu: `@starting-style`, display transition, `mobile-menu.ts` | `<details>` + `::details-content`, the slide `.toc` and `guess` already use; the ledger's `popover` row | **Later**: `<details>` needs no top layer, so the ledger's "needs a design pass" reason for waiting doesn't apply to it. It would delete `mobile-menu.ts` and the `@starting-style` rule, and match the guide's "a toggle is a `<details>`". A follow-up PR, not a blocker here |
+| `overflow: hidden` on the sliding rows                              | `overflow: clip` + `overflow-clip-margin` (BCD: Safari `false`)                                         | **Keep** with padding (#22)                                                                                                                                                                                                                                                     |
+| `transparent` border as the rail marker                             | Forced-colors system colours                                                                            | **Fix** (#25)                                                                                                                                                                                                                                                                   |
+| Validation on `input`                                               | `change` event for the error, `input` for the result                                                    | **Fix** (#23)                                                                                                                                                                                                                                                                   |
+
+### Checked and correct
+
+- **Round 4 fixes:** each one in the code and in the browser; see the table at the top.
+- **Media (#187, #188, live):** all three MP4s have `moov` before `mdat` (fast start), one video
+  track and no audio, H.264 High, 7–8 s, and native controls (2.2.2). The largest file in the
+  post is 173 KB. Nothing committed goes unreferenced.
+- **The post's metadata:** the description is 152 characters, keywords set, the share image is
+  the post's most telling figure with its own `imageAlt`; the `seo.spec` related-posts exemption
+  is justified (no other post on the topic yet).
+- **Phone menu behaviour:** `aria-expanded` follows the state, focus stays on the button and Tab
+  goes to the first link, and a closing menu can't take focus during its 250ms exit (Chromium;
+  Firefox and Safari not probed). No Escape-to-close and no `aria-controls` predate this PR.
+- **Cascade between `.prose` and `.body-proportional`:** the rule line stays mono at 16px;
+  other paragraphs, lists and tables are sans at 17px. Every new non-widget colour is a
+  `light-dark()` token. Every new selector matches on the post or on an older `toc: true` post.
+  The rail overlaps nothing from 82rem to 1440px and scrolls on short windows.
+- **Templates read in full:** `page.html`, `header.html`, `js.html`, `reading-rail.html`,
+  `rule-groups.html`, `tldr.html`, `widget.html`, `checklist.html`, `video.html`, `video.ts`,
+  `reading-rail.ts`, and the Markdown variants. Nothing beyond the nits above.
+- **Security:** nothing new. The round 4 code writes only `textContent`.
+
+## Round 5 resolution
+
+All fixes are on #190's branch (`content/money-on-screen-reading`), as in rounds 1–4. Each
+finding was checked again before it was fixed, and none turned out wrong. Each new assertion
+was also run against the unfixed CSS and widget: all seven failed, then passed with the fixes.
+
+| #    | What was done                                                                                                                                                                                                                                                                                                                                                                                                          | Verified by                                                                                                                                                                                                                                                                                                                                                                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 21   | Each of the eight rules this PR gives a `transition` nests `@variant motion-reduce { transition: none; }`, so the override always has the rule's own specificity. Both separate reduced-motion blocks are gone. The `.toc nav a` hover fade comes from `master` and isn't motion, so it was left (`7dc74ef`).                                                                                                          | The compiled CSS has one `prefers-reduced-motion` rule per selector, `.guess .ans:before` included. New spec test under `reducedMotion: "reduce"`: `transition-duration` is `0s` on `.guess .ln`, `.guess .ans`, its `::before` and `.checklist input + span`.                                                                                                                |
+| 22   | The two clipping rows get `padding-inline: 4px; margin-inline: -4px`, and their content `padding-bottom: 4px`, so the ring fits inside the clip. Horizontal padding leaves the collapsed height at 0. The open menu and contents box are 4px taller (`c1898cf`).                                                                                                                                                       | Screenshots at 390px: the focused "Contact" link and the first contents link on docker-desktop-disk-full-macos each show a whole ring. The mobile menu spec now checks, once the slide settles, that every link plus 4px fits inside the clipping row.                                                                                                                        |
+| 23   | On `input`, the widget recomputes only when the value parses, which also clears an error. `change` (leaving the field, or Enter) runs the full update, error included. The guide says so (`e98cb89`).                                                                                                                                                                                                                  | Spec: clearing the field and typing `1,` leaves `aria-invalid="false"` and no description; `234.56` then collects $1,234.56. `12..3`, `1,2,3` and the cap show their messages after `blur()` or Enter. `100,50` clears the error while typing.                                                                                                                                |
+| 24   | The part-link style applies only in a rail that has part titles: `.rail:has(.rail-part) .rail-part-link` (`c1898cf`).                                                                                                                                                                                                                                                                                                  | Spec on docker-desktop-disk-full-macos at 1440px: a rail link that isn't current has font weight 400. Money on Screen's part titles and links are unchanged.                                                                                                                                                                                                                  |
+| 25   | `@variant forced-colors` gives the rail borders system colours: `Canvas`, and `Highlight` for the current link (`c1898cf`).                                                                                                                                                                                                                                                                                            | Spec: under `forcedColors: "active"`, the rail's links have exactly two border colours. The first version of the assertion read the colour at once and failed, because the 200ms border transition was still running from the old forced value. A minimal Chromium page showed system colours survive forced colors, so the assertion now polls until the transition settles. |
+| Nits | Print hides `.reading-progress` and `.rail`. The dead `code` font rule and the `display: none` in `.mobile-menu[hidden]` are gone (`b3b8979`). The widget ids: no change until a post uses a widget twice. The ledger got the review's Keep and Later verdicts, and its phone-menu row now names `<details>`, which needs no design pass (`9fee5f8`). The progress line under reduced motion: kept, as the round said. | The print block's selector list. Inline code keeps the mono family through preflight's `code` rule (the round's probe). `bun run check`'s format step passes on the ledger.                                                                                                                                                                                                   |
+
+Gates: every step of `bun run check` passes. `format:check` flags only the same eight untracked
+review documents from earlier sessions, so formatting was checked on the changed files (oxfmt,
+clean; gotmplfmt, clean). `bun run test`: go-live 44 pass, API 45 pass, workerd 3 pass,
+Playwright (`--workers=2`) 574 passed, 15 skipped and 2 failed. The two failures were the
+sitemap-wide sweeps in `seo.spec.ts` on desktop-dark ("internal page links all carry a trailing
+slash", "posts link out to related posts"), the same load timeouts as in round 3. Both pass when
+run again alone in all four projects (8 passed). Round 1 #7's open item is unchanged: `render.ts`
+has still not been run with Chrome and real ffmpeg on the Mac.
