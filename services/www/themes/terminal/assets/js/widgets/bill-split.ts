@@ -70,7 +70,13 @@ for (const widget of document.querySelectorAll<HTMLElement>("[data-widget=bill-s
     collected(out("fair-sum"), base * n + left, bill);
   };
 
-  total.addEventListener("input", update);
+  // While typing, the receipts follow every amount that parses, and an error
+  // clears as soon as one does; a new error waits for the reader to leave the
+  // field or press Enter ("change"), so "1," on the way to "1,234" isn't one.
+  total.addEventListener("input", () => {
+    if (typeof parseCents(total.value) === "number") update();
+  });
+  total.addEventListener("change", update);
   people.addEventListener("input", update);
 }
 

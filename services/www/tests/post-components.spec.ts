@@ -103,11 +103,20 @@ test.describe("Reader-friendly post", () => {
     const range = widget.locator("[name=people]");
     const total = widget.locator("[name=total]");
 
-    // A wrong total says why (rule 12), dims the receipts, moves nothing.
+    // No error while the reader is still typing: a cleared field or "1," on
+    // the way to "1,234" waits until they leave the field.
     const height = (await widget.boundingBox())?.height;
-    await total.fill("1,234.56");
+    await total.fill("");
+    await total.pressSequentially("1,");
+    await expect(total).toHaveAttribute("aria-invalid", "false");
+    await expect(total).toHaveAccessibleDescription("");
+    await total.pressSequentially("234.56");
     await expect(widget.locator("[data-out=fair-sum]")).toContainText("$1,234.56");
+
+    // A wrong total says why once they leave it (rule 12), dims the receipts,
+    // moves nothing.
     await total.fill("12..3");
+    await total.blur();
     await expect(total).toHaveAttribute("aria-invalid", "true");
     await expect(total).toHaveAccessibleDescription("Type an amount, like 1,234.56");
     await expect(widget.locator(".widget-cols")).toHaveCSS("opacity", "0.5");
@@ -117,8 +126,10 @@ test.describe("Reader-friendly post", () => {
     await expect(widget.locator("output")).toHaveText("7");
     // Thousands separators only in their place.
     await total.fill("1,2,3");
+    await total.blur();
     await expect(total).toHaveAttribute("aria-invalid", "true");
-    // A decimal comma, as many phone keypads give.
+    // A decimal comma, as many phone keypads give; a valid amount clears the
+    // error while typing.
     await total.fill("100,50");
     await expect(total).toHaveAttribute("aria-invalid", "false");
     await expect(total).toHaveAccessibleDescription("");
@@ -127,6 +138,7 @@ test.describe("Reader-friendly post", () => {
     await total.fill("1,000,000,000.00");
     await expect(total).toHaveAttribute("aria-invalid", "false");
     await total.fill("1,000,000,000.01");
+    await total.press("Enter");
     await expect(total).toHaveAttribute("aria-invalid", "true");
     await expect(total).toHaveAccessibleDescription("1,000,000,000.00 or less");
   });
