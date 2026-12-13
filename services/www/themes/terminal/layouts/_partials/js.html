@@ -13,6 +13,10 @@
   level of each entry point; that is how templates hand values to a script,
   through data-* attributes on its <script> tag, never by templating into JS.
   Callers write the tag themselves because each needs different loading
-  (render-blocking, async or defer) and data attributes.
+  (render-blocking, async or defer) and data attributes. A shortcode that
+  prints its script on every call uses type="module" instead (no
+  currentScript there): the browser runs a module once per URL, so a second
+  call adds no second run, and no once-per-page flag is needed (.Page.Store
+  is not reset when hugo server re-renders after a template edit).
 */}}
 {{- return (resources.Get . | js.Build (dict "minify" hugo.IsProduction) | fingerprint) -}}

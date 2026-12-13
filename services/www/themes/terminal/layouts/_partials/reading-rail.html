@@ -1,0 +1,27 @@
+{{/*
+  Reading rail: the post's contents beside it, current section marked, where
+  the window has room (main.css), plus a progress line along the top.
+
+  Usage: {{ partial "reading-rail.html" . }}
+*/}}
+{{- $groups := partialCached "rule-groups.html" . .Path }}
+{{- with $groups }}
+	<div class="reading-progress" aria-hidden="true"></div>
+	<nav class="rail" aria-label="In this post">
+		<ol>
+			{{- range . }}
+				{{- if .items }}
+					<li class="rail-part">{{ .title }}</li>
+					{{- range .items }}
+						<li><a href="#{{ .id }}">{{ .num }}. {{ .text }}</a></li>
+					{{- end }}
+				{{- else }}
+					<li><a class="rail-part-link" href="#{{ .id }}">{{ .title }}</a></li>
+				{{- end }}
+			{{- end }}
+		</ol>
+	</nav>
+	{{- with partial "js.html" "js/reading-rail.ts" }}
+		<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
+	{{- end }}
+{{- end }}

@@ -1,55 +1,18 @@
-{{/* A short looping clip from a page resource, for behaviour a still can't show. */}}
-{{/* Hugo's embedded shortcodes cover YouTube and Vimeo only, so local MP4s use this. */}}
+{{/* A short looping clip from a page resource. Hugo's embedded shortcodes play
+   only YouTube and Vimeo. Styled by .video in the theme's main.css. */}}
 {{/*
 Parameters:
 src - page resource path to an H.264 MP4 (required)
-poster - page resource path to a still from the clip (required); shown before playback, and its size sets the aspect ratio
-label - text alternative describing what the clip shows (required)
-caption - figcaption text, supports inline markdown (optional)
-scale - max width as % of container on wide screens (optional, default 100)
-mobile - page resource path to a clip drawn for a phone (optional): played below 640px
-mobile_poster - page resource path to a still from the mobile clip (required with
-                mobile); its size sets the aspect ratio there
+poster - still from the clip (required); sets the aspect ratio
+label - text alternative (required)
+caption - figcaption, inline Markdown (optional)
+scale - max width as % of the column on wide screens (optional)
+mobile, mobile_poster - clip and still drawn for a phone, used below 640px (optional, together)
 
-Muted, looped and autoplaying like a GIF, but with native controls, so it can be
-paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
+Muted and looping, with native controls: WCAG 2.2.2 asks for a pause on
+anything that moves for over 5 seconds. js/video.ts swaps in the phone poster
+(a poster can't vary by <source>) and pauses under reduced motion.
 */}}
-
-{{- if not (.Page.Store.Get "video-style") }}
-	{{- .Page.Store.Set "video-style" true }}
-<style>
-  .video {
-    margin: 1rem 0 2rem;
-  }
-
-  .video video {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: var(--ar);
-  }
-
-  @media (max-width: 639px) {
-    .video video {
-      aspect-ratio: var(--ar-m, var(--ar));
-    }
-  }
-
-  .video figcaption {
-    text-align: center;
-    font-style: italic;
-    margin-top: 0.5rem;
-  }
-
-  @media (min-width: 768px) {
-    .video[style*="--img-scale"] {
-      max-width: calc(var(--img-scale) * 1%);
-      margin-inline: auto;
-    }
-  }
-</style>
-{{- end }}
-
 {{- $src := .Page.Resources.GetMatch (.Get "src") -}}
 {{- $poster := .Page.Resources.GetMatch (.Get "poster") -}}
 {{- $label := .Get "label" -}}
@@ -69,16 +32,15 @@ paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
 	{{- errorf "video: src, poster and label are required, and src and poster must be page resources (%s)" .Position -}}
 {{- end }}
 
-<figure class="video" {{- if $scale }} style="--img-scale: {{ $scale }}" {{ end -}}>
-	{{- $posterSrc := $poster.RelPermalink -}}
-	{{- if eq hugo.Environment "production" -}}
-		{{- $posterSrc = print "/cdn-cgi/image/format=auto,width=auto" $posterSrc -}}
-	{{- end }}
-	{{- /* The browser plays the first <source> whose media matches. */}}
+{{- $cdn := cond hugo.IsProduction "/cdn-cgi/image/format=auto,width=auto" "" -}}
+{{- $posterSrc := print $cdn $poster.RelPermalink -}}
+<figure class="video" {{- with $scale }} style="--img-scale: {{ . }}" {{ end -}}>
 	<video poster="{{ $posterSrc }}" aria-label="{{ $label }}"
+		{{- with $mobilePoster }} data-poster-mobile="{{ print $cdn .RelPermalink }}"{{ end }}
 		style="--ar: {{ $poster.Width }}/{{ $poster.Height }}
 	{{- with $mobilePoster }}; --ar-m: {{ .Width }}/{{ .Height }}{{ end }};"
 		autoplay muted loop playsinline controls>
+		{{- /* The browser plays the first <source> whose media matches. */}}
 		{{- with $mobile }}
 			<source media="(max-width: 639px)" src="{{ .RelPermalink }}" type="video/mp4">
 		{{- end }}
@@ -89,3 +51,7 @@ paused: WCAG 2.2.2 asks for that on anything that moves for more than 5 seconds.
 		<figcaption>{{ . | markdownify }}</figcaption>
 	{{- end }}
 </figure>
+{{- /* A module runs once per page however many tags name it (js.html). */}}
+{{- with partial "js.html" "js/video.ts" }}
+	<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end }}

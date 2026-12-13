@@ -9,7 +9,8 @@
   - Comments section (for posts)
 */}}
 {{ define "main" }}
-<article class="single-page" itemscope itemtype="https://schema.org/Article">
+{{/* `body: proportional`: running text in the system sans (docs/writing-posts.md). */}}
+<article class="single-page{{ if eq .Params.body "proportional" }} body-proportional{{ end }}" itemscope itemtype="https://schema.org/Article">
 	{{/* Article Header */}}
 	<header class="mb-8">
 		{{/* Terminal window chrome for title */}}
@@ -76,16 +77,18 @@
 		{{ end }}
 	</header>
 
-	{{/* Table of Contents (optional) */}}
-	{{ if and .Params.toc (gt (len .TableOfContents) 100) }}
+	{{/* Table of Contents (optional). A post with a tldr lists its rules there instead. */}}
+	{{ if and .Params.toc (gt (len .TableOfContents) 100) (not (.HasShortcode "tldr")) }}
 		<nav class="toc mb-8 p-4 bg-terminal-bg-secondary border border-terminal-border rounded-lg">
 			<details open>
 				<summary class="cursor-pointer font-semibold text-sm mb-2">
 					<span class="terminal-prompt"></span>
 					Table of Contents
 				</summary>
-				<div class="text-sm mt-4">
-					{{ .TableOfContents }}
+				<div class="toc-body">
+					<div class="text-sm pt-2">
+						{{ .TableOfContents }}
+					</div>
 				</div>
 			</details>
 		</nav>
@@ -95,6 +98,11 @@
 	<div class="article-content prose max-w-none" itemprop="articleBody">
 		{{ .Content }}
 	</div>
+
+	{{/* Contents beside a long post, and a progress line. */}}
+	{{ if .Params.toc }}
+		{{ partial "reading-rail.html" . }}
+	{{ end }}
 
 	{{/* Tags - uses Hugo's .GetTerms for proper taxonomy handling */}}
 	{{ $tags := .GetTerms "tags" }}
@@ -128,8 +136,9 @@
 		</div>
 	{{ end }}
 
-	{{/* Post Navigation */}}
-	{{ $related := .Site.RegularPages.Related . | first 3 }}
+	{{/* Post Navigation. Related posts from the dated sections only, as in the
+	   RSS feed: otherwise Projects showed up, dated "Jan 0001". */}}
+	{{ $related := (where site.RegularPages "Section" "in" site.MainSections).Related . | first 3 }}
 	{{ with $related }}
 		<nav class="mt-10 pt-6 border-t border-terminal-border">
 			<div class="mb-4">

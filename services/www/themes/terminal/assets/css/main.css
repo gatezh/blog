@@ -68,8 +68,14 @@
   --color-terminal-code-bg: light-dark(#e5e5e0, #161b22);
   --color-terminal-removed: light-dark(#b42318, #f87171); /* diff deletions */
   --color-terminal-pending: light-dark(#b45309, #fbbf24); /* still open (upstream) */
+  /* Tints behind text: diff lines, "What the user gets", a highlighted line. */
+  --color-terminal-ins-bg: light-dark(#dcefdc, #12301d);
+  --color-terminal-del-bg: light-dark(#f6dcd8, #3a1717);
+  --color-terminal-mark: light-dark(#fde68a, #3d3208);
 
   /* Font family */
+  /* `body: proportional` running text: the system sans, nothing to download. */
+  --font-reading: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
 
@@ -1473,9 +1479,42 @@
     margin-top: 0.5rem;
   }
 
-  /* Callouts: Markdown alerts, `> [!type] Title` (layouts/_markup/render-blockquote.html).
-     Upright and in the body colour, unlike a quotation; the accent bar and the
-     title carry the weight. Accent on bg-secondary: 5.8:1 light, ~10:1 dark. */
+  /* cfimage and video shortcodes. `scale` narrows them on wide screens. */
+  .prose :is(figure.cfimage, figure.video) {
+    margin: 1rem 0 2rem;
+
+    @variant md {
+      max-width: calc(var(--img-scale, 100) * 1%);
+      margin-inline: auto;
+    }
+  }
+
+  .prose :is(.cfimage, .video) figcaption {
+    font-style: italic;
+  }
+
+  .cfimage img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  .cfimage picture,
+  .video video {
+    display: block;
+  }
+
+  .video video {
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--ar);
+
+    @variant max-sm {
+      aspect-ratio: var(--ar-m, var(--ar));
+    }
+  }
+
+  /* Callouts: Markdown alerts (_markup/render-blockquote.html). Upright, unlike
+     a quotation. Accent on bg-secondary: 5.8:1 light, ~10:1 dark. */
   .prose .callout {
     margin: 1.25em 0 2em;
     padding: 0.75em 1em;
@@ -1590,6 +1629,733 @@
     content: '# ';
     color: var(--color-terminal-border);
   }
+
+  /* -------------------------------------------------------------------------
+     The contents and the phone menu slide (a 0fr→1fr grid row) instead of
+     snapping, so nothing below them jumps. Older browsers snap.
+     ------------------------------------------------------------------------- */
+  .toc details::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition:
+      grid-template-rows 250ms ease,
+      content-visibility 250ms allow-discrete;
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  .toc details[open]::details-content {
+    grid-template-rows: 1fr;
+  }
+
+  .mobile-menu {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 250ms ease,
+      opacity 250ms ease,
+      display 250ms allow-discrete;
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  /* Preflight's [hidden] already sets display: none, !important. */
+  .mobile-menu[hidden] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  @starting-style {
+    .mobile-menu:not([hidden]) {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+
+  .toc-body,
+  .mobile-menu > div {
+    min-height: 0;
+    overflow: hidden;
+    /* Room inside the clip for the focus ring, 2px wide and 2px out. */
+    padding-inline: 4px;
+    margin-inline: -4px;
+  }
+
+  .toc-body > div,
+  .mobile-menu > div > div {
+    padding-bottom: 4px;
+  }
+
+  /* -------------------------------------------------------------------------
+     Reader-friendly posts (docs/writing-posts.md). Nothing a reader does
+     moves the page: reveals crossfade in place or slide open.
+     ------------------------------------------------------------------------- */
+
+  /* Rule headings ("### 1. …"): the number hangs in the margin where there is
+     room. The paragraph right under one is its rule line. */
+  .prose .rule-num {
+    color: var(--color-terminal-accent);
+  }
+
+  @media (min-width: 60rem) {
+    .prose h3:has(> .rule-num) {
+      position: relative;
+    }
+
+    .prose .rule-num {
+      position: absolute;
+      right: calc(100% + 1.25rem);
+      top: -0.1em;
+      font-size: 2rem;
+      line-height: 1;
+      font-weight: 700;
+    }
+  }
+
+  .prose h3:has(> .rule-num) {
+    font-size: 1.375rem;
+    margin-bottom: 0.4em;
+
+    @variant max-sm {
+      font-size: 1.25rem;
+    }
+  }
+
+  .prose h3:has(> .rule-num) + p {
+    font-size: 1rem;
+    font-weight: 600;
+    padding-bottom: 0.6em;
+    margin-bottom: 1em;
+    border-bottom: 1px dashed var(--color-terminal-border);
+  }
+
+  /* Part openers ("## Part 1: …") and the paragraph under them. */
+  .prose h2.part {
+    margin: 3.5em 0 0.4em;
+    padding-top: 1.25rem;
+    border-top: 2px solid var(--color-terminal-fg);
+    font-size: 1.625rem;
+
+    @variant max-sm {
+      font-size: 1.375rem;
+    }
+  }
+
+  .prose .part-kicker {
+    display: block;
+    margin-bottom: 0.15em;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--color-terminal-muted);
+  }
+
+  .prose h2.part + p {
+    max-width: 34rem;
+    color: var(--color-terminal-muted);
+  }
+
+  /* tldr: the rules up front, as terminal output. */
+  .tldr {
+    margin: 2em 0;
+  }
+
+  .tldr .terminal-window-content {
+    padding: 1rem 1.25rem 1.1rem;
+  }
+
+  .tldr-out {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 2rem;
+    margin-top: 0.75rem;
+
+    @variant max-sm {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .prose .tldr .tldr-group {
+    margin: 0.6em 0 0.3em;
+    color: var(--color-terminal-muted);
+  }
+
+  .tldr .tldr-group::before {
+    content: '# ';
+  }
+
+  .prose .tldr ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .prose .tldr li {
+    display: grid;
+    grid-template-columns: 1.75rem 1fr;
+    margin: 0.15em 0;
+  }
+
+  .tldr li span {
+    color: var(--color-terminal-accent);
+    font-weight: 600;
+  }
+
+  .prose .tldr a {
+    color: var(--color-terminal-fg);
+    text-decoration: none;
+  }
+
+  .prose .tldr a:hover {
+    color: var(--color-terminal-accent);
+    text-decoration: underline;
+  }
+
+  /* What the user gets: a passing check that closes each rule. */
+  .prose .callout-gets {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 0.75em;
+    margin: 1.25em 0 2.25em;
+    padding: 0.7em 1em;
+    border-radius: 0.375rem;
+    background-color: var(--color-terminal-ins-bg);
+  }
+
+  .prose .callout-gets::before {
+    content: '✓' / '';
+    color: var(--color-terminal-accent);
+    font-weight: 700;
+  }
+
+  .prose .callout-gets > * {
+    grid-column: 2;
+  }
+
+  .prose .callout-gets > :last-child {
+    margin-bottom: 0;
+  }
+
+  .gets-label {
+    color: var(--color-terminal-accent);
+    font-weight: 600;
+  }
+
+  /* Diff blocks (layouts/_markup/render-codeblock-diff.html). */
+  /* Each line takes over the side padding, so a tint spans the whole scroll. */
+  .article-content :is(pre.diff, .guess pre) code {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .diff .ln,
+  .guess .ln {
+    display: block;
+    padding: 0 1rem;
+
+    @variant max-sm {
+      padding: 0 0.75rem;
+    }
+  }
+
+  .diff .ln::before {
+    display: inline-block;
+    width: 2ch;
+    content: '';
+    font-weight: 700;
+  }
+
+  .diff .del {
+    background-color: var(--color-terminal-del-bg);
+  }
+
+  .diff .del::before {
+    content: '-';
+    color: var(--color-terminal-removed);
+  }
+
+  .diff .ins {
+    background-color: var(--color-terminal-ins-bg);
+  }
+
+  .diff .ins::before {
+    content: '+';
+    color: var(--color-terminal-accent);
+  }
+
+  /* Guess the outputs (_shortcodes/guess.html): results under a "?", the note
+     in a 0fr row, so revealing resizes nothing. */
+  .guess {
+    margin: 1.5em 0;
+  }
+
+  .prose .guess pre {
+    margin: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .guess .ln {
+    transition: background-color 250ms ease;
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  .guess .c {
+    color: var(--color-terminal-muted);
+  }
+
+  .guess .ans {
+    position: relative;
+    transition:
+      color 250ms ease,
+      visibility 250ms;
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  .guess .ans::before {
+    content: '?' / '';
+    position: absolute;
+    left: 0;
+    visibility: visible;
+    color: var(--color-terminal-accent);
+    font-weight: 700;
+    transition: opacity 250ms ease;
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  /* Hidden, not only transparent: a screen reader would read the answers out,
+     and forced colors override `transparent`. The "?" stays visible. The
+     visibility transition keeps the colour fade both ways. */
+  .guess:not(:has(.guess-reveal[open])) .ans {
+    visibility: hidden;
+    color: transparent;
+  }
+
+  .guess:has(.guess-reveal[open]) .ans::before {
+    opacity: 0;
+  }
+
+  .guess:has(.guess-reveal[open]) .guess-hl {
+    background-color: var(--color-terminal-mark);
+  }
+
+  .guess-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--color-terminal-border);
+    border-top: 0;
+    border-radius: 0 0 0.5rem 0.5rem;
+    background-color: var(--color-terminal-bg-secondary);
+    font-size: 0.8125rem;
+    color: var(--color-terminal-muted);
+  }
+
+  /* The bar is the <summary>. "Show" and "Hide" are the same width in mono. */
+  .guess-bar {
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-terminal-accent);
+      outline-offset: -2px;
+    }
+  }
+
+  .guess-cta {
+    color: var(--color-terminal-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .guess-hide,
+  .guess-reveal[open] .guess-show {
+    display: none;
+  }
+
+  .guess-reveal[open] .guess-hide {
+    display: inline;
+  }
+
+  /* Slides open like .toc details. */
+  .guess-reveal::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition:
+      grid-template-rows 300ms ease,
+      content-visibility 300ms allow-discrete;
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  .guess-reveal[open]::details-content {
+    grid-template-rows: 1fr;
+  }
+
+  .guess-note-clip {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .guess-note {
+    padding-top: 0.9em;
+  }
+
+  .guess-note > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* Checklist (_shortcodes/checklist.html). The bar holds its space until the
+     script shows it. */
+  .prose .checklist ol {
+    padding-left: 2.25em;
+  }
+
+  .checklist li::marker {
+    color: var(--color-terminal-muted);
+  }
+
+  .checklist label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 0.6em;
+    align-items: baseline;
+    cursor: pointer;
+  }
+
+  .checklist input {
+    margin: 0;
+    accent-color: var(--color-terminal-accent);
+  }
+
+  .checklist input + span {
+    transition: color 200ms ease;
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  .checklist input:checked + span {
+    color: var(--color-terminal-muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--color-terminal-border);
+  }
+
+  .checklist-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--color-terminal-border);
+    font-size: 0.8125rem;
+    color: var(--color-terminal-muted);
+    visibility: hidden;
+  }
+
+  .checklist.is-ready .checklist-bar {
+    visibility: visible;
+  }
+
+  /* Fits "14 of 14", so a tick never moves the text after it. */
+  .checklist-bar [data-count] {
+    display: inline-block;
+    min-width: 8ch;
+    text-align: end;
+  }
+
+  .checklist-bar button {
+    min-width: 18ch;
+    padding: 0.2rem 0.7rem;
+    border: 1px solid var(--color-terminal-border);
+    border-radius: 0.375rem;
+    background-color: var(--color-terminal-bg);
+    color: var(--color-terminal-fg);
+    cursor: pointer;
+  }
+
+  .checklist-bar button:hover {
+    border-color: var(--color-terminal-accent);
+    color: var(--color-terminal-accent);
+  }
+
+  /* Widgets (_shortcodes/widget.html). Receipts stay light in both themes,
+     like the post's figures. */
+  .prose figure.widget {
+    margin: 1.75em 0;
+  }
+
+  .widget-head {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--color-terminal-border);
+    border-radius: 0.5rem 0.5rem 0 0;
+    background-color: var(--color-terminal-bg-secondary);
+    font-size: 0.8125rem;
+    color: var(--color-terminal-muted);
+  }
+
+  .widget-body {
+    padding: 1rem;
+    border: 1px solid var(--color-terminal-border);
+    border-top: 0;
+    border-radius: 0 0 0.5rem 0.5rem;
+  }
+
+  .widget-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .widget input[type='text'] {
+    width: 8rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--color-terminal-border);
+    border-radius: 0.375rem;
+    background-color: var(--color-terminal-bg);
+    color: var(--color-terminal-fg);
+    font: inherit;
+  }
+
+  .widget input[aria-invalid='true'] {
+    border-color: var(--color-terminal-removed);
+  }
+
+  .widget-unit {
+    margin-right: 0.35rem;
+    color: var(--color-terminal-muted);
+  }
+
+  /* Reserved, so a message moves nothing. */
+  .prose .widget-error {
+    min-height: 1lh;
+    margin: -0.5rem 0 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--color-terminal-removed);
+  }
+
+  .widget-body:has([aria-invalid='true']) .widget-cols {
+    opacity: 0.5;
+  }
+
+  .widget input[type='range'] {
+    vertical-align: middle;
+    accent-color: var(--color-terminal-accent);
+  }
+
+  .widget output {
+    display: inline-block;
+    min-width: 1ch;
+    font-weight: 600;
+  }
+
+  .widget-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+
+    @variant max-sm {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .prose .widget-col-title {
+    margin: 0 0 0.4rem;
+    font-size: 0.8125rem;
+    color: var(--color-terminal-muted);
+  }
+
+  .receipt {
+    padding: 0.8rem 1rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #1a1a1a;
+    font-family: var(--font-reading);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .receipt-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.2rem 0;
+  }
+
+  .receipt-row.dim {
+    opacity: 0.45;
+  }
+
+  .receipt-total {
+    margin-top: 0.35rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid #d1d5db;
+    font-weight: 600;
+  }
+
+  .receipt .off {
+    color: #b42318;
+  }
+
+  .receipt .on {
+    color: #166534;
+  }
+
+  /* Reading rail (_partials/reading-rail.html): beside the 48rem column from
+     82rem up. The progress line is a scroll timeline; without one, no line. */
+  .reading-progress {
+    display: none;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .reading-progress {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 50;
+      width: 100%;
+      height: 2px;
+      background-color: var(--color-terminal-accent);
+      transform-origin: 0 50%;
+      pointer-events: none;
+      animation: reading-progress linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+
+  @keyframes reading-progress {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .rail {
+    display: none;
+  }
+
+  @media (min-width: 82rem) {
+    .rail {
+      display: block;
+      position: fixed;
+      top: 6rem;
+      left: calc(50% + 24rem + 1.5rem);
+      width: 14rem;
+      max-height: calc(100vh - 8rem);
+      overflow-y: auto;
+      font-size: 0.75rem;
+      line-height: 1.4;
+    }
+
+    .rail ol {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      border-left: 1px solid var(--color-terminal-border);
+    }
+
+    .rail a {
+      display: block;
+      padding: 0.2rem 0 0.2rem 0.75rem;
+      margin-left: -1px;
+      border-left: 2px solid transparent;
+      color: var(--color-terminal-muted);
+      text-decoration: none;
+      transition:
+        color 200ms ease,
+        border-color 200ms ease;
+
+      @variant motion-reduce {
+        transition: none;
+      }
+    }
+
+    .rail a:hover {
+      color: var(--color-terminal-fg);
+    }
+
+    .rail a[aria-current] {
+      color: var(--color-terminal-fg);
+      border-left-color: var(--color-terminal-accent);
+    }
+
+    /* Forced colors make both borders LinkText; system colours survive. */
+    @variant forced-colors {
+      .rail a {
+        border-left-color: Canvas;
+      }
+
+      .rail a[aria-current] {
+        border-left-color: Highlight;
+      }
+    }
+
+    /* A part link only beside rules: on a post without, every h2 is one. */
+    .rail-part,
+    .rail:has(.rail-part) .rail-part-link {
+      padding-top: 0.75rem;
+      font-weight: 600;
+      color: var(--color-terminal-fg);
+    }
+
+    .rail-part {
+      padding-left: 0.75rem;
+      padding-bottom: 0.25rem;
+    }
+  }
+
+  /* `body: proportional`: the post's paragraphs, lists, tables and component
+     prose in the system sans; headings, code and chrome stay mono. */
+  .body-proportional .article-content > :is(p:not(h3:has(> .rule-num) + p), ul, ol, table),
+  .body-proportional .callout-gets p,
+  .body-proportional .guess-note,
+  .body-proportional .checklist li,
+  .body-proportional .article-content figcaption {
+    font-family: var(--font-reading);
+  }
+
+  .body-proportional .article-content > :is(p:not(h3:has(> .rule-num) + p), ul, ol),
+  .body-proportional .callout-gets p,
+  .body-proportional .guess-note p,
+  .body-proportional .checklist li {
+    font-size: 1.0625rem;
+    line-height: 1.65;
+
+    @variant max-sm {
+      font-size: 1rem;
+    }
+  }
 }
 
 /* =============================================================================
@@ -1608,7 +2374,9 @@
   }
 
   .theme-toggle,
-  .terminal-cursor {
+  .terminal-cursor,
+  .reading-progress,
+  .rail {
     display: none;
   }
 

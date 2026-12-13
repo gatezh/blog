@@ -1,0 +1,2 @@
+{{- /* As the Markdown variant. */ -}}
+{{- printf "\n%s\n" (replaceRE "(?s)^(.*\n```)\n(\\S)" "$1\n\n$2" (strings.TrimSpace .Inner)) -}}

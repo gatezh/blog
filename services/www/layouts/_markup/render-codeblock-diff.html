@@ -1,0 +1,12 @@
+{{- /* A ```diff block in unified diff form: column 0 is the sign ("-", "+" or a
+       space for context), the rest is the code. CSS draws the sign
+       (.diff .del::before), so copying copies only the code. */ -}}
+<pre class="diff"><code>
+		{{- range split (strings.TrimRight "\n" .Inner) "\n" }}
+			{{- $sign := substr . 0 1 }}
+			{{- $kind := cond (eq $sign "-") "del" (cond (eq $sign "+") "ins" "ctx") -}}
+			<span class="ln {{ $kind }}">{{ substr . 1 }}</span>
+		{{- end -}}
+	</code>
+	{{- /* No whitespace between the tags: it would show inside <pre>. */ -}}
+</pre>

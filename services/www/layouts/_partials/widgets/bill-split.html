@@ -1,0 +1,39 @@
+{{- /* Bill-split widget, rendered at the post's example ($100.00 for 3) until
+       js/widgets/bill-split.ts takes over. Two rows and a total per side at
+       every setting, so the height never changes. */ -}}
+<div class="widget-head">Try it: split a bill</div>
+<div class="widget-body" data-widget="bill-split">
+	<div class="widget-inputs">
+		{{- /* Unit outside the field (rule 13). */}}
+		<label>Total <span class="widget-unit">$</span><input type="text" name="total" inputmode="decimal" value="100.00" autocomplete="off" aria-describedby="bill-split-error"></label>
+		<label>People <input type="range" name="people" min="2" max="9" value="3"> <output name="n">3</output></label>
+	</div>
+	{{- /* What's wrong with the total (rule 12); its line is reserved. */}}
+	<p class="widget-error" id="bill-split-error" aria-live="polite"></p>
+	<div class="widget-cols">
+		<div>
+			<p class="widget-col-title">Round each share</p>
+			<div class="receipt">
+				<div data-out="naive">
+					<div class="receipt-row"><span>Exact share</span><span>$33.3333…</span></div>
+					<div class="receipt-row"><span>Each of 3 pays</span><span>$33.33</span></div>
+				</div>
+				<div class="receipt-row receipt-total" data-out="naive-sum" aria-live="polite"><span>Collected</span><span class="off">$99.99 (−1¢)</span></div>
+			</div>
+		</div>
+		<div>
+			<p class="widget-col-title">Hand out the leftover cents</p>
+			<div class="receipt">
+				<div data-out="fair">
+					<div class="receipt-row"><span>1 person pays</span><span>$33.34</span></div>
+					<div class="receipt-row"><span>2 people pay</span><span>$33.33</span></div>
+				</div>
+				<div class="receipt-row receipt-total" data-out="fair-sum" aria-live="polite"><span>Collected</span><span class="on">$100.00</span></div>
+			</div>
+		</div>
+	</div>
+</div>
+{{- /* A module runs once per page however many tags name it (js.html). */}}
+{{- with partial "js.html" "js/widgets/bill-split.ts" }}
+	<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end }}

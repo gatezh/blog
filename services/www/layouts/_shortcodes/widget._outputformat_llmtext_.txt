@@ -1,0 +1,2 @@
+{{- /* llms-full.txt: the figure's caption, or else its alt text. */ -}}
+{{- with (.Get "caption" | default (.Get "alt")) }}{{ printf "\n*%s*\n" . }}{{ end -}}

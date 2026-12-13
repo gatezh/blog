@@ -1,0 +1,2 @@
+{{- /* llms-full.txt: the checklist as written. */ -}}
+{{- printf "\n%s\n" (strings.TrimSpace .Inner) -}}

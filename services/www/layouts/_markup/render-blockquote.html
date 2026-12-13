@@ -1,14 +1,25 @@
-{{- /* Blockquotes, and Markdown alerts as callouts. An alert is a blockquote whose
-       first line is `[!type]`, optionally followed by a title (Hugo's extended
-       alert syntax): `> [!gets] What the user gets` renders a callout titled
-       "What the user gets". Styled by .callout in the theme's main.css. Any other
-       blockquote renders as Hugo's own does. */ -}}
+{{- /* Markdown alerts as callouts (`> [!note] Title`, styled by .callout);
+       other blockquotes as usual. `[!gets]` reads as a passing check: its
+       label runs into the first paragraph, written lowercase for that. */ -}}
 {{- if eq .Type "alert" }}
+	{{- /* .AlertTitle is rendered HTML already: no escaping. */}}
 	{{- $title := .AlertTitle | default (.AlertType | title) }}
-	<div class="callout callout-{{ .AlertType }}" role="note">
-		<p class="callout-title">{{ $title }}</p>
-		{{ .Text }}
-	</div>
+	{{- if eq .AlertType "gets" }}
+		{{- /* A literal replace: replaceRE would read a "$5" in the title as a group. */}}
+		{{- $body := strings.TrimSpace (string .Text) }}
+		{{- if not (hasPrefix $body "<p>") }}
+			{{- errorf "[!gets] in %s: the sentence must come first, as a paragraph" .Page.RelPermalink }}
+		{{- end }}
+		{{- $label := printf `<p><span class="gets-label">%s:</span> ` $title }}
+		<div class="callout-gets" role="note">
+			{{ replace $body "<p>" $label 1 | safeHTML }}
+		</div>
+	{{- else }}
+		<div class="callout callout-{{ .AlertType }}" role="note">
+			<p class="callout-title">{{ $title }}</p>
+			{{ .Text }}
+		</div>
+	{{- end }}
 {{- else }}
 	<blockquote {{- range $k, $v := .Attributes }} {{ $k }}="{{ $v }}"{{ end }}>
 		{{ .Text }}

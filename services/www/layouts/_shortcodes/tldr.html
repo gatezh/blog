@@ -1,0 +1,41 @@
+{{/* The post's rules up front, as `tldr` output, built from its headings
+   (rule-groups.html) so it can't drift. Replaces the plain contents (page.html).
+
+Usage: {{< tldr >}} after the introduction.
+*/}}
+{{- $groups := slice }}
+{{- $count := 0 }}
+{{- range partialCached "rule-groups.html" .Page .Page.Path }}
+	{{- if .items }}
+		{{- $groups = $groups | append . }}
+		{{- $count = add $count (len .items) }}
+	{{- end }}
+{{- end }}
+{{- with $groups }}
+	<nav class="tldr terminal-window" aria-label="The rules in this post">
+		<div class="terminal-window-header" aria-hidden="true">
+			<span class="terminal-window-dot red"></span>
+			<span class="terminal-window-dot yellow"></span>
+			<span class="terminal-window-dot green"></span>
+			<span class="terminal-window-title">{{ $count }} rules</span>
+		</div>
+		<div class="terminal-window-content">
+			<div aria-hidden="true">
+				<span class="terminal-prompt"></span>
+				<span class="terminal-command">tldr {{ $.Page.File.ContentBaseName }}</span>
+			</div>
+			<div class="tldr-out">
+				{{- range . }}
+					<div>
+						<p class="tldr-group">{{ .title }}</p>
+						<ol>
+							{{- range .items }}
+								<li><span>{{ .num }}</span><a href="#{{ .id }}">{{ .text }}</a></li>
+							{{- end }}
+						</ol>
+					</div>
+				{{- end }}
+			</div>
+		</div>
+	</nav>
+{{- end }}

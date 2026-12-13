@@ -63,6 +63,10 @@ All ADRs should follow the standard template provided in [`adr-template.md`](./a
 | [004](./adr-004-csp-in-worker.md)                           | Content Security Policy in the www Worker          | Superseded | 2026-10-02 |
 | [005](./adr-005-static-headers-no-worker-code.md)           | Static `_headers` and no Worker code for www       | Accepted   | 2026-10-10 |
 
+## Guides
+
+- [Writing reader-friendly posts](./writing-posts.md): the rules for structuring a post, and the components (`tldr`, `guess`, `widget`, `checklist`, diff blocks) that carry them.
+
 ## Resources
 
 - [ADR GitHub Organization](https://adr.github.io/)

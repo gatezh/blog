@@ -1,11 +1,8 @@
 <!doctype html>
 <!--
-  The figures for the "Money on Screen" post, as one page. Every name and figure is made up.
-  render.py captures each <figure data-fig> at two widths: 736 CSS px (the blog's text column)
-  and 358 (an iPhone's), where the pairs stack. Serve the repository root, so the blog's own
-  font loads from services/www/static/fonts:
-
-    python3 -m http.server 8765    then open /services/www/figures/money-on-screen/demo.html
+  The figures for the "Money on Screen" post; every name and figure is made up. render.ts
+  captures each <figure data-fig> at 736 and 358 CSS px. To view it, open this file in a
+  browser; the blog's font loads from services/www/static/fonts by a relative path.
 -->
 <html lang="en">
   <head>
@@ -15,7 +12,7 @@
     <style>
       @font-face {
         font-family: "JetBrains Mono";
-        src: url("/services/www/static/fonts/jetbrains-mono-latin.woff2") format("woff2");
+        src: url("../../static/fonts/jetbrains-mono-latin.woff2") format("woff2");
         font-weight: 400 700;
       }
       /* The blog's light palette (themes/terminal/assets/css/main.css), plus the
@@ -125,9 +122,26 @@
         color: inherit;
         vertical-align: baseline !important;
       }
-      .prop {
+      /* The digits figure keeps one font, the system's, and changes only its digits. */
+      .prop,
+      .tab {
         font-family: var(--sans);
         font-variant-numeric: proportional-nums;
+      }
+      .tab {
+        font-variant-numeric: tabular-nums;
+      }
+      /* A column's unit sits in its header, after the name. */
+      th .unit {
+        font-weight: 400;
+        margin-left: 3px;
+      }
+      .labour td input {
+        width: 52px;
+      }
+      .labour td .hint {
+        margin-top: 2px;
+        white-space: nowrap;
       }
       /* A line through the first row's decimal point: tabular points sit on it,
          proportional ones wander off it. */
@@ -320,16 +334,10 @@
     </style>
   </head>
   <body>
-    <!-- 1. The same transactions in tabular and proportional digits. -->
+    <!-- 1. The same transactions in proportional, then tabular digits. Heavy on 1s and 8s,
+         the narrowest and widest digits, so 1,111.11 comes out shorter than 888.88. -->
     <figure data-fig="tabular-digits">
       <div class="pair">
-        <div class="panel">
-          <div class="tag-row"><span class="tag">tabular digits</span></div>
-          <div class="card">
-            <h2>November</h2>
-            <table class="tx" data-digits="fig"></table>
-          </div>
-        </div>
         <div class="panel">
           <div class="tag-row"><span class="tag">proportional digits</span></div>
           <div class="card">
@@ -337,19 +345,26 @@
             <table class="tx" data-digits="prop"></table>
           </div>
         </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">tabular digits</span></div>
+          <div class="card">
+            <h2>November</h2>
+            <table class="tx" data-digits="tab"></table>
+          </div>
+        </div>
       </div>
     </figure>
 
-    <!-- 2. A balance with the cents stepping back, and with plain cents. -->
+    <!-- 2. A balance with plain cents, then with the cents stepping back. -->
     <figure data-fig="cents-step-back">
       <div class="pair">
         <div class="panel">
-          <div class="tag-row"><span class="tag">cents step back</span></div>
-          <div class="card balance"></div>
-        </div>
-        <div class="panel">
           <div class="tag-row"><span class="tag">plain cents</span></div>
           <div class="card balance plain"></div>
+        </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">cents step back</span></div>
+          <div class="card balance"></div>
         </div>
       </div>
     </figure>
@@ -454,6 +469,79 @@
       </div>
     </figure>
 
+    <!-- 11. Overtime: a bare "Overtime" column gets 1.5 from one person and 50 from another;
+         "OT +%" says what to type, and the line under the field shows what it did. -->
+    <figure data-fig="unit-label">
+      <div class="pair">
+        <div class="panel">
+          <div class="tag-row"><span class="tag">no unit</span></div>
+          <div class="card labour">
+            <h2>Labour</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Role</th>
+                  <th class="num">Hours</th>
+                  <th class="num">Rate</th>
+                  <th class="num">Overtime</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Carpenter</td>
+                  <td class="num"><input class="fig" value="40" /></td>
+                  <td class="num"><input class="fig" value="85.00" /></td>
+                  <td class="num"><input class="fig" value="1.5" /></td>
+                </tr>
+                <tr>
+                  <td>Electrician</td>
+                  <td class="num"><input class="fig" value="40" /></td>
+                  <td class="num"><input class="fig" value="96.00" /></td>
+                  <td class="num"><input class="fig" value="50" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">unit in the label</span></div>
+          <div class="card labour">
+            <h2>Labour</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Role</th>
+                  <th class="num">Hours</th>
+                  <th class="num">Rate<span class="unit">$/h</span></th>
+                  <th class="num">OT<span class="unit">+%</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Carpenter</td>
+                  <td class="num"><input class="fig" value="40" /></td>
+                  <td class="num"><input class="fig" value="85.00" /></td>
+                  <td class="num">
+                    <input class="fig" value="50" />
+                    <div class="hint fig">= 127.50/h</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Electrician</td>
+                  <td class="num"><input class="fig" value="40" /></td>
+                  <td class="num"><input class="fig" value="96.00" /></td>
+                  <td class="num">
+                    <input class="fig" value="50" />
+                    <div class="hint fig">= 144.00/h</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </figure>
+
     <!-- 10. A money field in focus, for the clip. -->
     <figure class="single" data-fig="focused-amount">
       <div class="tag-row"><span class="tag" data-action></span></div>
@@ -500,13 +588,13 @@
 
       // 1. Transactions
       const TX = [
-        ["Nov 3", "Coffee roasters", -1240],
-        ["Nov 4", "Rent", -115000],
-        ["Nov 6", "Electricity", -11118],
-        ["Nov 9", "Hardware store", -123375],
-        ["Nov 12", "Parking", -2150],
-        ["Nov 15", "Car insurance", -178110],
-        ["Nov 18", "Refund, bookshop", 30100],
+        ["Nov 1", "Transfer to savings", -111111],
+        ["Nov 3", "Car repair", -88888],
+        ["Nov 8", "Payroll", 181811],
+        ["Nov 11", "Parking", -1111],
+        ["Nov 14", "Groceries", -18818],
+        ["Nov 18", "Electricity", -8118],
+        ["Nov 21", "Refund, bookshop", 1881],
       ];
       for (const t of document.querySelectorAll("table.tx")) {
         const cls = t.dataset.digits;
@@ -519,10 +607,10 @@
       // 2. Balance
       for (const b of document.querySelectorAll(".balance")) {
         b.innerHTML = `<div class="label">Available balance</div>
-          <div class="big fig">${html(1248052)}</div>
-          <div class="row"><span>Pending</span><span class="fig">${html(-21430)}</span></div>
-          <div class="row"><span>Interest this month</span><span class="fig">${html(1807, { sign: true })}</span></div>
-          <div class="row"><span>Savings goal</span><span class="fig">${html(300000)}</span></div>`;
+          <div class="big fig">${html(31498733)}</div>
+          <div class="row"><span>Pending</span><span class="fig">${html(-214018)}</span></div>
+          <div class="row"><span>Interest this month</span><span class="fig">${html(104257, { sign: true })}</span></div>
+          <div class="row"><span>Savings goal</span><span class="fig">${html(35000000)}</span></div>`;
       }
 
       // 3. Split

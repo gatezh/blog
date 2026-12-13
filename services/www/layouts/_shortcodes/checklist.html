@@ -1,0 +1,29 @@
+{{/* A post's closing checklist: tick what your app already does, copy it as
+   Markdown. The inner Markdown is text and numbered lists. The checkboxes are
+   rendered here, so nothing moves when js/checklist.ts loads; the bar keeps
+   its space until the script turns it on.
+
+Usage:
+{{< checklist >}}
+1. Store amounts as integers …
+{{< /checklist >}}
+*/}}
+{{- $html := .Page.RenderString (dict "display" "block") .Inner }}
+{{- /* A loose list wraps each item in <p>, which a <label> can't hold. */}}
+{{- if findRE `<li>\s*<p>` $html 1 }}
+	{{- errorf "checklist in %s: one paragraph per item, no blank lines between them" .Page.RelPermalink }}
+{{- end }}
+{{- $count := len (findRE `<li>` $html) }}
+{{- $html = replaceRE `<li>` `<li><label><input type="checkbox"><span>` $html }}
+{{- $html = replaceRE `</li>` `</span></label></li>` $html -}}
+<div class="checklist" data-checklist="{{ .Page.RelPermalink }}">
+	{{ $html | safeHTML }}
+	<div class="checklist-bar">
+		<span><span data-count>0 of {{ $count }}</span> done in your app. The ticks stay in this browser.</span>
+		<button type="button" data-copy>Copy as Markdown</button>
+	</div>
+</div>
+{{- /* A module runs once per page however many tags name it (js.html). */}}
+{{- with partial "js.html" "js/checklist.ts" }}
+	<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end }}
