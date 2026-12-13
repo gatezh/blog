@@ -28,9 +28,13 @@
 
 {{/* Page title */}}
 {{- /* The home page carries the role (params.homeTitle); every other page is
-       "Page | Serge Gatezh". og:site_name stays the bare name. */}}
-{{- $title := .Title }}
-{{- if .IsHome }}{{ $title = site.Params.homeTitle | default site.Title }}{{ end }}
+       "Page | Serge Gatezh". og:site_name stays the bare name. A page whose
+       headline is too long for a search result (Google cuts at about 60
+       characters) sets a shorter `seoTitle:`; og:title and the Article
+       headline keep the full one. */}}
+{{- $headline := .Title }}
+{{- if .IsHome }}{{ $headline = site.Params.homeTitle | default site.Title }}{{ end }}
+{{- $title := .Params.seoTitle | default $headline }}
 <title>{{ if .IsHome }}{{ $title }}{{ else }}{{ $title }} | {{ site.Title }}{{ end }}</title>
 
 {{/* Author */}}
@@ -52,7 +56,7 @@
 {{ with $keywords }}<meta name="keywords" content="{{ if reflect.IsSlice . }}{{ delimit . ", " }}{{ else }}{{ . }}{{ end }}">{{ end }}
 
 {{/* Open Graph */}}
-<meta property="og:title" content="{{ $title }}">
+<meta property="og:title" content="{{ $headline }}">
 <meta property="og:type" content="{{ if and .IsPage (eq .Section "posts") }}article{{ else }}website{{ end }}">
 <meta property="og:url" content="{{ .Permalink }}">
 <meta property="og:locale" content="en_US">
@@ -80,7 +84,7 @@
 
 {{/* Twitter Card */}}
 <meta name="twitter:card" content="{{ if $share }}summary_large_image{{ else }}summary{{ end }}">
-<meta name="twitter:title" content="{{ $title }}">
+<meta name="twitter:title" content="{{ $headline }}">
 {{ with $description }}<meta name="twitter:description" content="{{ . }}">{{ end }}
 {{- with $share }}
 	<meta name="twitter:image" content="{{ .url }}">
@@ -99,8 +103,9 @@
      posts they are thin near-duplicates of /posts/ that only dilute crawl
      budget. The 404 page is noindex because Cloudflare serves its body for
      every missing URL. `follow` in both cases so link equity still reaches
-     the posts. */}}
-{{- $robots := "index, follow" }}
+     the posts. max-image-preview:large lets Search and Discover show a page's
+     share image at full width; without it Discover shows only a thumbnail. */}}
+{{- $robots := "index, follow, max-image-preview:large" }}
 {{- if in (slice "taxonomy" "term" "404") .Kind }}{{ $robots = "noindex, follow" }}{{ end }}
 {{- with .Params.robots }}{{ $robots = . }}{{ end }}
 <meta name="robots" content="{{ $robots }}">

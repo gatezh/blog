@@ -12,6 +12,11 @@
     page title stands in. `own` is true for this case only.
   - site.Params.images, a path under assets/, described by site.Params.imageAlt.
 
+  A page's own image is fitted into 1200 × 630, the 1.91:1 card every platform
+  crops to, and the rest filled with the light page colour its figure was
+  drawn on (--color-terminal-bg in main.css): a cropped figure loses its top
+  and bottom, often the point of it. The site-wide card is drawn at that size.
+
   Images are fingerprinted, so a changed image is a new URL and platforms that
   cache previews by URL pick it up. The URL is absolute (.Permalink), which the
   Open Graph protocol requires. A path that resolves to nothing fails the build
@@ -28,7 +33,15 @@
 {{- $result := false -}}
 {{- with $src -}}
 	{{- with $.Resources.Get . | default (resources.Get .) -}}
-		{{- with . | fingerprint -}}
+		{{- $img := . -}}
+		{{- if and $own (or (ne .Width 1200) (ne .Height 630)) -}}
+			{{- $fit := .Process "fit 1200x630" -}}
+			{{- $left := div (sub 1200 $fit.Width) 2 -}}
+			{{- $top := div (sub 630 $fit.Height) 2 -}}
+			{{- $pad := images.Padding $top (sub 1200 $fit.Width $left) (sub 630 $fit.Height $top) $left "#f5f5f0" -}}
+			{{- $img = $fit | images.Filter $pad -}}
+		{{- end -}}
+		{{- with $img | fingerprint -}}
 			{{- $result = dict "url" .Permalink "width" .Width "height" .Height "alt" $alt "own" $own -}}
 		{{- end -}}
 	{{- else -}}

@@ -42,7 +42,11 @@ test.describe("robots meta", () => {
   for (const path of INDEXABLE_PAGES) {
     test(`${path} is indexable`, async ({ page }) => {
       await page.goto(path);
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
+      // Large image previews: Discover shows only a thumbnail without them.
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+        "content",
+        "index, follow, max-image-preview:large",
+      );
     });
   }
 
@@ -246,6 +250,42 @@ test.describe("link previews", () => {
     const article = blocks.map((b) => JSON.parse(b)).find((b) => b["@type"] === "Article");
     expect(article).toBeTruthy();
     expect(article.image).toBeUndefined();
+  });
+
+  test("a post's own image is fitted into the 1200 × 630 card, uncropped", async ({
+    page,
+    request,
+  }) => {
+    // Money on Screen's figure is 1472 × 1198; platforms crop to 1.91:1.
+    await page.goto("/posts/money-on-screen/");
+    const image = await page.locator('meta[property="og:image"]').getAttribute("content");
+    expect(image).toMatch(/\/posts\/money-on-screen\/images\/changed-figures_hu_[\w.]+\.png$/);
+    await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute(
+      "content",
+      "1200",
+    );
+    await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute(
+      "content",
+      "630",
+    );
+    const res = await request.get(new URL(image as string).pathname);
+    expect(pngSize(await res.body())).toEqual({ width: 1200, height: 630 });
+
+    const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const article = blocks.map((b) => JSON.parse(b)).find((b) => b["@type"] === "Article");
+    expect(article.image.url).toBe(image);
+  });
+
+  test("a short seoTitle replaces only the search result's title", async ({ page }) => {
+    await page.goto("/posts/money-on-screen/");
+    await expect(page).toHaveTitle(
+      "Money on Screen: How to Store, Round and Display Amounts | Serge Gatezh",
+    );
+    // Link previews have room for the full headline.
+    const headline = "Money on Screen: How a Finance App Earns Trust One Cent at a Time";
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", headline);
+    await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute("content", headline);
+    await expect(page.locator("h1")).toHaveText(headline);
   });
 
   test("a post with updated front matter shows when it was updated", async ({ page }) => {
