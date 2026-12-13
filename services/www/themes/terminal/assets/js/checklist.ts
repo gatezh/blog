@@ -53,7 +53,7 @@ for (const list of document.querySelectorAll<HTMLElement>(".checklist[data-check
       const markdown = [...list.children]
         .flatMap((el) => {
           if (el.matches("p")) return [itemText(el)];
-          if (!el.matches("ol, ul")) return [];
+          if (!el.matches("ol")) return [];
           return items
             .filter(({ box }) => el.contains(box))
             .map(({ box, n, text }) => `- [${box.checked ? "x" : " "}] ${n} ${text}`)

@@ -181,6 +181,10 @@ test.describe("Reader-friendly post", () => {
     // Safari draws an outside marker against the text inside the label's grid,
     // under the box; Chromium doesn't, so only the markup can pin this.
     await expect(list.locator("li").first()).toHaveCSS("list-style-type", "none");
+    // Safari drops list semantics once list-style is none. Playwright reports
+    // the role whatever the CSS, so pin the attribute itself.
+    for (const ol of await list.locator("ol").all())
+      await expect(ol).toHaveAttribute("role", "list");
     await expect(list.locator(".checklist-n")).toHaveText(
       Array.from({ length: 14 }, (_, i) => `${i + 1}.`),
     );
