@@ -111,7 +111,9 @@ script.
 
 Raw HTML stays off in Markdown (`unsafe: false`), so every component is a
 shortcode or a render hook, and rule headings and part openers are read from
-their text: no Markdown attributes, so nothing needs stripping from the copies. A new widget is a partial
+their text: no Markdown attributes, so nothing needs stripping from the copies.
+They are read only on a post with a `tldr`, so another post's numbered steps
+stay plain headings. A new widget is a partial
 and a script; its partial renders the starting state on the server, so the page
 reads correctly before the script runs, and its rows never change in number.
 
