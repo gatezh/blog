@@ -50,7 +50,17 @@ for (const list of document.querySelectorAll<HTMLElement>(".checklist[data-check
     };
     list.classList.add("is-ready");
     copy.addEventListener("click", () => {
-      const markdown = items.map(({ box, n, text }) => `- [${box.checked ? "x" : " "}] ${n}. ${text}`).join("\n");
+      // In page order, so group labels stay above their items.
+      const markdown = [...list.children]
+        .flatMap((el) => {
+          if (el.matches("p")) return [itemText(el)];
+          if (!el.matches("ol, ul")) return [];
+          return items
+            .filter(({ box }) => el.contains(box))
+            .map(({ box, n, text }) => `- [${box.checked ? "x" : " "}] ${n}. ${text}`)
+            .join("\n");
+        })
+        .join("\n\n");
       navigator.clipboard.writeText(markdown).then(
         () => show("Copied"),
         () => show("Copy failed"),

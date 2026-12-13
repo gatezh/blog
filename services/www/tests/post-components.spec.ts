@@ -153,7 +153,8 @@ test.describe("Reader-friendly post", () => {
 
     await list.getByRole("button", { name: "Copy as Markdown" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toContain("- [x] 1. Store amounts as integers");
+    expect(copied).toMatch(/^Behind the screen:\n\n- \[x\] 1\. Store amounts as integers/);
+    expect(copied).toContain("\n\nOn the screen:\n\n- [x] 6.");
     expect(copied).toContain(
       "- [ ] 2. Parse typed amounts as decimal strings, and multiply in `BigInt`",
     );
