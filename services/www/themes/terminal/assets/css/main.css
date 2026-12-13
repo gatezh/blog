@@ -1899,31 +1899,27 @@
 
   .guess .ans {
     position: relative;
-    transition: color 250ms ease;
+    transition:
+      color 250ms ease,
+      visibility 250ms;
   }
 
   .guess .ans::before {
     content: '?' / '';
     position: absolute;
     left: 0;
+    visibility: visible;
     color: var(--color-terminal-accent);
     font-weight: 700;
     transition: opacity 250ms ease;
   }
 
+  /* Hidden, not only transparent: a screen reader would read the answers out,
+     and forced colors override `transparent`. The "?" stays visible. The
+     visibility transition keeps the colour fade both ways. */
   .guess:not(:has(.guess-toggle:checked)) .ans {
+    visibility: hidden;
     color: transparent;
-  }
-
-  /* Forced colors override `transparent`; hide the answers outright there. */
-  @media (forced-colors: active) {
-    .guess:not(:has(.guess-toggle:checked)) .ans {
-      visibility: hidden;
-    }
-
-    .guess .ans::before {
-      visibility: visible;
-    }
   }
 
   .guess:has(.guess-toggle:checked) .ans::before {

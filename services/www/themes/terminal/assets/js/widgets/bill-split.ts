@@ -4,7 +4,7 @@
 
 // "100.00" or "1,234.5" to cents, rounding half up on the first dropped digit.
 function parseCents(text: string): number | null {
-  const m = /^\s*\$?([\d,]+)(?:\.(\d*))?\s*$/.exec(text);
+  const m = /^\s*\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d*))?\s*$/.exec(text);
   if (!m) return null;
   const whole = Number(m[1].replaceAll(",", ""));
   const frac = (m[2] ?? "").padEnd(3, "0");
@@ -46,10 +46,13 @@ for (const widget of document.querySelectorAll<HTMLElement>("[data-widget=bill-s
     const bill = parseCents(total.value);
     total.setAttribute("aria-invalid", String(bill === null));
     if (bill === null) return;
+    // To 4 decimals in integers: cut, not rounded, with "…" only if more follows.
+    const tenThousandths = Math.floor((bill * 100) / n);
+    const whole = Math.floor(tenThousandths / 10000).toLocaleString("en-US");
     const exact =
       bill % n === 0
         ? money(bill / n)
-        : `$${(bill / n / 100).toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}…`;
+        : `$${whole}.${String(tenThousandths % 10000).padStart(4, "0")}${(bill * 100) % n ? "…" : ""}`;
     const naive = Math.round(bill / n);
     const base = Math.floor(bill / n);
     const left = bill - base * n;

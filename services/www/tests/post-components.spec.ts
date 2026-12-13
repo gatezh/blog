@@ -44,6 +44,8 @@ test.describe("Reader-friendly post", () => {
     // The results are in the page (for feeds and the Markdown copy), drawn invisible.
     await expect(answer).toHaveText("0.30000000000000004");
     await expect(answer).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    // Hidden, not just transparent, so a screen reader doesn't read it out.
+    await expect(answer).toBeHidden();
     const size = async () => {
       const box = await code.boundingBox();
       return { width: box?.width, height: box?.height };
@@ -54,6 +56,7 @@ test.describe("Reader-friendly post", () => {
     // One accessible name; the checked state says whether the results show.
     await expect(guess.getByRole("checkbox", { name: "Show the results" })).toBeChecked();
     await expect(answer).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    await expect(answer).toBeVisible();
     await expect(note).toBeInViewport();
     expect(await size()).toEqual(before);
   });
@@ -88,6 +91,18 @@ test.describe("Reader-friendly post", () => {
     // The people count follows the slider even while the total is wrong.
     await range.fill("7");
     await expect(widget.locator("output")).toHaveText("7");
+    // Thousands separators only in their place.
+    await widget.locator("[name=total]").fill("1,2,3");
+    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
+
+    // The exact share is cut, not rounded, and "…" means more digits follow.
+    const exact = widget.locator("[data-out=naive] .receipt-row").first();
+    await widget.locator("[name=total]").fill("100.01");
+    await range.fill("4");
+    await expect(exact).toHaveText("Exact share$25.0025");
+    await widget.locator("[name=total]").fill("0.02");
+    await range.fill("3");
+    await expect(exact).toHaveText("Exact share$0.0066…");
   });
 
   test("keeps the checklist's ticks in this browser and copies them as Markdown", async ({
