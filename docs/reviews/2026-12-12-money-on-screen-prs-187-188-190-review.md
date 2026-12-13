@@ -627,3 +627,201 @@ review documents from earlier sessions, so formatting was checked on the changed
 566 passed, 15 skipped and 2 failed. The failures were timeouts in desktop-light only: "Remark42
 follows the page theme" (it waits on the external comments server) and the sitemap sweep. Both
 passed in the other three projects, and both pass when run again alone (5 passed, 3 skipped).
+
+## Review Round 4
+
+Reviewed: #190's head `48b63b6` (the round 3 fixes `f1499b4`..`514ea1f`), plus another pass over
+every file the three PRs touch. This pass looked for what three rounds had not probed: the
+components as a reader uses them (keyboard, phone keypad, wrong input) and the post's own rules
+applied to its own widget. Same versions as round 1. Probes: a production build of `48b63b6`
+into the scratchpad, served statically and driven with agent-browser (Chromium 156), the
+widget's `parseCents` run in Bun, and `Intl.NumberFormat` in Bun 1.4.4.
+
+| #   | Round 3 finding                      | Status                                                                                                                                                                                               |
+| --- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 15  | Round 2 fixes not pushed             | **Resolved**: `git ls-remote` gives `48b63b6`, the local head. Lint and Test (Browser) pass on it, and the description matches the code and gives the real counts (2 timeouts reported, not hidden). |
+| 16  | `guess` splits at a URL's `//`       | **Resolved**: `^(.*?\s)//\s?(.*)$` (`guess.html:30`), and the guide's table says "after a space and `//`".                                                                                           |
+| 17  | Exact share wrong past ~$900 billion | **Resolved** in the arithmetic: `MAX_CENTS` keeps `bill * 100` at 10¹³ at most, and the spec covers both sides of the cap. But the cap is a limit the reader is never told about (#18).              |
+| Nit | Loose list in `checklist`            | **Resolved**: `findRE "<li>\s*<p>"` stops the build with a message that says what to change.                                                                                                         |
+
+### Summary
+
+The round 3 fixes are correct, and the PR is pushed and green. Nothing here breaks a page.
+What's left is about the post practising what it preaches:
+
+- **#18.** The bill-split widget sits under rule 3 of a post whose rule 12 says "state the
+  limit in the error". When the total is wrong, all it shows is a red border. Round 3's
+  $1 billion cap made that a limit nobody can find. Next to a field reading
+  $1,000,000,000.01, the receipts still show the $100.00 split.
+- **#19.** The guess toggle is a hidden checkbox drawn as an underlined link. Enter does
+  nothing, and once open its visible text and its accessible name disagree. A `<details>`,
+  which the theme already slides for the contents, does the job with less code. Round 1
+  ruled `<details>` out on a premise that doesn't hold.
+
+### Important
+
+#### 18. The widget's error is a red border alone, with no text and no limit, against the post's own rule 12 (#190)
+
+`services/www/layouts/_partials/widgets/bill-split.html:7`,
+`services/www/themes/terminal/assets/js/widgets/bill-split.ts:46-51`,
+`services/www/themes/terminal/assets/css/main.css` (`.widget input[aria-invalid='true']`)
+
+Probe in the built page: typing `1,000,000,000.01` sets `aria-invalid="true"` and turns the
+border `rgb(180, 35, 24)`. That is all. There is no message, no `aria-describedby`, and the
+widget's text still reads "Exact share $33.3333… Each of 3 pays $33.33 … Collected $100.00"
+beside the new total. A screen reader hears "invalid entry" with no reason. A sighted reader
+gets a colour and no reason.
+
+Rule 12, on the same page: "'3,000.00 or less today' tells the person what to type next,
+where 'Invalid amount' sends them looking for the limit. Keep what they typed … keep every
+total on the last valid value while the field is wrong, and say that something needs fixing."
+The widget keeps the typed text and the last valid totals, which is right. It never says what
+is wrong. WCAG 3.3.1 (Error Identification) asks for the same thing: the error "described to
+the user in text". Rule 14 promises that commas and a `$` are accepted, so a reader who tries
+the widget expects it to follow the post's rules. Round 3 expected this reader too: "a reader
+who wants to test the widget will try exactly these numbers".
+
+**Fix:** a line under the inputs that holds its space from the start, so showing it moves
+nothing (the guide's no-shift rule). Point the field at it with `aria-describedby`, and fill
+it only while the total is invalid:
+
+```html
+<p class="widget-error" id="bill-split-error" aria-live="polite"></p>
+```
+
+```ts
+error.textContent = bill === null ? "Type an amount up to 1,000,000,000.00, like 1,234.56" : "";
+```
+
+The text states the limit and shows the format, as rule 12 asks. Dim the two receipts while
+the field is wrong (`.widget-cols { opacity: .5 }` keyed on `:has([aria-invalid=true])`), so
+"the last valid value" is visibly that. In the spec, next to each `aria-invalid` assertion,
+check that the message says "1,000,000,000.00".
+
+### Minor
+
+#### 19. The guess toggle doesn't answer Enter, and once open its label and name disagree; `<details>` does this natively (#190)
+
+`services/www/layouts/_shortcodes/guess.html:39-48`,
+`services/www/themes/terminal/assets/css/main.css:1948-2000`
+
+The toggle is an `opacity: 0` checkbox inside a `<label>` drawn as an underlined accent-coloured
+link, with "Show the results" and "Hide the results" crossfading in one grid cell. Probe in
+the built page:
+
+- **Enter does nothing.** With the checkbox focused, Enter leaves `checked` false and the
+  answers `visibility: hidden`. Only Space toggles it. Checkboxes work that way, but this one
+  looks like a link, and Enter is the key people press on a link.
+- **Name and visible text disagree when open.** After Space, `.guess-hide` is at opacity 1
+  ("Hide the results" on screen), while the accessibility tree has
+  `checkbox "Show the results" [checked=true]`. WCAG 2.5.3 (Label in Name) asks that the name
+  contain the visible text. A voice-control user who says "click Hide the results" gets
+  nothing. The spec's comment ("One accessible name; the checked state says whether the
+  results show") shows the fixed name was chosen on purpose. The swapping visible text is
+  what breaks it.
+
+**Should this exist?** Round 1 kept the checkbox because "the answers sit inside the code
+lines; a `<details>` body is a block below". The `<details>` doesn't need to hold the answers.
+They are shown from outside, by `:has()`, exactly as now. The block below is the **note**,
+which is already a block below, opened with a hand-made 0fr→1fr wrapper:
+
+```html
+<details class="guess-reveal">
+  <summary>Show the results</summary>
+  <div class="guess-note">…</div>
+</details>
+```
+
+```css
+.guess:has(.guess-reveal[open]) .ans { visibility: visible; … }
+```
+
+The theme already slides a `<details>` this way (`.toc details::details-content`,
+`main.css:1637-1647`, added by this PR), with reduced motion handled. `<summary>` answers Enter
+and Space, is exposed with its expanded state, and its name is its visible text. Keep that
+text fixed, with a marker that turns when open. That deletes the hidden checkbox, its
+`aria-label`, the label's focus ring rule, the `.slot` crossfade with its two spans, and the
+`.guess-note-wrap` double wrapper: about 45 lines of CSS become about 10. In the spec,
+replace `getByRole("checkbox", …)` with the summary and `toHaveAttribute("open")`, and press
+Enter, not click, so the keyboard path is covered.
+
+#### 20. On a phone set to a comma-decimal region, the widget can't take cents (#190)
+
+`services/www/layouts/_partials/widgets/bill-split.html:7`,
+`services/www/themes/terminal/assets/js/widgets/bill-split.ts:10`
+
+`inputmode="decimal"` shows a keypad with "the digits and decimal separator for the user's
+locale (typically . or ,)" ([MDN, inputmode](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/inputmode)).
+Where that separator is a comma, the keypad has no point. The parser reads every comma as a
+thousands separator. Run in Bun: `"100,50"`, `"12,5"` and `"100,00"` all return `null`, so
+that reader can type whole dollars only. Rule 14 asks to "accept what people paste".
+
+**Fix:** a comma followed by one or two digits at the end is a decimal point. A thousands
+group always has three digits, so this can't misread an amount: `1,005` stays $1,005.00, and
+`100,50` becomes $100.50. One alternative in the regex, `(?:[.,](\d{1,2})|\.(\d*))?`, or
+normalise `,\d{1,2}$` to a point before parsing. Add `100,50` to the spec's valid inputs.
+
+### Nits
+
+- **`bill-split-mobile.png` is unused.** Since the widget replaced the figure, the post
+  references only `bill-split.png` (the Markdown fallback). The phone version (97 KB) is still
+  committed and published with the bundle (it is in the build's `images/`). `render.ts:35` also
+  still renders it as a pair. Delete it, and render `bill-split` at column width only.
+- **Widget label without a unit.** The field's label is "Total". Rule 13 says the currency
+  sign belongs in the label, and the focused-amount clip keeps "$" outside the field. Use
+  "Total ($)" or a `$` before the field, outside it.
+- **"Copy as Markdown" drops the group labels.** `checklist.ts:53` maps only the items, so
+  "Behind the screen:" and "On the screen:" are lost and the copy reads 1–14 as one list. Walk
+  the checklist's children in order and emit a paragraph's text as a line of its own.
+
+### Native-first audit
+
+Earlier rounds' tables stand. Pieces this round checked for the first time:
+
+| Custom piece                                                   | Built-in checked (where)                                                                                                                          | Verdict                                                                                                                              |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Guess: hidden checkbox, label, `.slot` crossfade, note wrapper | `<details>`/`<summary>` + `::details-content` slide, already in `main.css:1637` for `.toc`                                                        | **Replace** (#19); round 1's **Keep** rested on the answers having to be inside the `<details>`, which they don't                    |
+| `money()` in `bill-split.ts`                                   | `Intl.NumberFormat("en-US", { style: "currency" })`. Probe: `format("90071992547409.91")` is exact, `format(9007199254740991 / 100)` loses a cent | **Keep**: a Number argument is the float the post warns about. The exact string form would save one line                             |
+| `aria-invalid` set by hand                                     | Constraint validation (`setCustomValidity`, `reportValidity`)                                                                                     | **Keep**: the browser's message shows only on submit or `reportValidity()`, as a bubble. The visible line (#18) is needed either way |
+| `inputmode="decimal"` with a point-only parser                 | —                                                                                                                                                 | **Fix** in the parser (#20)                                                                                                          |
+
+### Checked and correct
+
+- **Round 3 fixes:** the code, the spec steps and the pushed head. See the table at the top.
+- **Global hooks:** `render-codeblock-diff.html` and the alert branch of
+  `render-blockquote.html` apply site-wide. No other content has a `diff` fence, an alert, or
+  any of the new shortcodes (grep over `content/`), so they change no older post.
+- **Mirrors:** in the built `index.md` the tldr is a linked list, the guess keeps its code and
+  results, the widget becomes its fallback figure plus "Try it on the page", and each clip
+  becomes its poster plus a link. `llms-full.txt` gets the captions and no tldr, as its template
+  says.
+- **Scripts:** `video.ts`, `checklist.ts` and `reading-rail.ts` read again. The poster swap
+  reads the media query once, as `<source media>` does. Stored ticks still parse defensively.
+  The rail works out the current heading from geometry on every crossing.
+- **`render.ts`:** read in full. It checks for ffmpeg before launching the browser, the
+  font assertion fails loudly, frames go to a temporary folder that is always removed, and
+  clips are stepped, so a re-run gives the same frames. Round 1 #7's open item is unchanged:
+  no run yet with Chrome and real ffmpeg on the Mac.
+- **Security:** nothing new. Every new DOM write is `textContent` or `createElement`.
+
+## Round 4 resolution
+
+All fixes are on #190's branch (`content/money-on-screen-reading`), the only open PR, as in
+rounds 1–3. #187 and #188 are merged and get no commits; their code is fixed here and reaches
+production with #190's next release. Each finding was checked again before it was fixed, and
+none turned out wrong.
+
+| #    | What was done                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Verified by                                                                                                                                                                                                                           |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 18   | `parseCents` returns cents or the message: "Type an amount, like 1,234.56" for a wrong format, "1,000,000,000.00 or less" over the cap. It shows in a `.widget-error` line reserved with `min-height: 1lh`, which the field names in `aria-describedby`. The receipts dim while the total is wrong (`cc0f619`).                                                                                                                                                                                    | New spec test: each message is the field's accessible description, the receipts are at opacity 0.5, and the widget's height doesn't change. The error colour has 6.0:1 contrast in light mode and 6.8:1 in dark. Screenshot at 390px. |
+| 19   | The bar is the `<summary>` of a `<details class="guess-reveal">`, and the note is its content, sliding open through `::details-content` as `.toc` does. `:has(.guess-reveal[open])` reveals the results. Removed: the hidden checkbox, its `aria-label`, the label focus rule, the `.slot` crossfade and the 0fr wrapper (`141f5eb`). One change from the recommendation: "Show"/"Hide" still swap, by `display`, so the name follows the visible text, and both words are the same width in mono. | Spec: Enter on the summary opens it, and its name ends "Show the results" closed and "Hide the results" open. Screenshots at 390px, closed and open. Guide: toggles are `<details>`.                                                  |
+| 20   | A comma before one or two final digits, after plain digits, is a decimal point. A grouped amount with a decimal comma (`1,234,56`) is still rejected (`cc0f619`).                                                                                                                                                                                                                                                                                                                                  | Spec: `100,50` is valid and collects $100.50. `1,2,3` is still invalid. Bun probe: `1,005` stays $1,005.00.                                                                                                                           |
+| Nits | `bill-split-mobile.png` deleted, and `render.ts` renders `bill-split` at column width only (`8cb89ba`). A `$` before the field, outside it (`cc0f619`). "Copy as Markdown" walks the checklist in page order, so "Behind the screen:" and "On the screen:" stay above their items (`f19f1e0`).                                                                                                                                                                                                     | No reference to the deleted file is left. Spec: the copy starts with "Behind the screen:" and has "On the screen:" before item 6.                                                                                                     |
+
+Gates: every step of `bun run check` passes. `format:check` flags only the same eight untracked
+review documents from earlier sessions, so formatting was checked on the tracked files (oxfmt
+and gotmplfmt, clean). `bun run test`: go-live 44 pass, API 45 pass, workerd 3 pass, Playwright
+572 passed and 15 skipped. Playwright ran with `--workers=2`: at the default worker count, the
+machine's load average of 25 on 8 cores made tests across the spec time out, including ones
+this round doesn't touch. With two workers it passed fully every time. The bill-split test was
+also split in two, because its new steps pushed it past the 30-second limit.
