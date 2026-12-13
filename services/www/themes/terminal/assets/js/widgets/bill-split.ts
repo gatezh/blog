@@ -2,6 +2,9 @@
 // against handing out the leftover cents. All in integer cents; the typed total
 // is parsed as a decimal string, never through a float.
 
+// $1 billion: keeps the exact share's cents * 100 below 2^53 (the post's rule 4).
+const MAX_CENTS = 100_000_000_000;
+
 // "100.00" or "1,234.5" to cents, rounding half up on the first dropped digit.
 function parseCents(text: string): number | null {
   const m = /^\s*\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d*))?\s*$/.exec(text);
@@ -9,7 +12,7 @@ function parseCents(text: string): number | null {
   const whole = Number(m[1].replaceAll(",", ""));
   const frac = (m[2] ?? "").padEnd(3, "0");
   const cents = whole * 100 + Number(frac.slice(0, 2)) + (Number(frac[2]) >= 5 ? 1 : 0);
-  return Number.isSafeInteger(cents) ? cents : null;
+  return cents <= MAX_CENTS ? cents : null;
 }
 
 const money = (cents: number): string =>

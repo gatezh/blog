@@ -94,6 +94,11 @@ test.describe("Reader-friendly post", () => {
     // Thousands separators only in their place.
     await widget.locator("[name=total]").fill("1,2,3");
     await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
+    // Capped at $1 billion, so the exact share stays exact.
+    await widget.locator("[name=total]").fill("1,000,000,000.00");
+    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "false");
+    await widget.locator("[name=total]").fill("1,000,000,000.01");
+    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
 
     // The exact share is cut, not rounded, and "…" means more digits follow.
     const exact = widget.locator("[data-out=naive] .receipt-row").first();
