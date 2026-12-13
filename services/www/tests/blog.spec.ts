@@ -121,6 +121,23 @@ test.describe("Mobile menu", () => {
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("link", { name: /Posts/ })).toBeVisible();
 
+    // The slide clips at its row; every link's focus ring (2px, 2px out) fits inside.
+    // Polled: the menu is still sliding open.
+    await expect
+      .poll(() =>
+        menu.evaluate((nav) => {
+          const clip = nav.firstElementChild!.getBoundingClientRect();
+          return [...nav.querySelectorAll("a")]
+            .map((a) => a.getBoundingClientRect())
+            .filter(
+              (r) =>
+                r.left - 4 < clip.left || r.right + 4 > clip.right || r.bottom + 4 > clip.bottom,
+            )
+            .map((r) => [r.left, r.right, r.bottom]);
+        }),
+      )
+      .toEqual([]);
+
     await button.click();
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(menu).toBeHidden();

@@ -187,6 +187,15 @@ test.describe("Reader-friendly post", () => {
     await expect(page.locator(".rail a[aria-current=location]")).toHaveText(
       "9. Lay the summary out as a sum",
     );
+
+    // Forced colors turn every border into LinkText; the current one stays
+    // distinct. Polled: the border colour transitions into the new mode.
+    await page.emulateMedia({ forcedColors: "active" });
+    const borders = () =>
+      page
+        .locator(".rail a")
+        .evaluateAll((as) => new Set(as.map((a) => getComputedStyle(a).borderLeftColor)).size);
+    await expect.poll(borders).toBe(2);
   });
 
   test("turns its transitions off under reduced motion", async ({ page }) => {
@@ -218,6 +227,8 @@ test.describe("Reader-friendly post", () => {
     const rail = page.locator(".rail");
     await expect(rail).toContainText("Problem 1: df Doesn’t Mean What You Think on APFS");
     await expect(rail).not.toContainText("<code>");
+    // Its h2 links are plain entries, not part headings.
+    await expect(rail.locator("a:not([aria-current])").first()).toHaveCSS("font-weight", "400");
   });
 
   test("gives the Markdown copy and llms-full.txt the text as written", async ({ request }) => {

@@ -1680,6 +1680,14 @@
   .mobile-menu > div {
     min-height: 0;
     overflow: hidden;
+    /* Room inside the clip for the focus ring, 2px wide and 2px out. */
+    padding-inline: 4px;
+    margin-inline: -4px;
+  }
+
+  .toc-body > div,
+  .mobile-menu > div > div {
+    padding-bottom: 4px;
   }
 
   /* -------------------------------------------------------------------------
@@ -2302,8 +2310,20 @@
       border-left-color: var(--color-terminal-accent);
     }
 
+    /* Forced colors make both borders LinkText; system colours survive. */
+    @variant forced-colors {
+      .rail a {
+        border-left-color: Canvas;
+      }
+
+      .rail a[aria-current] {
+        border-left-color: Highlight;
+      }
+    }
+
+    /* A part link only beside rules: on a post without, every h2 is one. */
     .rail-part,
-    .rail .rail-part-link {
+    .rail:has(.rail-part) .rail-part-link {
       padding-top: 0.75rem;
       font-weight: 600;
       color: var(--color-terminal-fg);
