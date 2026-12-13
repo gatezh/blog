@@ -280,3 +280,210 @@ Gates: `bun run check` passes on the branch's files. Its `format:check` step fla
 untracked review documents from earlier sessions, which are not part of this branch, so the
 rest of the chain was run step by step. `bun run test`: go-live 44 pass, API 45 pass, workerd
 3 pass, Playwright 566 passed and 13 skipped.
+
+## Review Round 2
+
+Reviewed: #190's head `f3f1841` (the round 1 fixes `6c237ea`..`ac674f7`), plus a fresh pass
+over the code from all three PRs, because round 1 had been the only review. Same versions as
+round 1. Probes: a production build of the branch into the scratchpad, scratch Hugo 0.164.0
+sites for the hooks, and a scratch `hugo server` for the script guards.
+
+| #    | Round 1 finding                         | Status                                                                                                                                                                                                                      |
+| ---- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Markdown attributes leak and strip code | **Resolved**: no attribute line in the built `llms-full.txt` (0 hits), mirror template back to master's. The text convention that replaced them now applies to every post (#9).                                             |
+| 2    | `[!gets]` double escaping, recasing     | **Resolved**: the title is used as rendered, the recasing is gone. The same line still passes the title to `replaceRE` as a replacement string (#11).                                                                       |
+| 3    | Phone poster, reduced motion            | **Resolved**: `video.ts` does both. A phone still downloads both posters (nit).                                                                                                                                             |
+| 4    | Bill-split count                        | **Resolved** (`bill-split.ts:44-45`).                                                                                                                                                                                       |
+| 5    | Guess in forced colors                  | **Resolved** (`main.css`, the `forced-colors` block).                                                                                                                                                                       |
+| 6    | Diff hook alignment                     | **Resolved**: column 0 is dropped on every line, as unified diff defines it.                                                                                                                                                |
+| 7    | `render.py` → `render.ts`               | **Resolved, not run for real**: still no run with Chrome and real ffmpeg (as the resolution said). `render.ts` serves the repository over HTTP where a `file://` URL would do, and never checks that the font loaded (#14). |
+| 8    | Inline `<style>` in shortcodes          | **Resolved**: in `main.css`, `hugo.IsProduction` in both.                                                                                                                                                                   |
+| Nits | All                                     | **Resolved**. The once-per-page guards that came with them break in `hugo server` (#12).                                                                                                                                    |
+
+### Summary
+
+The round 1 fixes are correct, and the post itself is in good shape. Two problems remain, both
+in #190 and both on posts that are already live, so they would ship with the next release:
+
+- **#9.** The rule-heading convention, which round 1 moved from explicit attributes to the
+  heading text, now applies to every post. The "Quick Reference" steps of two older posts
+  become hanging-number rules, and the first paragraph under each becomes a bold rule line.
+- **#10.** The reading rail prints inline code in a heading as escaped HTML. On
+  docker-desktop-disk-full-macos it reads `Problem 1: <code>df</code> Doesn't Mean…`.
+
+The rest are small: a `$` in a `[!gets]` title disappears, the scripts drop out of the dev
+server after a template edit, the rail's current section is not announced, and `render.ts`
+can be simpler and safer.
+
+### Important
+
+#### 9. Rule headings and rule lines restyle older posts (#190)
+
+`services/www/layouts/_markup/render-heading.html:10-22`,
+`services/www/themes/terminal/layouts/_partials/rule-groups.html:12`
+
+The hook styles any `### N. …` on any page. Two production posts have such headings for their
+"Quick Reference" steps: `docker-desktop-disk-full-macos` (5) and
+`publishing-multi-platform-docker-images-to-github-container-registry` (5). In the build, both
+have 5 `span.rule-num`. At 60rem and wider, the number hangs in the margin in 2rem bold. Where
+the next block is a paragraph, `h3:has(> .rule-num) + p` makes it a bold rule line with a dashed
+border, for example "Docker's own …" under "2. Safe reclaim, in order". The attributes that
+round 1 removed were opt-in. Reading the heading text instead made the convention site-wide.
+`docs/writing-posts.md:9-11` says "A short how-to stays plain".
+
+**Fix:** gate the convention on the post being a rules post, the same way `page.html` already
+gates the plain contents: `{{- if and (eq .Level 3) (.Page.HasShortcode "tldr") }}` in the hook.
+A scratch Hugo 0.164 site shows that `.Page.HasShortcode "tldr"` works inside a heading render
+hook: `true` on the page with a tldr, `false` on the one without. The CSS keys on `.rule-num`, so
+gating the hook is enough for the rule lines too. Gate the `Part N:` branch the same way. In
+`rule-groups.html`, collect items only when `.HasShortcode "tldr"`, so the two older posts' rails
+list plain h2 links. Add a spec step: an older `toc: true` post has no `.rule-num`.
+
+#### 10. The rail prints a heading's inline code as escaped HTML (#190)
+
+`services/www/themes/terminal/layouts/_partials/rule-groups.html:12,16`
+
+A fragment's `.Title` is rendered HTML. `htmlUnescape` decodes the entities but keeps the tags,
+and the template then escapes the tags as text. On docker-desktop-disk-full-macos (a
+`toc: true` post, so it gets the rail), the built rail has
+`Problem 1: &lt;code&gt;df&lt;/code&gt; Doesn’t Mean…` and
+`Problem 4: After a Crash, &lt;code&gt;container prune&lt;/code&gt; Is a Trap`. Both show
+literally on screens 82rem and wider. The tldr and its Markdown variant read the same field, so
+the first rules post with code in a rule heading gets the same text.
+
+**Fix:** `.Title | plainify | htmlUnescape` in both places. `plainify` strips the tags, and the
+escaping on output stays correct.
+
+### Minor
+
+#### 11. `[!gets]`: a `$` in the title vanishes, and a body that doesn't start with a paragraph loses the label (#188, #190)
+
+`services/www/layouts/_markup/render-blockquote.html:8-10`
+
+`replaceRE` expands `$1`, `${name}` and so on in its replacement, and `$label` contains the
+title. Probe, a scratch Hugo 0.164 site with this hook: `> [!gets] You keep $5 back` renders
+`You keep  back:`, and `Saves ${1}` renders `Saves :`. On a blog about money, a dollar amount
+in that title is likely. A `[!gets]` whose body starts with a list renders the list with no
+label and no error (same probe).
+
+**Fix:** use a literal replacement, and fail when there is nothing to attach the label to:
+
+```go-html-template
+{{- $body := strings.TrimSpace (string .Text) }}
+{{- if not (hasPrefix $body "<p>") }}
+  {{- errorf "[!gets] in %s: the sentence must come first" .Page.RelPermalink }}
+{{- end }}
+{{ replace $body "<p>" $label 1 | safeHTML }}
+```
+
+#### 12. The once-per-page script guards drop the scripts in `hugo server`; module scripts make them unnecessary (#190)
+
+`services/www/layouts/_shortcodes/video.html:54-59`, `checklist.html:22-27`,
+`_partials/widgets/bill-split.html:33-38`
+
+`.Page.Store` is not reset when Hugo re-renders a page after a template change. Probe in a
+scratch `hugo server` (0.164.0) with the same guard: an edit to the page's content re-renders it
+with the `<script>`. An edit to the shortcode or to `page.html` re-renders it **without** the
+`<script>`, so the guard is already set. While working on a widget's partial in `bun run dev`,
+the widget goes dead until the server restarts. Production builds are unaffected.
+
+**Should this exist?** The browser already runs a module script once per URL, however many tags
+name it ([MDN, JavaScript modules: "Modules are only executed once, even if they have been
+referenced in multiple `<script>` tags"](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules#other_differences_between_modules_and_classic_scripts)).
+None of the three scripts reads `document.currentScript`, the one thing `js.html` keeps them
+classic for. An IIFE is valid module code, and modules are deferred by default. **Fix:** print
+`<script type="module" src=… integrity=… crossorigin="anonymous">` on every call and delete the
+three guards (12 lines). CSP and SRI are unchanged.
+
+#### 13. The rail's current section is not exposed to assistive tech (#190)
+
+`services/www/themes/terminal/assets/js/reading-rail.ts:13`
+
+`toggleAttribute("aria-current", …)` sets `aria-current=""`. An empty value is the default,
+`false`, and is "not exposed to the user" ([MDN
+aria-current](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-current)).
+Sighted readers see the marker, and screen readers hear nothing. **Fix:**
+`e === current ? e.link.setAttribute("aria-current", "location") : e.link.removeAttribute("aria-current")`.
+The `[aria-current]` CSS selector still matches.
+
+#### 14. `render.ts` runs an HTTP server for one font URL, and never checks the font loaded (#190)
+
+`services/www/figures/money-on-screen/render.ts:53-70`,
+`services/www/figures/money-on-screen/demo.html:3-6,16`
+
+`serve()` and its six imports exist because `demo.html` loads its font from the root-absolute
+`/services/www/static/fonts/…`. `brand/render.ts:36-44` opens its page over `file://` with a
+relative font URL (`../static/fonts/…`, `brand/share-image.html:19`) and then asserts
+`document.fonts.load(…)` found the face, because "a screenshot without the web font silently
+uses the fallback". `render.ts` has no such check. The tabular-digits figure, the one figure
+that depends on the font, could be regenerated in the fallback without any error. `demo.html`
+still tells the reader to run `python3 -m http.server`, after #7 removed Python.
+
+**Fix:** a relative URL in `demo.html` (`../../static/fonts/jetbrains-mono-latin.woff2`),
+`page.goto(pathToFileURL(DEMO).href)`, the same `document.fonts.load` assertion as
+`brand/render.ts`, and "open demo.html in a browser" in its comment. That deletes `serve()`
+(18 lines) and the `node:http`, `node:net`, `createReadStream` and `stat` imports.
+
+### Nits
+
+- **`video.ts`, phone poster:** a phone fetches the desktop poster at parse time (97 KB,
+  `changed-figures.png`), then the phone poster (133 KB) once the script swaps it. Accept it.
+  The alternative, no `poster` in the HTML, leaves no still at all without the script. It is
+  noted here so the trade-off is on record.
+- **`bill-split.ts:49-52`:** the exact share gets "…" whenever `bill % n !== 0`, even when the
+  share ends within 4 decimals ($100.01 / 4 → "$25.0025…"). The ellipsis also follows a rounded
+  value ($0.02 / 3 → "$0.0067…"). Add "…" only when `(bill * 100) % n !== 0`.
+- **`bill-split.ts:7`:** `[\d,]+` accepts `,` (→ $0.00) and `1,2,3` (→ $123.00). Use
+  `\d{1,3}(?:,\d{3})*|\d+`.
+- **Guess:** the hidden answers are transparent, not hidden, so a screen reader reads every
+  answer before the reader can guess. The forced-colors rules (`visibility` on `.ans`, and
+  visible again on `::before`) would hide them from assistive tech as well. They cost only the
+  colour fade.
+
+### Native-first audit
+
+Round 1's table stands. New or changed pieces:
+
+| Custom piece                                    | Built-in checked (where)                                 | Verdict              |
+| ----------------------------------------------- | -------------------------------------------------------- | -------------------- |
+| Text convention for rules and parts             | `.Page.HasShortcode` in a render hook (scratch probe)    | **Keep**, gated (#9) |
+| `htmlUnescape .Title` in `rule-groups.html`     | `plainify`                                               | **Replace** (#10)    |
+| `replaceRE` with the label as replacement       | `replace` with a limit (literal)                         | **Replace** (#11)    |
+| `.Page.Store` once-per-page script guards       | Module scripts run once per URL (MDN)                    | **Replace** (#12)    |
+| `toggleAttribute("aria-current")`               | `aria-current="location"` (MDN)                          | **Fix** (#13)        |
+| `serve()` in `render.ts`                        | `file://` + relative font URL, as `brand/render.ts`      | **Replace** (#14)    |
+| `video.ts` poster swap and reduced-motion pause | No `poster` per `<source>`; no CSS control over autoplay | **Keep**             |
+| Checklist ticks keyed by text                   | —                                                        | **Keep**             |
+
+### Checked and correct
+
+- **Round 1 fixes:** each one read in the code and, for #1, checked in the build; see the
+  table at the top.
+- **Escaping:** the guess, diff and tldr templates print code and text through html/template's
+  escaping. `safeHTML` is used only on Goldmark output and on the hook's own markup.
+  `render.ts`'s server rejects paths outside the repository and binds to 127.0.0.1.
+- **Checklist:** ticks keyed by text, a parse failure falls back to none, a clipboard refusal
+  says so.
+- **Reading rail script:** works out the current heading on every crossing, so a jump lands
+  right. `decodeURIComponent` is safe on Hugo's anchors.
+- **CI:** Lint and Test (Browser) pass on #190's head.
+
+## Round 2 resolution
+
+All fixes are on #190's branch (`content/money-on-screen-reading`). Each finding was checked
+again before it was fixed. None turned out wrong.
+
+| #    | What was done                                                                                                                                                                                                                                                                                                                                 | Verified by                                                                                                                                                                                                                                                                                 |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9    | `render-heading.html` and `rule-groups.html` read rules and part openers only when the post has a tldr (`.HasShortcode "tldr"`). The guide says so (`edeb3aa`, `9786fc7`).                                                                                                                                                                    | New spec test on docker-desktop-disk-full-macos: "1. Check whether you have this problem" is a plain heading, and the page has no `.rule-num` or `h2.part`. The Money on Screen tests still find 14 rule headings and both kickers.                                                         |
+| 10   | Titles go through `plainify \| htmlUnescape` in `rule-groups.html`, which feeds the rail, the tldr and its Markdown variant (`edeb3aa`).                                                                                                                                                                                                      | Same test, at 1440px: the rail reads "Problem 1: df Doesn’t Mean What You Think on APFS" and contains no `<code>`.                                                                                                                                                                          |
+| 11   | A literal `replace` attaches the label, and a body that doesn't start with a paragraph fails the build (`2f8848c`).                                                                                                                                                                                                                           | Scratch Hugo 0.164 site: `You keep $5 back` and `Saves ${1}` keep their text, `Q & A *now*` still renders `Q &amp; A <em>now</em>`, and a list-first body stops the build with "[!gets] in /p/: the sentence must come first, as a paragraph".                                              |
+| 12   | The three guards are gone. `video`, `checklist` and `bill-split` print `<script type="module">` on every call, and `js.html` says why (`2f8848c`).                                                                                                                                                                                            | Built page: one module tag per script, `video.ts` twice (two clips). Playwright on the built site: at 390px the phone poster is swapped in and the clip plays; at 1280px it keeps the desktop poster; under reduced motion it stays paused at 0 s. The checklist and bill-split specs pass. |
+| 13   | The current link gets `aria-current="location"`, and the others lose the attribute (`edeb3aa`).                                                                                                                                                                                                                                               | The rail spec now expects `a[aria-current=location]` after a jump.                                                                                                                                                                                                                          |
+| 14   | `demo.html` loads the font by a relative path. `render.ts` opens it as `file://`, asserts `document.fonts.load` as `brand/render.ts` does, and loses `serve()` and four imports. The demo's comment no longer mentions Python (`fb84d0b`).                                                                                                    | Probe in the devcontainer's Chromium: over `file://` the font's status is `loaded`, the assertion finds 1 face, and all 11 figures render. **Still not verified:** a full run with Chrome and real ffmpeg on the Mac.                                                                       |
+| Nits | Phone poster: accepted as noted, no change. Bill-split: the exact share in integers, cut, "…" only if more follows; the total accepts thousands separators only in their place. Guess: unrevealed answers are `visibility: hidden` in every mode, which replaces the forced-colors block; a visibility transition keeps the fade (`a4b142d`). | Spec: `1,2,3` is invalid, $100.01 / 4 shows "$25.0025", $0.02 / 3 shows "$0.0066…", and the answer is hidden before the toggle and visible after it.                                                                                                                                        |
+
+Gates: every step of `bun run check` passes. `format:check` flags only the same eight untracked
+review documents from earlier sessions, so formatting was checked on the tracked files
+(oxfmt and gotmplfmt, clean). `bun run test`: go-live 44 pass, API 45 pass, workerd 3 pass,
+Playwright 568 passed and 15 skipped. The new test's rail half skips on the mobile projects.
