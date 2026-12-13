@@ -2026,22 +2026,28 @@
     margin-bottom: 0;
   }
 
-  /* Checklist (_shortcodes/checklist.html). The bar holds its space until the
-     script shows it. */
+  /* Checklist (_shortcodes/checklist.html). The template writes each number
+     into the label, so number, box and text are one grid row in every engine:
+     Safari sets a list marker against the text inside the grid, under the box.
+     The bar holds its space until the script shows it. */
   .prose .checklist ol {
-    padding-left: 2.25em;
-  }
-
-  .checklist li::marker {
-    color: var(--color-terminal-muted);
+    padding-left: 0;
+    list-style: none;
   }
 
   .checklist label {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 2.5ch auto 1fr;
     gap: 0 0.6em;
     align-items: baseline;
     cursor: pointer;
+  }
+
+  /* Right-aligned in a column that fits "14.", like a list marker. */
+  .checklist-n {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-terminal-muted);
   }
 
   .checklist input {
