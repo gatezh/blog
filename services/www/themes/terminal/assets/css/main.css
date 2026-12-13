@@ -1663,8 +1663,8 @@
     }
   }
 
+  /* Preflight's [hidden] already sets display: none, !important. */
   .mobile-menu[hidden] {
-    display: none;
     grid-template-rows: 0fr;
     opacity: 0;
   }
@@ -2356,10 +2356,6 @@
       font-size: 1rem;
     }
   }
-
-  .body-proportional :is(p, li, td, figcaption) code {
-    font-family: var(--font-mono);
-  }
 }
 
 /* =============================================================================
@@ -2378,7 +2374,9 @@
   }
 
   .theme-toggle,
-  .terminal-cursor {
+  .terminal-cursor,
+  .reading-progress,
+  .rail {
     display: none;
   }
 
