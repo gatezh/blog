@@ -30,9 +30,7 @@
 		</div>
 	</div>
 </div>
-{{- if not (.Page.Store.Get "bill-split-js") }}
-	{{- .Page.Store.Set "bill-split-js" true }}
-	{{- with partial "js.html" "js/widgets/bill-split.ts" }}
-		<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
-	{{- end }}
+{{- /* A module runs once per page however many tags name it (js.html). */}}
+{{- with partial "js.html" "js/widgets/bill-split.ts" }}
+	<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end }}

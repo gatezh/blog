@@ -19,9 +19,7 @@ Usage:
 		<button type="button" data-copy>Copy as Markdown</button>
 	</div>
 </div>
-{{- if not (.Page.Store.Get "checklist-js") }}
-	{{- .Page.Store.Set "checklist-js" true }}
-	{{- with partial "js.html" "js/checklist.ts" }}
-		<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
-	{{- end }}
+{{- /* A module runs once per page however many tags name it (js.html). */}}
+{{- with partial "js.html" "js/checklist.ts" }}
+	<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end }}

@@ -5,9 +5,14 @@
 	{{- /* .AlertTitle is rendered HTML already: no escaping. */}}
 	{{- $title := .AlertTitle | default (.AlertType | title) }}
 	{{- if eq .AlertType "gets" }}
+		{{- /* A literal replace: replaceRE would read a "$5" in the title as a group. */}}
+		{{- $body := strings.TrimSpace (string .Text) }}
+		{{- if not (hasPrefix $body "<p>") }}
+			{{- errorf "[!gets] in %s: the sentence must come first, as a paragraph" .Page.RelPermalink }}
+		{{- end }}
 		{{- $label := printf `<p><span class="gets-label">%s:</span> ` $title }}
 		<div class="callout-gets" role="note">
-			{{ replaceRE `^\s*<p>` $label (string .Text) 1 | safeHTML }}
+			{{ replace $body "<p>" $label 1 | safeHTML }}
 		</div>
 	{{- else }}
 		<div class="callout callout-{{ .AlertType }}" role="note">

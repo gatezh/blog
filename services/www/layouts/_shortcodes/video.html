@@ -51,9 +51,7 @@ anything that moves for over 5 seconds. js/video.ts swaps in the phone poster
 		<figcaption>{{ . | markdownify }}</figcaption>
 	{{- end }}
 </figure>
-{{- if not (.Page.Store.Get "video-js") }}
-	{{- .Page.Store.Set "video-js" true }}
-	{{- with partial "js.html" "js/video.ts" }}
-		<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
-	{{- end }}
+{{- /* A module runs once per page however many tags name it (js.html). */}}
+{{- with partial "js.html" "js/video.ts" }}
+	<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
 {{- end }}
