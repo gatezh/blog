@@ -71,8 +71,10 @@ Figures are screenshots of a small HTML demo kept next to the post's figures
 run with Bun on macOS; see Money on Screen's). They use
 the blog's own look, with made-up names and figures. A figure is readable on a
 phone: a wide comparison gets a phone version (`mobile=` on `cfimage` and
-`video`) instead of shrinking. Never publish screenshots of a client's or an
-employer's app.
+`video`) instead of shrinking. A redrawn figure keeps its filename: both
+shortcodes put a hash of the file in its URL, so no cache, Cloudflare's image
+transforms included, serves the old one. Never publish screenshots of a
+client's or an employer's app.
 
 ### 7. Diagrams fit a phone
 

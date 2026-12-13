@@ -12,6 +12,10 @@ mobile, mobile_poster - clip and still drawn for a phone, used below 640px (opti
 Muted and looping, with native controls: WCAG 2.2.2 asks for a pause on
 anything that moves for over 5 seconds. js/video.ts swaps in the phone poster
 (a poster can't vary by <source>) and pauses under reduced motion.
+
+Every URL carries a hash of its file (fingerprint, as in cfimage), so a clip
+or poster redrawn under the same filename gets a new URL and no cache serves
+the old one.
 */}}
 {{- $src := .Page.Resources.GetMatch (.Get "src") -}}
 {{- $poster := .Page.Resources.GetMatch (.Get "poster") -}}
@@ -33,18 +37,18 @@ anything that moves for over 5 seconds. js/video.ts swaps in the phone poster
 {{- end }}
 
 {{- $cdn := cond hugo.IsProduction "/cdn-cgi/image/format=auto,width=auto" "" -}}
-{{- $posterSrc := print $cdn $poster.RelPermalink -}}
+{{- $posterSrc := print $cdn ($poster | fingerprint).RelPermalink -}}
 <figure class="video" {{- with $scale }} style="--img-scale: {{ . }}" {{ end -}}>
 	<video poster="{{ $posterSrc }}" aria-label="{{ $label }}"
-		{{- with $mobilePoster }} data-poster-mobile="{{ print $cdn .RelPermalink }}"{{ end }}
+		{{- with $mobilePoster }} data-poster-mobile="{{ print $cdn (. | fingerprint).RelPermalink }}"{{ end }}
 		style="--ar: {{ $poster.Width }}/{{ $poster.Height }}
 	{{- with $mobilePoster }}; --ar-m: {{ .Width }}/{{ .Height }}{{ end }};"
 		autoplay muted loop playsinline controls>
 		{{- /* The browser plays the first <source> whose media matches. */}}
 		{{- with $mobile }}
-			<source media="(max-width: 639px)" src="{{ .RelPermalink }}" type="video/mp4">
+			<source media="(max-width: 639px)" src="{{ (. | fingerprint).RelPermalink }}" type="video/mp4">
 		{{- end }}
-		<source src="{{ $src.RelPermalink }}" type="video/mp4">
+		<source src="{{ ($src | fingerprint).RelPermalink }}" type="video/mp4">
 		<img src="{{ $posterSrc }}" alt="{{ $label }}">
 	</video>
 	{{- with $caption }}
