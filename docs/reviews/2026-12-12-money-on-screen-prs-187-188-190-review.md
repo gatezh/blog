@@ -487,3 +487,143 @@ Gates: every step of `bun run check` passes. `format:check` flags only the same 
 review documents from earlier sessions, so formatting was checked on the tracked files
 (oxfmt and gotmplfmt, clean). `bun run test`: go-live 44 pass, API 45 pass, workerd 3 pass,
 Playwright 568 passed and 15 skipped. The new test's rail half skips on the mobile projects.
+
+## Review Round 3
+
+Reviewed: the local head of #190, `5d2d7be` (the round 2 fixes `edeb3aa`..`9786fc7`), plus
+another pass over every file the three PRs touch, looking for what rounds 1 and 2 did not
+probe. Same versions as round 1. Probes: a production build of `5d2d7be` into the scratchpad,
+a scratch Hugo 0.164.0 site with copies of `guess.html` and `checklist.html`, a Bun script
+comparing the bill-split arithmetic with `BigInt`, and `post-components.spec.ts` run locally
+(28 passed, 4 skipped: the rail steps skip on the mobile projects).
+
+| #    | Round 2 finding                               | Status                                                                                                                                                                                                       |
+| ---- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 9    | Rule styling on older posts                   | **Resolved**: in the build, Money on Screen has 14 `rule-num` and 2 `h2.part`; docker-desktop-disk-full-macos and publishing-multi-platform-docker-images-… have 0. Only local so far (#15).                 |
+| 10   | Escaped `<code>` in the rail                  | **Resolved**: 0 `&lt;code` in either older post's HTML; the new spec step checks it. Only local (#15).                                                                                                       |
+| 11   | `$` in a `[!gets]` title, list-first body     | **Resolved**: `replace` with a limit is literal, and the `errorf` guard is in place. Only local (#15).                                                                                                       |
+| 12   | Once-per-page guards                          | **Resolved**: one `type="module"` tag per call (`video.ts` twice, the others once). The CSP's `script-src 'self' …` covers module scripts unchanged. Only local (#15).                                       |
+| 13   | `aria-current` empty                          | **Resolved**: `"location"` on the current link, removed elsewhere. Only local (#15).                                                                                                                         |
+| 14   | `render.ts` server, no font check             | **Resolved in code**: `file://`, a relative font URL, the `document.fonts.load` assertion. Round 1 #7 still stands: no run yet with Chrome and real ffmpeg on the Mac. Only local (#15).                     |
+| Nits | Exact share, thousands separators, guess a11y | **Resolved**: the exact share matches `BigInt` arithmetic up to about $900 billion (probe); past that, see #17. The answers are `visibility: hidden` until revealed, and the colour fade survives both ways. |
+
+### Summary
+
+The round 2 fixes are correct, and the code from all three PRs now holds up. One thing must
+happen before #190 merges, and it is not code:
+
+- **#15.** The six commits that fix round 2 exist only on the local branch. GitHub's #190 is
+  still at `f3f1841`. CI has not run on them, and merging #190 now would ship the two round 2
+  bugs that affect live posts (#9, #10). Its description also still describes `f3f1841`.
+
+Two small bugs remain in the components, neither visible in the current post: `guess` splits
+a line at its first `//`, so a URL in the code breaks it (#16), and the bill-split's exact share
+goes wrong for totals past about $900 billion, on the post that warns about 2⁵³ (#17).
+
+### Important
+
+#### 15. The round 2 fixes are not on the PR, so CI has not checked them (#190)
+
+`git ls-remote github refs/heads/content/money-on-screen-reading` returns `f3f1841`. Local
+`HEAD` is `5d2d7be`, six commits ahead (`edeb3aa`..`5d2d7be`). The checks on #190 (Lint, Test
+(Browser): success) are for `f3f1841`, which still has the round 2 bugs. The round 2
+resolution's gates ran locally, and `format:check` was run by hand on the tracked files
+because of untracked review notes. CI is the first clean run of the whole gate.
+
+The description is stale in three places. It leaves out that rule headings apply only on a
+post with a `tldr`, and that the component scripts are now modules. Its Verification line
+says "566 passed, 13 skipped", while the round 2 resolution reports 568 and 15.
+
+**Fix:** push the branch, wait for Lint and Test (Browser) on `5d2d7be`, then update the
+description's Changes (the `tldr` gate, module scripts) and its Verification counts.
+
+### Minor
+
+#### 16. `guess` splits a line at its first `//`, so a URL in the code breaks the example (#190)
+
+`services/www/layouts/_shortcodes/guess.html:29`
+
+`^(.*?)//\s?(.*)$` takes the shortest code part, which ends at the first `//`. Probe with the
+shortcode in a scratch Hugo 0.164 site: `fetch("https://example.org").status  // 200` renders
+`fetch("https:` as code and hides `example.org").status  // 200` as the answer. A regex literal
+or a string with `//` has the same problem. Money on Screen has no such line, but the guide
+offers `guess` for any code whose output the reader should predict.
+
+**Fix:** require whitespace before the comment, `^(.*?\s)//\s?(.*)$`. Same probe: the URL line
+splits before `// 200`, `/a\/\/b/  // matches "a//b"` keeps its answer whole, and the post's
+three lines render exactly as before (the spaces were already in the code part). Add one line
+with a URL to the docs' example, or a spec case, so this stays covered.
+
+#### 17. Bill-split: the exact share is wrong past about $900 billion, and can drop its "…" (#190)
+
+`services/www/themes/terminal/assets/js/widgets/bill-split.ts:50-55`
+
+`parseCents` accepts any safe integer of cents, up to $90 trillion. The exact share then
+multiplies by 100, which passes 2⁵³ above about $900.7 billion. Probe, the same arithmetic
+against `BigInt`:
+
+| Total, people              | Widget                    | Exact                     |
+| -------------------------- | ------------------------- | ------------------------- |
+| $90,071,992,547,409.91 ÷ 7 | $12,867,427,506,772.8432… | $12,867,427,506,772.8442… |
+| $90,071,992,547,409.91 ÷ 3 | $30,023,997,515,803.3024  | $30,023,997,515,803.3033… |
+
+The second one claims to be exact. Nobody splits a dinner bill like that. But rule 2 of this
+post tells the reader to use `BigInt` past 2⁵³ − 1, and a reader who wants to test the widget
+will try exactly these numbers.
+
+**Fix:** do what rule 4 says, and cap the input. In `parseCents`, return `null` above a limit
+that keeps `cents * 100` safe, for example $1 billion (`cents > 100_000_000_000`). The field
+then shows as invalid, as it does for `1,2,3`, and nothing else changes. Add the cap to the
+existing invalid-input spec step.
+
+### Nits
+
+- **`checklist.html:13-14`:** a loose list (a blank line between items, or an item with a
+  second paragraph) renders `<li><p>`, so the regex puts block `<p>`s inside `<label><span>`.
+  Probe: `<label><input type="checkbox"><span><p>Tight two</p><p>With a second paragraph</p></span></label>`.
+  A `<label>` may hold only phrasing content, and the paragraphs' margins change the spacing.
+  Fail the build on it, the way `[!gets]` does now:
+  `{{ if findRE "<li>\\s*<p>" $html 1 }}{{ errorf "checklist in %s: keep the list tight" .Page.RelPermalink }}{{ end }}`.
+
+### Native-first audit
+
+Rounds 1 and 2's tables stand. Pieces this round checked for the first time:
+
+| Custom piece                                   | Built-in checked (where)                                                                                                          | Verdict                                                                                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Checkboxes put into `<li>` by `replaceRE`      | Goldmark task lists (`1. [ ] …`), on by default in Hugo 0.164. Probe: `<li><input disabled="" type="checkbox"> Ordered task</li>` | **Keep**: the built-in boxes are disabled and have no label, so the script would have to rewrite the DOM, which moves content |
+| `guess` result split                           | —                                                                                                                                 | **Fix** (#16)                                                                                                                 |
+| Exact share in `Number`                        | `BigInt`, or an input cap                                                                                                         | **Fix** with a cap (#17)                                                                                                      |
+| Answers `visibility: hidden` with a transition | `visibility` interpolates discretely, visible whenever one end is visible (CSS Transitions)                                       | **Keep**: native, and it hides the answers from assistive tech                                                                |
+
+### Checked and correct
+
+- **Round 2 fixes:** each one in the code and, for #9, #10 and #12, in a production build of
+  `5d2d7be`. Table above.
+- **Scripts:** `video.ts` turns `autoplay` off and pauses whether or not the clip started
+  before the module ran. Module scripts run after parsing, in document order, as `defer` did.
+  `reading-rail.ts` stays a classic script, printed once by `page.html`.
+- **Docs:** `docs/writing-posts.md` and `.claude/rules/writing-posts.md` match the code: the
+  `tldr` gate, `render.ts`, unified diffs, a lowercase `[!gets]` sentence.
+- **Security:** nothing new since round 1. No server in `render.ts` any more.
+- **The post:** read again in full, with the round 1 claims. Rule numbers, the tldr and the
+  checklist agree (14 each).
+
+## Round 3 resolution
+
+All fixes are on #190's branch (`content/money-on-screen-reading`). Each finding was checked
+again before it was fixed. None turned out wrong.
+
+| #   | What was done                                                                                                                                                                                           | Verified by                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 15  | The branch is pushed with this resolution, so #190 carries the round 2 and round 3 fixes. The description now covers the `tldr` gate, the module scripts and this round's fixes, with the counts below. | `git ls-remote` names the pushed head. CI runs on it.                                                                                                                       |
+| 16  | `guess` takes the result from the first `//` after a space (`^(.*?\s)//\s?(.*)$`). The shortcode's comment and the guide say so (`f1499b4`).                                                            | Scratch Hugo 0.164 site: `fetch("https://example.org").status  // 200` hides only `200`. In the production build, the post's three results are unchanged.                   |
+| 17  | `parseCents` returns `null` above $1 billion (`MAX_CENTS`), which replaces the safe-integer check: the cap is lower (`8b631d3`).                                                                        | New spec step: `1,000,000,000.00` is valid and `1,000,000,000.01` is marked invalid. $1 billion is 10¹¹ cents, and × 100 is 10¹³, far below 2⁵³ (about 9 × 10¹⁵).           |
+| Nit | `checklist` fails the build when an item renders as `<li><p>` (a blank line between items, or a second paragraph) (`514ea1f`).                                                                          | Scratch site: the loose list stops the build with "checklist in /p/: one paragraph per item, no blank lines between them"; a tight list renders as before. The post builds. |
+
+Gates: every step of `bun run check` passes. `format:check` flags only the same eight untracked
+review documents from earlier sessions, so formatting was checked on the changed files
+(oxfmt and gotmplfmt, clean). `bun run test`: go-live, API and workerd lanes pass; Playwright
+566 passed, 15 skipped and 2 failed. The failures were timeouts in desktop-light only: "Remark42
+follows the page theme" (it waits on the external comments server) and the sitemap sweep. Both
+passed in the other three projects, and both pass when run again alone (5 passed, 3 skipped).
