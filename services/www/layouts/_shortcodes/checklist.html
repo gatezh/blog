@@ -9,6 +9,10 @@ Usage:
 {{< /checklist >}}
 */}}
 {{- $html := .Page.RenderString (dict "display" "block") .Inner }}
+{{- /* A loose list wraps each item in <p>, which a <label> can't hold. */}}
+{{- if findRE `<li>\s*<p>` $html 1 }}
+	{{- errorf "checklist in %s: one paragraph per item, no blank lines between them" .Page.RelPermalink }}
+{{- end }}
 {{- $count := len (findRE `<li>` $html) }}
 {{- $html = replaceRE `<li>` `<li><label><input type="checkbox"><span>` $html }}
 {{- $html = replaceRE `</li>` `</span></label></li>` $html -}}
