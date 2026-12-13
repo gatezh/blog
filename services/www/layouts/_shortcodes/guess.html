@@ -1,6 +1,6 @@
 {{/* Guess the outputs: a code block whose results, after a space and `//` on each line,
    stay hidden until asked, then an optional note shown with them. CSS only: a
-   checkbox; each result sits under a "?" from the start, so revealing it
+   <details>; each result sits under a "?" from the start, so revealing it
    resizes nothing.
 
 Parameters:
@@ -36,15 +36,13 @@ That last line saves $4.35 as $4.34.
 		</code>
 		{{- /* Inside <pre> whitespace shows, so none goes between the tags. */ -}}
 	</pre>
-	<div class="guess-bar">
-		<span>Guess each result first.</span>
-		<label><input type="checkbox" class="guess-toggle" aria-label="Show the results"><span class="slot" aria-hidden="true"><span class="guess-show">Show the results</span><span class="guess-hide">Hide the results</span></span></label>
-	</div>
-	{{- with $note }}
-		<div class="guess-note-wrap">
-			<div>
+	{{- /* Open, it also reveals the results above (main.css). */}}
+	<details class="guess-reveal">
+		<summary class="guess-bar"><span>Guess each result first.</span> <span class="guess-cta"><span class="guess-show">Show the results</span><span class="guess-hide">Hide the results</span></span></summary>
+		{{- with $note }}
+			<div class="guess-note-clip">
 				<div class="guess-note">{{ $.Page.RenderString (dict "display" "block") . }}</div>
 			</div>
-		</div>
-	{{- end }}
+		{{- end }}
+	</details>
 </div>

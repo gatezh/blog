@@ -52,9 +52,13 @@ test.describe("Reader-friendly post", () => {
     };
     const before = await size();
 
-    await guess.locator(".guess-bar label").click();
-    // One accessible name; the checked state says whether the results show.
-    await expect(guess.getByRole("checkbox", { name: "Show the results" })).toBeChecked();
+    // Enter opens it, and its name follows the text on screen.
+    const bar = guess.locator("summary");
+    await expect(bar).toHaveAccessibleName(/Show the results$/);
+    await bar.focus();
+    await page.keyboard.press("Enter");
+    await expect(guess.locator("details")).toHaveAttribute("open", "");
+    await expect(bar).toHaveAccessibleName(/Hide the results$/);
     await expect(answer).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
     await expect(answer).toBeVisible();
     await expect(note).toBeInViewport();

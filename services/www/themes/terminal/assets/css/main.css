@@ -1917,16 +1917,16 @@
   /* Hidden, not only transparent: a screen reader would read the answers out,
      and forced colors override `transparent`. The "?" stays visible. The
      visibility transition keeps the colour fade both ways. */
-  .guess:not(:has(.guess-toggle:checked)) .ans {
+  .guess:not(:has(.guess-reveal[open])) .ans {
     visibility: hidden;
     color: transparent;
   }
 
-  .guess:has(.guess-toggle:checked) .ans::before {
+  .guess:has(.guess-reveal[open]) .ans::before {
     opacity: 0;
   }
 
-  .guess:has(.guess-toggle:checked) .guess-hl {
+  .guess:has(.guess-reveal[open]) .guess-hl {
     background-color: var(--color-terminal-mark);
   }
 
@@ -1945,58 +1945,52 @@
     color: var(--color-terminal-muted);
   }
 
-  .guess-bar label {
-    position: relative;
+  /* The bar is the <summary>. "Show" and "Hide" are the same width in mono. */
+  .guess-bar {
     cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-terminal-accent);
+      outline-offset: -2px;
+    }
+  }
+
+  .guess-cta {
     color: var(--color-terminal-accent);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
-  .guess-toggle {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .guess-bar label:has(.guess-toggle:focus-visible) {
-    outline: 2px solid var(--color-terminal-accent);
-    outline-offset: 2px;
-    border-radius: 2px;
-  }
-
-  /* Both labels in one grid cell, crossfading: the width never changes. */
-  .slot {
-    display: inline-grid;
-  }
-
-  .slot > * {
-    grid-area: 1 / 1;
-    transition: opacity 250ms ease;
-  }
-
   .guess-hide,
-  .guess:has(.guess-toggle:checked) .guess-show {
-    opacity: 0;
+  .guess-reveal[open] .guess-show {
+    display: none;
   }
 
-  .guess:has(.guess-toggle:checked) .guess-hide {
-    opacity: 1;
+  .guess-reveal[open] .guess-hide {
+    display: inline;
   }
 
-  .guess-note-wrap {
+  /* Slides open like .toc details. */
+  .guess-reveal::details-content {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 300ms ease;
+    transition:
+      grid-template-rows 300ms ease,
+      content-visibility 300ms allow-discrete;
   }
 
-  .guess-note-wrap > div {
+  .guess-reveal[open]::details-content {
+    grid-template-rows: 1fr;
+  }
+
+  .guess-note-clip {
     min-height: 0;
     overflow: hidden;
-  }
-
-  .guess:has(.guess-toggle:checked) .guess-note-wrap {
-    grid-template-rows: 1fr;
   }
 
   .guess-note {
@@ -2307,7 +2301,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .guess *,
-    .guess-note-wrap,
+    .guess-reveal::details-content,
     .checklist *,
     .rail a {
       transition: none;

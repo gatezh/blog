@@ -54,8 +54,10 @@ No click, tick or toggle makes content below it jump:
 
 - Expanding and collapsing animate their height (a grid row from `0fr` to
   `1fr`, or `::details-content` for `<details>`).
-- Things that swap (a button's two labels, a hidden and a shown result) sit in
-  the same grid cell and crossfade, so the space they take never changes.
+- Things that swap (a control's two labels, a hidden and a shown result) take
+  the same space: labels of equal length in the mono font, or one grid cell.
+- A toggle is a `<details>`, so Enter and Space work and its name is the text
+  on screen.
 - Anything that updates live (a widget's rows, a counter) has a fixed number of
   rows and a minimum width.
 - Whatever a script adds later has its space reserved in the HTML.
