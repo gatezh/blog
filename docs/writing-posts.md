@@ -118,6 +118,8 @@ They are read only on a post with a `tldr`, so another post's numbered steps
 stay plain headings. A new widget is a partial
 and a script; its partial renders the starting state on the server, so the page
 reads correctly before the script runs, and its rows never change in number.
+A widget keeps the rules of its post: when an input is wrong, a line held from
+the start says what to type (`aria-describedby`), not a red border alone.
 
 ## Checklist before publishing
 

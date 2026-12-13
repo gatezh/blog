@@ -5,14 +5,16 @@
 // $1 billion: keeps the exact share's cents * 100 below 2^53 (the post's rule 4).
 const MAX_CENTS = 100_000_000_000;
 
-// "100.00" or "1,234.5" to cents, rounding half up on the first dropped digit.
-function parseCents(text: string): number | null {
-  const m = /^\s*\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d*))?\s*$/.exec(text);
-  if (!m) return null;
-  const whole = Number(m[1].replaceAll(",", ""));
-  const frac = (m[2] ?? "").padEnd(3, "0");
+// "100.00", "1,234.5" or "100,50" to cents, rounding half up on the first
+// dropped digit; else the message for the reader (rule 12). A comma before one
+// or two final digits is a decimal point (many phone keypads have no ".").
+function parseCents(text: string): number | string {
+  const m = /^\s*\$?(?:(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d*))?|(\d+),(\d{1,2}))\s*$/.exec(text);
+  if (!m) return "Type an amount, like 1,234.56";
+  const whole = Number((m[1] ?? m[3]).replaceAll(",", ""));
+  const frac = (m[2] ?? m[4] ?? "").padEnd(3, "0");
   const cents = whole * 100 + Number(frac.slice(0, 2)) + (Number(frac[2]) >= 5 ? 1 : 0);
-  return cents <= MAX_CENTS ? cents : null;
+  return cents <= MAX_CENTS ? cents : "1,000,000,000.00 or less";
 }
 
 const money = (cents: number): string =>
@@ -32,6 +34,7 @@ for (const widget of document.querySelectorAll<HTMLElement>("[data-widget=bill-s
   const people = widget.querySelector<HTMLInputElement>("[name=people]");
   const shown = widget.querySelector<HTMLOutputElement>("[name=n]");
   const out = (name: string) => widget.querySelector<HTMLElement>(`[data-out=${name}]`);
+  const error = widget.querySelector<HTMLElement>(".widget-error");
   if (!total || !people || !shown) continue;
 
   const collected = (el: HTMLElement | null, got: number, bill: number): void => {
@@ -47,8 +50,10 @@ for (const widget of document.querySelectorAll<HTMLElement>("[data-widget=bill-s
     const n = Number(people.value);
     shown.value = String(n);
     const bill = parseCents(total.value);
-    total.setAttribute("aria-invalid", String(bill === null));
-    if (bill === null) return;
+    const problem = typeof bill === "string";
+    total.setAttribute("aria-invalid", String(problem));
+    if (error) error.textContent = problem ? bill : "";
+    if (problem) return;
     // To 4 decimals in integers: cut, not rounded, with "…" only if more follows.
     const tenThousandths = Math.floor((bill * 100) / n);
     const whole = Math.floor(tenThousandths / 10000).toLocaleString("en-US");

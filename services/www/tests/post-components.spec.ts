@@ -87,23 +87,6 @@ test.describe("Reader-friendly post", () => {
     await expect(widget.locator("[data-out=naive-sum]")).toContainText("$100.02 (+2¢)");
     await expect(widget.locator("[data-out=fair]")).toContainText("4 people pay$16.67");
 
-    // The total is parsed as text, not through a float, and a typo is marked.
-    await widget.locator("[name=total]").fill("1,234.56");
-    await expect(widget.locator("[data-out=fair-sum]")).toContainText("$1,234.56");
-    await widget.locator("[name=total]").fill("12..3");
-    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
-    // The people count follows the slider even while the total is wrong.
-    await range.fill("7");
-    await expect(widget.locator("output")).toHaveText("7");
-    // Thousands separators only in their place.
-    await widget.locator("[name=total]").fill("1,2,3");
-    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
-    // Capped at $1 billion, so the exact share stays exact.
-    await widget.locator("[name=total]").fill("1,000,000,000.00");
-    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "false");
-    await widget.locator("[name=total]").fill("1,000,000,000.01");
-    await expect(widget.locator("[name=total]")).toHaveAttribute("aria-invalid", "true");
-
     // The exact share is cut, not rounded, and "…" means more digits follow.
     const exact = widget.locator("[data-out=naive] .receipt-row").first();
     await widget.locator("[name=total]").fill("100.01");
@@ -112,6 +95,40 @@ test.describe("Reader-friendly post", () => {
     await widget.locator("[name=total]").fill("0.02");
     await range.fill("3");
     await expect(exact).toHaveText("Exact share$0.0066…");
+  });
+
+  test("parses the typed total as text, and says what's wrong with it", async ({ page }) => {
+    await page.goto(POST);
+    const widget = page.locator("[data-widget=bill-split]");
+    const range = widget.locator("[name=people]");
+    const total = widget.locator("[name=total]");
+
+    // A wrong total says why (rule 12), dims the receipts, moves nothing.
+    const height = (await widget.boundingBox())?.height;
+    await total.fill("1,234.56");
+    await expect(widget.locator("[data-out=fair-sum]")).toContainText("$1,234.56");
+    await total.fill("12..3");
+    await expect(total).toHaveAttribute("aria-invalid", "true");
+    await expect(total).toHaveAccessibleDescription("Type an amount, like 1,234.56");
+    await expect(widget.locator(".widget-cols")).toHaveCSS("opacity", "0.5");
+    expect((await widget.boundingBox())?.height).toBe(height);
+    // The people count follows the slider even while the total is wrong.
+    await range.fill("7");
+    await expect(widget.locator("output")).toHaveText("7");
+    // Thousands separators only in their place.
+    await total.fill("1,2,3");
+    await expect(total).toHaveAttribute("aria-invalid", "true");
+    // A decimal comma, as many phone keypads give.
+    await total.fill("100,50");
+    await expect(total).toHaveAttribute("aria-invalid", "false");
+    await expect(total).toHaveAccessibleDescription("");
+    await expect(widget.locator("[data-out=fair-sum]")).toContainText("$100.50");
+    // Capped at $1 billion, and the error says so.
+    await total.fill("1,000,000,000.00");
+    await expect(total).toHaveAttribute("aria-invalid", "false");
+    await total.fill("1,000,000,000.01");
+    await expect(total).toHaveAttribute("aria-invalid", "true");
+    await expect(total).toHaveAccessibleDescription("1,000,000,000.00 or less");
   });
 
   test("keeps the checklist's ticks in this browser and copies them as Markdown", async ({

@@ -2118,6 +2118,23 @@
     border-color: var(--color-terminal-removed);
   }
 
+  .widget-unit {
+    margin-right: 0.35rem;
+    color: var(--color-terminal-muted);
+  }
+
+  /* Reserved, so a message moves nothing. */
+  .prose .widget-error {
+    min-height: 1lh;
+    margin: -0.5rem 0 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--color-terminal-removed);
+  }
+
+  .widget-body:has([aria-invalid='true']) .widget-cols {
+    opacity: 0.5;
+  }
+
   .widget input[type='range'] {
     vertical-align: middle;
     accent-color: var(--color-terminal-accent);
