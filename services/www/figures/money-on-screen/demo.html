@@ -1,9 +1,8 @@
 <!doctype html>
 <!--
   The figures for the "Money on Screen" post; every name and figure is made up. render.ts
-  captures each <figure data-fig> at 736 and 358 CSS px. To view it, serve the repository
-  root (the blog's font loads from services/www/static/fonts), e.g. `python3 -m http.server`
-  there, then open /services/www/figures/money-on-screen/demo.html.
+  captures each <figure data-fig> at 736 and 358 CSS px. To view it, open this file in a
+  browser; the blog's font loads from services/www/static/fonts by a relative path.
 -->
 <html lang="en">
   <head>
@@ -13,7 +12,7 @@
     <style>
       @font-face {
         font-family: "JetBrains Mono";
-        src: url("/services/www/static/fonts/jetbrains-mono-latin.woff2") format("woff2");
+        src: url("../../static/fonts/jetbrains-mono-latin.woff2") format("woff2");
         font-weight: 400 700;
       }
       /* The blog's light palette (themes/terminal/assets/css/main.css), plus the

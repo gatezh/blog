@@ -13,19 +13,18 @@
  * the same video. --gif also writes GIFs, for the dev.to cross-post.
  */
 import { spawnSync } from "node:child_process";
-import { createReadStream } from "node:fs";
-import { copyFile, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join, normalize } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page } from "@playwright/test";
 
-const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
-const OUT = join(ROOT, "services/www/content/posts/2026/12/money-on-screen/images");
-const DEMO = "/services/www/figures/money-on-screen/demo.html";
+const OUT = fileURLToPath(
+  new URL("../../content/posts/2026/12/money-on-screen/images", import.meta.url),
+);
+// Opened as a file: its font URL is relative, as in brand/share-image.html.
+const DEMO = new URL("demo.html", import.meta.url).href;
 const FPS = 30;
 const COLUMN = { width: 736, scale: 2 }; // the blog's text column
 const PHONE = { width: 358, scale: 3 }; // an iPhone's 390 less the padding
@@ -50,36 +49,19 @@ function ffmpeg(args: string[]): void {
   if (status !== 0) throw new Error(`ffmpeg exited with ${status}`);
 }
 
-// Serves the repository root: demo.html loads the blog's font from services/www/static.
-async function serve(): Promise<{ url: string; close: () => void }> {
-  const server = createServer(async (req, res) => {
-    const path = join(
-      ROOT,
-      normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)),
-    );
-    const file = await stat(path).catch(() => null);
-    if (!path.startsWith(ROOT) || !file?.isFile()) return void res.writeHead(404).end();
-    res.writeHead(200, {
-      "content-type": path.endsWith(".html") ? "text/html" : "application/octet-stream",
-    });
-    createReadStream(path).pipe(res);
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}${DEMO}`, close: () => server.close() };
-}
-
-async function openPage(
-  browser: Browser,
-  url: string,
-  size: { width: number; scale: number },
-): Promise<Page> {
+async function openPage(browser: Browser, size: { width: number; scale: number }): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width: size.width, height: 1000 },
     deviceScaleFactor: size.scale,
   });
-  await page.goto(url);
+  await page.goto(DEMO);
   await page.waitForSelector("body[data-ready]", { state: "attached" });
+  // Without the web font a screenshot silently uses the fallback, and the
+  // digits figure shows the wrong digits. load() finds nothing if it failed.
+  const loaded = await page.evaluate(
+    async () => (await document.fonts.load('600 12px "JetBrains Mono"')).length,
+  );
+  if (!loaded) throw new Error("JetBrains Mono did not load; the figures would use a fallback");
   // No blinking caret: it would flicker between frames.
   await page.addStyleTag({ content: "input { caret-color: transparent !important; }" });
   return page;
@@ -265,11 +247,10 @@ function focusClip(page: Page, file: string, gif?: string): Promise<void> {
 const { gif } = parseArgs({ options: { gif: { type: "string" } } }).values;
 if (spawnSync("ffmpeg", ["-version"]).status !== 0) throw new Error("ffmpeg is not on PATH.");
 await mkdir(OUT, { recursive: true });
-const server = await serve();
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  const column = await openPage(browser, server.url, COLUMN);
-  const phone = await openPage(browser, server.url, PHONE);
+  const column = await openPage(browser, COLUMN);
+  const phone = await openPage(browser, PHONE);
   for (const name of PAIRS) {
     await figure(column, name).screenshot({ path: join(OUT, `${name}.png`) });
     await figure(phone, name).screenshot({ path: join(OUT, `${name}-mobile.png`) });
@@ -278,17 +259,9 @@ try {
     await figure(phone, name).screenshot({ path: join(OUT, `${name}.png`) });
 
   // Each clip on a fresh page, so it starts from the demo's own state.
-  await invoiceClip(
-    await openPage(browser, server.url, COLUMN),
-    join(OUT, "changed-figures.mp4"),
-    gif,
-  );
-  await invoiceClip(
-    await openPage(browser, server.url, PHONE),
-    join(OUT, "changed-figures-mobile.mp4"),
-  );
-  await focusClip(await openPage(browser, server.url, PHONE), join(OUT, "focused-amount.mp4"), gif);
+  await invoiceClip(await openPage(browser, COLUMN), join(OUT, "changed-figures.mp4"), gif);
+  await invoiceClip(await openPage(browser, PHONE), join(OUT, "changed-figures-mobile.mp4"));
+  await focusClip(await openPage(browser, PHONE), join(OUT, "focused-amount.mp4"), gif);
 } finally {
   await browser.close();
-  server.close();
 }
