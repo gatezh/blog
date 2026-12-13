@@ -1,7 +1,8 @@
 ---
 title: 'Money on Screen: How a Finance App Earns Trust One Cent at a Time'
 date: '2026-12-09T08:00:00-06:00'
-description: "How a finance app gets money right: storing and rounding amounts, then setting, editing and summing them on screen, and what each rule gives the reader."
+seoTitle: "Money on Screen: How to Store, Round and Display Amounts"
+description: "Store money as integer cents, round once, then show it in tabular digits: 14 rules for how a finance app stores, rounds and displays money."
 keywords: [money, fintech, ux, rounding, tabular-figures, forms, accessibility, typography]
 images:
   - images/changed-figures.png
@@ -49,7 +50,7 @@ Choose a finer unit where prices go past the cent:
 | Exchange rates | millionths | 1.364215 is `1364215` |
 | Percentages | basis points | 5% is `500` |
 
-The smallest unit depends on the currency: the yen has no minor unit, and the Kuwaiti dinar has three decimals. ISO 4217 lists each currency's minor unit, so read it from there instead of assuming two.
+The smallest unit depends on the currency: the yen has no minor unit, and the Kuwaiti dinar has three decimals. [ISO 4217](https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html) lists each currency's minor unit, so read it from there instead of assuming two.
 
 It pays to store a finer unit than people type. If a form takes prices in whole cents today, store them in a finer unit anyway, because loosening a validation rule later is a one-line change and changing the unit of a live money column is a migration.
 
@@ -60,14 +61,14 @@ It pays to store a finer unit than people type. If a form takes prices in whole 
 
 Split the typed text at the point, and round on the first digit you drop.
 
-`parseFloat("1.005") * 100` is `100.49999999999999`, and `(1.005).toFixed(2)` is `"1.00"`. A person rounding 1.005 to the cent gets 1.01, and `Math.floor(parseFloat("8.20") * 100)` saves $8.20 as $8.19. Parse the text as a decimal string instead: split it at the point, take the digits, and round on the first digit you drop.
+`parseFloat("1.005") * 100` is `100.49999999999999`, and [`(1.005).toFixed(2)`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/toFixed) is `"1.00"`. A person rounding 1.005 to the cent gets 1.01, and `Math.floor(parseFloat("8.20") * 100)` saves $8.20 as $8.19. Parse the text as a decimal string instead: split it at the point, take the digits, and round on the first digit you drop.
 
 ```diff
 -const cents = Math.floor(parseFloat(typed) * 100)
 +const cents = parseCents(typed) // "8.20": 8 * 100 + 20
 ```
 
-Multiply in `BigInt` or a decimal library once products can pass 2⁵³ − 1 (9,007,199,254,740,991), which happens sooner than it sounds when a quantity meets a price in millionths and a couple of percentage factors.
+Multiply in [`BigInt`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt) or a decimal library once products can pass [2⁵³ − 1](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER) (9,007,199,254,740,991), which happens sooner than it sounds when a quantity meets a price in millionths and a couple of percentage factors.
 
 > [!gets] What the user gets
 > rounding that agrees with the one they would do on paper.
@@ -93,7 +94,7 @@ Where there are two, test them against each other, and cap inputs so nothing ove
 
 When the list of invoices sums its totals in SQL and the invoice page sums them in the app, the two drift apart through a different rounding step or a different order of operations. The user then sees $1,398.98 on the invoice and $1,398.97 in the list, and opens a support ticket. Keep a single implementation, or run both copies on the same data in a test and expect the same cents.
 
-Check what your database does at its limits too. SQLite turns an integer multiplication that overflows into a floating-point number, and its `SUM()` fails outright past 2⁶³. Cap the inputs (the largest quantity, the largest price) so that the biggest possible product still fits in 64 bits.
+Check what your database does at its limits too. SQLite [turns an integer multiplication that overflows into a floating-point number](https://www.sqlite.org/lang_expr.html#binaryops), and its [`SUM()` fails outright](https://www.sqlite.org/lang_aggfunc.html#sumunc) past 2⁶³. Cap the inputs (the largest quantity, the largest price) so that the biggest possible product still fits in 64 bits.
 
 > [!gets] What the user gets
 > the same number for the same thing on every screen.
@@ -115,7 +116,7 @@ What the front end does with figures it can trust: setting, editing and summing 
 
 Give every digit the same width and right-align the figures; labels stay in the text font.
 
-In most text fonts a 1 is narrower than an 8, so the width of an amount depends on its digits as well as its size: $1,111.11 can come out no wider than $888.88. Set figures in a mono font, or turn on tabular digits (`font-variant-numeric: tabular-nums`) in a font that has them, and right-align them. Labels stay in the text font.
+In most text fonts a 1 is narrower than an 8, so the width of an amount depends on its digits as well as its size: $1,111.11 can come out no wider than $888.88. Set figures in a mono font, or turn on tabular digits ([`font-variant-numeric: tabular-nums`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-numeric)) in a font that has them, and right-align them. Labels stay in the text font.
 
 {{< cfimage src="images/tabular-digits.png" mobile="images/tabular-digits-mobile.png" alt="The same November transactions twice, in the same font, with a dashed line down through the first amount's decimal point. In the first, with proportional digits, the decimal points drift off the line and −$1,111.11 is no wider than −$888.88 under it. In the second, with tabular digits, every decimal point sits on the line and the thousands are wider than the hundreds." caption="The same transactions in proportional, then tabular digits. Ones are narrow and eights are wide, so with proportional digits the decimal points drift off the dashed line and $1,111.11 looks no bigger than $888.88." >}}
 
@@ -135,7 +136,7 @@ The cents make an amount exact, but they say little about its size. In $314,987.
 The details decide whether this helps or hurts:
 
 1. The cents never go below the smallest text size the app uses anywhere.
-2. Their colour is the lightest that still reaches 4.5:1 contrast against the surface behind them. A grey that passes on white fails on a tinted panel, so each surface needs its own.
+2. Their colour is the lightest that still reaches [4.5:1 contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) against the surface behind them. A grey that passes on white fails on a tinted panel, so each surface needs its own.
 3. They're raised until the tops of their digits meet the tops of the dollars' digits. The browser can measure a font's digit height with canvas `measureText()`, so the raise can be worked out from the figure's size.
 4. Only colour, size and position change, so a column of amounts keeps its right edge.
 5. The decimal point stays, so a raised "52" can't be read as part of the dollars.
@@ -154,7 +155,7 @@ Change one quantity on an invoice and the line amount, subtotal, discount, tax, 
 
 {{< video src="images/changed-figures.mp4" poster="images/changed-figures.png" mobile="images/changed-figures-mobile.mp4" mobile_poster="images/changed-figures-mobile.png" label="An invoice editor. The quantity on Logo revisions goes from 3 to 4: the line's amount, subtotal, discount, GST and its '5% of' base, total and amount due light up yellow together, hold for a second and fade. Then it goes back to 3 and the same figures light up again. The other lines, the paid amount and '10% of subtotal' never change colour." caption="Logo revisions goes from 3 to 4 and back. Each time, every figure the change moved is tinted, held for a second and faded; the paid amount and '10% of subtotal' kept their text and stay plain." >}}
 
-Comparing the text on screen keeps the tint honest: "10% of subtotal" was worked out again and came out the same, so it stays plain. I hold the colour for a second and fade it over a second and a half. A tint that starts fading at once is gone before the eye travels from the field to the total. It's a change of background colour with no movement, so it reads the same with reduced motion turned on, and it ends well within the 5 seconds after which WCAG 2.2.2 asks for a way to stop content that changes by itself.
+Comparing the text on screen keeps the tint honest: "10% of subtotal" was worked out again and came out the same, so it stays plain. I hold the colour for a second and fade it over a second and a half. A tint that starts fading at once is gone before the eye travels from the field to the total. It's a change of background colour with no movement, so it reads the same with reduced motion turned on, and it ends well within the 5 seconds after which [WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html) asks for a way to stop content that changes by itself.
 
 > [!gets] What the user gets
 > the consequences of their change, shown to them, including the ones they didn't think to look for.
