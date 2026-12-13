@@ -1,4 +1,4 @@
-{{/* Guess the outputs: a code block whose results, after `//` on each line,
+{{/* Guess the outputs: a code block whose results, after a space and `//` on each line,
    stay hidden until asked, then an optional note shown with them. CSS only: a
    checkbox; each result sits under a "?" from the start, so revealing it
    resizes nothing.
@@ -26,7 +26,8 @@ That last line saves $4.35 as $4.34.
 	<pre><code>
 			{{- range $i, $line := split $code "\n" }}
 				{{- $class := cond (eq (add $i 1) $hl) "ln guess-hl" "ln" }}
-				{{- with findRESubmatch `^(.*?)//\s?(.*)$` $line 1 -}}
+				{{- /* " //" starts the result, so a URL stays code. */}}
+				{{- with findRESubmatch `^(.*?\s)//\s?(.*)$` $line 1 -}}
 					<span class="{{ $class }}">{{ index (index . 0) 1 }}<span class="c">// <span class="ans">{{ index (index . 0) 2 }}</span></span></span>
 				{{- else -}}
 					<span class="{{ $class }}">{{ $line }}</span>
