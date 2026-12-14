@@ -1,21 +1,20 @@
 // Checklist shortcode (layouts/_shortcodes/checklist.html): keeps the ticks in
 // this browser and copies the list as Markdown. The boxes are in the HTML.
 
-// An item's text as Markdown, keeping inline code.
-const itemText = (li: Element): string => {
-  const copy = li.cloneNode(true) as Element;
+// An element's text as Markdown, keeping inline code.
+const itemText = (el: Element): string => {
+  const copy = el.cloneNode(true) as Element;
   for (const code of copy.querySelectorAll("code")) code.replaceWith(`\`${code.textContent}\``);
   return copy.textContent?.trim() ?? "";
 };
 
 for (const list of document.querySelectorAll<HTMLElement>(".checklist[data-checklist]")) {
   const key = `checklist:${list.dataset.checklist}`;
+  // The template writes each item's number ("6.") before its box.
   const items = [...list.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].map((box) => {
-    const li = box.closest("li");
-    const ol = li?.closest("ol");
-    // An <ol start="6"> counts on from 6.
-    const n = li && ol ? ol.start + [...ol.children].indexOf(li) : 0;
-    return { box, n, text: li ? itemText(li) : "" };
+    const n = box.previousElementSibling?.textContent ?? "";
+    const text = box.nextElementSibling;
+    return { box, n, text: text ? itemText(text) : "" };
   });
   const count = list.querySelector<HTMLElement>("[data-count]");
   const copy = list.querySelector<HTMLButtonElement>("[data-copy]");
@@ -54,10 +53,10 @@ for (const list of document.querySelectorAll<HTMLElement>(".checklist[data-check
       const markdown = [...list.children]
         .flatMap((el) => {
           if (el.matches("p")) return [itemText(el)];
-          if (!el.matches("ol, ul")) return [];
+          if (!el.matches("ol")) return [];
           return items
             .filter(({ box }) => el.contains(box))
-            .map(({ box, n, text }) => `- [${box.checked ? "x" : " "}] ${n}. ${text}`)
+            .map(({ box, n, text }) => `- [${box.checked ? "x" : " "}] ${n} ${text}`)
             .join("\n");
         })
         .join("\n\n");

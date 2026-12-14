@@ -13,8 +13,29 @@ Usage:
 {{- if findRE `<li>\s*<p>` $html 1 }}
 	{{- errorf "checklist in %s: one paragraph per item, no blank lines between them" .Page.RelPermalink }}
 {{- end }}
-{{- $count := len (findRE `<li>` $html) }}
-{{- $html = replaceRE `<li>` `<li><label><input type="checkbox"><span>` $html }}
+{{- if findRE `<ul>` $html 1 }}
+	{{- errorf "checklist in %s: numbered lists only" .Page.RelPermalink }}
+{{- end }}
+{{- /* Each number is written into the label, not left to the list marker:
+   Safari sets an outside marker against the first line of text inside the
+   label's grid, so the box drew over it. An <ol start="6"> counts on from 6,
+   like its marker would. role="list" keeps the list in Safari's accessibility
+   tree once list-style is none. */}}
+{{- $count := 0 }}
+{{- $n := 0 }}
+{{- $out := "" }}
+{{- range $i, $part := split $html "<li>" }}
+	{{- if $i }}
+		{{- $n = add $n 1 }}
+		{{- $count = add $count 1 }}
+		{{- $out = printf `%s<li><label><span class="checklist-n">%d.</span><input type="checkbox"><span>` $out $n }}
+	{{- end }}
+	{{- range findRESubmatch `<ol(?: start="(\d+)")?>` $part }}
+		{{- $n = sub (int (index . 1 | default "1")) 1 }}
+	{{- end }}
+	{{- $out = print $out $part }}
+{{- end }}
+{{- $html = replaceRE `<ol` `<ol role="list"` $out }}
 {{- $html = replaceRE `</li>` `</span></label></li>` $html -}}
 <div class="checklist" data-checklist="{{ .Page.RelPermalink }}">
 	{{ $html | safeHTML }}

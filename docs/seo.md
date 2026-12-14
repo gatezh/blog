@@ -124,6 +124,7 @@ Recorded so a future reader does not "discover" and undo any of it.
 | Rule                                                      | Where                                                                        | Guarded by             |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------- |
 | Taxonomy/term listings are `noindex, follow`              | `themes/terminal/layouts/_partials/head.html`                                | `tests/seo.spec.ts`    |
+| Indexable pages allow large image previews                | same (`max-image-preview:large`, which Discover needs)                       | `tests/seo.spec.ts`    |
 | The 404 page is `noindex`                                 | same                                                                         | `tests/seo.spec.ts`    |
 | Every page has a self-referencing canonical               | same                                                                         | `tests/seo.spec.ts`    |
 | Taxonomy/term listings are excluded from the sitemap      | `hugo.yaml` → `cascade` (`sitemap.disable` on kinds taxonomy, term)          | `tests/seo.spec.ts`    |
@@ -137,6 +138,8 @@ Recorded so a future reader does not "discover" and undo any of it.
 | The deployed artifact is the build CI expects             | `<meta name="build-commit">`, `<meta name="build-id">`                       | `go-live` wait step    |
 | Stale build output is never deployed                      | `--cleanDestinationDir`                                                      | —                      |
 | Every page has a 1200 × 630 share image with alt text     | `_partials/share-image.html` (theme) + `params.images`                       | `tests/seo.spec.ts`    |
+| `seoTitle:` changes `<title>` only, not og:title          | `themes/terminal/layouts/_partials/head.html`                                | `tests/seo.spec.ts`    |
+| Article `image`: own image fitted to 16:9, 4:3, 1:1       | `_partials/share-image.html` + `share-image-fit.html` (theme)                | `tests/seo.spec.ts`    |
 | Favicons, root `/favicon.ico` and `/apple-touch-icon*`    | `head.html` + `assets/brand/`, `static/favicon.ico`                          | both specs             |
 | Every top-level page is in both llms indexes              | `site.Home.RegularPages` in `layouts/llms*._outputformat_llmtext_.txt`       | `tests/agents.spec.ts` |
 

@@ -7,6 +7,9 @@ globs: services/www/**
 
 - Site-level SEO params in `services/www/hugo.yaml` under `params`: `description`, `author`, `keywords`
 - All blog posts should include a `description` field in front matter (under 160 characters)
+- A headline longer than about 60 characters gets a shorter `seoTitle:` (the
+  `<title>` only; og:title, twitter:title and the Article headline keep the
+  full one). The robots meta on indexable pages carries `max-image-preview:large`.
 - A page's `keywords:` front matter (a list) feeds the keywords meta, the
   related-posts index and, on posts, the `article:tag` metas and the Article
   JSON-LD `keywords`. Templates read it through `.Keywords`; no content uses
@@ -53,7 +56,9 @@ globs: services/www/**
   or `services/www/assets/brand/favicon.svg`, then run `bun run brand` from
   `services/www` and commit the PNGs and `static/favicon.ico`. Never edit those by
   hand. `params.images` (Hugo's own key, first entry used) sets the default; a page
-  overrides it with `images:` and `imageAlt:` front matter. One partial
+  overrides it with `images:` and `imageAlt:` front matter; an image of another
+  size is fitted into 1200 × 630 and padded with the light page colour. One partial
   (`share-image.html`) feeds both the meta tags and the Article JSON-LD
   `image`, which is set only from a post's own `images:` (Google requires an
-  Article image to represent the article).
+  Article image to represent the article), as the same figure fitted into 16:9,
+  4:3 and 1:1.

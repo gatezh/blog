@@ -5,9 +5,10 @@
   - Homepage: Person + WebSite schemas
   - About page: ProfilePage whose mainEntity is the same Person
   - Article pages (posts): Article schema, authored by that Person. Its
-    `image` is the post's own `images:` entry (the same file as og:image, via
-    share-image.html); the site-wide card is never used, because Google requires
-    an Article image to represent the article
+    `image` is the post's own `images:` entry, the figure og:image shows,
+    fitted into 16:9, 4:3 and 1:1 as Google recommends (share-image.html); the
+    site-wide card is never used, because Google requires an Article image to
+    represent the article
   - Talks (`talks:` front matter): CollectionPage of Events, see below
   - Projects (`layers:` front matter): CollectionPage of projects by layer
   - Upstream (`upstream:` front matter): CollectionPage of the issues and pull
@@ -110,7 +111,11 @@
 	{{- with .Keywords }}{{ $article = merge $article (dict "keywords" .) }}{{ end }}
 	{{- with partial "share-image.html" . }}
 		{{- if .own }}
-			{{- $article = merge $article (dict "image" (dict "@type" "ImageObject" "url" .url "width" .width "height" .height)) }}
+			{{- $images := slice }}
+			{{- range .images }}
+				{{- $images = $images | append (dict "@type" "ImageObject" "url" .url "width" .width "height" .height) }}
+			{{- end }}
+			{{- $article = merge $article (dict "image" $images) }}
 		{{- end }}
 	{{- end }}
 <script type="application/ld+json">

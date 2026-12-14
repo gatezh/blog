@@ -173,6 +173,46 @@ test.describe("Reader-friendly post", () => {
     expect(copied).toContain("- [x] 6. Set figures in tabular digits");
   });
 
+  test("writes each checklist number beside its box, with no list marker to collide with", async ({
+    page,
+  }) => {
+    await page.goto(POST);
+    const list = page.locator(".checklist");
+    // Safari draws an outside marker against the text inside the label's grid,
+    // under the box; Chromium doesn't, so only the markup can pin this.
+    await expect(list.locator("li").first()).toHaveCSS("list-style-type", "none");
+    // Safari drops list semantics once list-style is none. Playwright reports
+    // the role whatever the CSS, so pin the attribute itself.
+    for (const ol of await list.locator("ol").all())
+      await expect(ol).toHaveAttribute("role", "list");
+    await expect(list.locator(".checklist-n")).toHaveText(
+      Array.from({ length: 14 }, (_, i) => `${i + 1}.`),
+    );
+    // The number is part of the box's name, so a screen reader says which rule.
+    await expect(list.getByRole("checkbox").nth(5)).toHaveAccessibleName(
+      /^6\. Set figures in tabular digits/,
+    );
+  });
+
+  test("puts a hash of each figure and clip in its URL, so a redrawn file gets a new one", async ({
+    page,
+  }) => {
+    await page.goto(POST);
+    const hashed = /\/posts\/money-on-screen\/images\/[\w-]+\.[0-9a-f]{64}\.(png|mp4)$/;
+    const urls = await page.evaluate(() => [
+      ...[...document.querySelectorAll(".cfimage img, .video video")].map((el) =>
+        el instanceof HTMLVideoElement ? el.poster : (el as HTMLImageElement).src,
+      ),
+      ...[...document.querySelectorAll(".cfimage source")].map((s) => s.getAttribute("srcset")),
+      ...[...document.querySelectorAll(".video source")].map((s) => s.getAttribute("src")),
+      ...[...document.querySelectorAll(".video video[data-poster-mobile]")].map((v) =>
+        v.getAttribute("data-poster-mobile"),
+      ),
+    ]);
+    expect(urls.length).toBeGreaterThan(10);
+    for (const url of urls) expect(url, String(url)).toMatch(hashed);
+  });
+
   test("marks the section being read in the rail, even after a jump", async ({
     page,
     isMobile,

@@ -1,6 +1,9 @@
 {{/* A figure through Cloudflare Images (https://developers.cloudflare.com/images/transform-images/transform-via-url/).
    Transformations are on for the production domain only, so the prefix is too.
-   Styled by .cfimage in the theme's main.css. */}}
+   Each URL carries a hash of the file (fingerprint): Cloudflare caches a
+   transformed image by its URL, so a figure redrawn under the same filename
+   would otherwise keep serving the old picture. Styled by .cfimage in the
+   theme's main.css. */}}
 {{/*
 Parameters:
 src - page resource path (required)
@@ -25,13 +28,13 @@ mobile - page resource path to a version drawn for a phone, shown below 640px (o
 		{{- /* width and height on the img and each source reserve the space. */}}
 		{{- if $mobile }}
 			<picture>
-				<source media="(max-width: 639px)" srcset="{{ print $cdn $mobile.RelPermalink }}"
+				<source media="(max-width: 639px)" srcset="{{ print $cdn ($mobile | fingerprint).RelPermalink }}"
 					width="{{ $mobile.Width }}" height="{{ $mobile.Height }}">
-				<img src="{{ print $cdn .RelPermalink }}" alt="{{ $alt }}" loading="lazy"
+				<img src="{{ print $cdn (. | fingerprint).RelPermalink }}" alt="{{ $alt }}" loading="lazy"
 					width="{{ .Width }}" height="{{ .Height }}">
 			</picture>
 		{{- else }}
-			<img src="{{ print $cdn .RelPermalink }}" alt="{{ $alt }}" loading="lazy"
+			<img src="{{ print $cdn (. | fingerprint).RelPermalink }}" alt="{{ $alt }}" loading="lazy"
 				width="{{ .Width }}" height="{{ .Height }}">
 		{{- end }}
 		{{- with $.Get "caption" }}
