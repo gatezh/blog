@@ -2,11 +2,11 @@
 // against handing out the leftover cents. All in integer cents; the typed total
 // is parsed as a decimal string, never through a float.
 
-// $1 billion: keeps the exact share's cents * 100 below 2^53 (the post's rule 4).
+// $1 billion: keeps the exact share's cents * 100 below 2^53 (the post's rule 13).
 const MAX_CENTS = 100_000_000_000;
 
 // "100.00", "1,234.5" or "100,50" to cents, rounding half up on the first
-// dropped digit; else the message for the reader (rule 12). A comma before one
+// dropped digit; else the message for the reader (rule 7). A comma before one
 // or two final digits is a decimal point (many phone keypads have no ".").
 function parseCents(text: string): number | string {
   const m = /^\s*\$?(?:(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d*))?|(\d+),(\d{1,2}))\s*$/.exec(text);

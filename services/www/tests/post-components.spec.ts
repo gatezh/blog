@@ -29,7 +29,9 @@ test.describe("Reader-friendly post", () => {
     await page.goto(POST);
     const gets = page.locator(".callout-gets");
     await expect(gets).toHaveCount(14);
-    await expect(gets.first()).toContainText("What the user gets: the amount they typed");
+    await expect(gets.first()).toContainText(
+      "What the user gets: the part of the number that matters",
+    );
   });
 
   test("hides the guess's results until asked, without changing the code's size", async ({
@@ -113,7 +115,7 @@ test.describe("Reader-friendly post", () => {
     await total.pressSequentially("234.56");
     await expect(widget.locator("[data-out=fair-sum]")).toContainText("$1,234.56");
 
-    // A wrong total says why once they leave it (rule 12), dims the receipts,
+    // A wrong total says why once they leave it (rule 7), dims the receipts,
     // moves nothing.
     await total.fill("12..3");
     await total.blur();
@@ -165,12 +167,12 @@ test.describe("Reader-friendly post", () => {
 
     await list.getByRole("button", { name: "Copy as Markdown" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toMatch(/^Behind the screen:\n\n- \[x\] 1\. Store amounts as integers/);
-    expect(copied).toContain("\n\nOn the screen:\n\n- [x] 6.");
+    expect(copied).toMatch(/^On the screen:\n\n- \[x\] 1\. Make cents smaller and lighter/);
+    expect(copied).toContain("- [x] 6. Name the missing figure in a warning.");
     expect(copied).toContain(
-      "- [ ] 2. Parse typed amounts as decimal strings, and multiply in `BigInt`",
+      "- [ ] 11. Parse typed amounts as decimal strings, and multiply in `BigInt`",
     );
-    expect(copied).toContain("- [x] 6. Set figures in tabular digits");
+    expect(copied).toContain("\n\nBehind the screen:\n\n- [ ] 10. Store amounts as integers");
   });
 
   test("writes each checklist number beside its box, with no list marker to collide with", async ({
@@ -190,7 +192,7 @@ test.describe("Reader-friendly post", () => {
     );
     // The number is part of the box's name, so a screen reader says which rule.
     await expect(list.getByRole("checkbox").nth(5)).toHaveAccessibleName(
-      /^6\. Set figures in tabular digits/,
+      /^6\. Name the missing figure in a warning/,
     );
   });
 
@@ -222,10 +224,10 @@ test.describe("Reader-friendly post", () => {
     await page.goto(POST);
     await expect(page.locator(".rail")).toBeVisible();
 
-    await page.locator(".rail a", { hasText: "9. Lay the summary out as a sum" }).click();
+    await page.locator(".rail a", { hasText: "4. Lay the summary out as a sum" }).click();
     // A value, not an empty attribute: an empty aria-current means false.
     await expect(page.locator(".rail a[aria-current=location]")).toHaveText(
-      "9. Lay the summary out as a sum",
+      "4. Lay the summary out as a sum",
     );
 
     // Forced colors turn every border into LinkText; the current one stays
@@ -274,8 +276,8 @@ test.describe("Reader-friendly post", () => {
   test("gives the Markdown copy and llms-full.txt the text as written", async ({ request }) => {
     const md = await (await request.get(`${POST}index.md`)).text();
     const full = await (await request.get("/llms-full.txt")).text();
-    for (const text of [md, full]) expect(text).toContain("## Part 1: Behind the screen\n");
-    expect(md).toContain("1. [Store money as integers](#1-store-money-as-integers)");
+    for (const text of [md, full]) expect(text).toContain("## Part 1: On the screen\n");
+    expect(md).toContain("1. [Let the cents step back](#1-let-the-cents-step-back)");
     expect(md).toContain("Math.floor(4.35 * 100)  // 434, from 434.99999999999994");
     expect(md).toContain("```diff");
     expect(md).toMatch(/!\[[^\]]+\]\(\/posts\/money-on-screen\/images\/bill-split\.png\)/);
