@@ -9,7 +9,8 @@
  * figure shows; the devcontainer's has tabular ones) and ffmpeg.
  *
  * Pairs: text column (736px at 2x) and phone (358px at 3x, the `-mobile` files);
- * single cards: phone only; the widget's fallback: column only. Clips are
+ * single cards: phone only; the widget's fallback: column only; the share
+ * card (the front matter's `images:`) at 1200 × 630, twice over. Clips are
  * stepped, not filmed, so a re-run gives the same video. --gif also writes
  * GIFs, for the dev.to cross-post.
  */
@@ -29,6 +30,7 @@ const DEMO = new URL("demo.html", import.meta.url).href;
 const FPS = 30;
 const COLUMN = { width: 736, scale: 2 }; // the blog's text column
 const PHONE = { width: 358, scale: 3 }; // an iPhone's 390 less the padding
+const SHARE = { width: 1200, scale: 2 }; // the og:image card, 1200 × 630, at 2x
 
 const PAIRS = [
   "tabular-digits",
@@ -261,6 +263,8 @@ try {
     await figure(phone, name).screenshot({ path: join(OUT, `${name}.png`) });
   for (const name of COLUMN_ONLY)
     await figure(column, name).screenshot({ path: join(OUT, `${name}.png`) });
+  const share = await openPage(browser, SHARE);
+  await figure(share, "share-card").screenshot({ path: join(OUT, "share-card.png") });
 
   // Each clip on a fresh page, so it starts from the demo's own state.
   await invoiceClip(await openPage(browser, COLUMN), join(OUT, "changed-figures.mp4"), gif);

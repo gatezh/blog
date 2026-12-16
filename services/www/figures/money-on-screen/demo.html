@@ -331,9 +331,70 @@
           max-width: none;
         }
       }
+      /* The post's share card (og:image), 1200 × 630: rule 1 alone, big enough
+         to read in a feed at a third of its size. Bad example first. */
+      figure.share {
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        padding: 44px 40px 34px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .share-title {
+        margin: 0;
+        font: 700 50px/1.1 var(--mono);
+        text-align: center;
+      }
+      .share .pair {
+        gap: 24px;
+      }
+      .share .tag {
+        font-size: 20px;
+        padding: 8px 12px;
+        border-radius: 6px;
+      }
+      .share .panel .tag-row {
+        margin-bottom: 16px;
+        min-height: 36px;
+      }
+      .share .card {
+        padding: 34px 28px 40px;
+        border-radius: 12px;
+      }
+      .share .label {
+        font-size: 26px;
+      }
+      .share .big {
+        margin: 14px 0 0;
+        font-size: 72px;
+      }
+      .share-foot {
+        margin: 0;
+        font: 22px var(--mono);
+        color: var(--muted);
+        text-align: center;
+      }
     </style>
   </head>
   <body>
+    <!-- The share card: the post's rule 1, first on the page so it sits on whole pixels; plain cents then the cents stepping back. -->
+    <figure class="share" data-fig="share-card">
+      <p class="share-title">Let the cents step back</p>
+      <div class="pair">
+        <div class="panel">
+          <div class="tag-row"><span class="tag">plain cents</span></div>
+          <div class="card plain" data-share-balance></div>
+        </div>
+        <div class="panel">
+          <div class="tag-row"><span class="tag">cents step back</span></div>
+          <div class="card" data-share-balance></div>
+        </div>
+      </div>
+      <p class="share-foot">gatezh.com</p>
+    </figure>
+
     <!-- 1. The same transactions in proportional, then tabular digits. Heavy on 1s and 8s,
          the narrowest and widest digits, so 1,111.11 comes out shorter than 888.88. -->
     <figure data-fig="tabular-digits">
@@ -612,6 +673,10 @@
           <div class="row"><span>Interest this month</span><span class="fig">${html(104257, { sign: true })}</span></div>
           <div class="row"><span>Savings goal</span><span class="fig">${html(35000000)}</span></div>`;
       }
+
+      for (const b of document.querySelectorAll("[data-share-balance]"))
+        b.innerHTML = `<div class="label">Available balance</div>
+          <div class="big fig">${html(31498733)}</div>`;
 
       // 3. Split
       for (const s of document.querySelectorAll(".split")) {
