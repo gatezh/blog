@@ -4,11 +4,11 @@
 <div class="widget-head">Try it: split a bill</div>
 <div class="widget-body" data-widget="bill-split">
 	<div class="widget-inputs">
-		{{- /* Unit outside the field (rule 13). */}}
+		{{- /* Unit outside the field (rule 8). */}}
 		<label>Total <span class="widget-unit">$</span><input type="text" name="total" inputmode="decimal" value="100.00" autocomplete="off" aria-describedby="bill-split-error"></label>
 		<label>People <input type="range" name="people" min="2" max="9" value="3"> <output name="n">3</output></label>
 	</div>
-	{{- /* What's wrong with the total (rule 12); its line is reserved. */}}
+	{{- /* What's wrong with the total (rule 7); its line is reserved. */}}
 	<p class="widget-error" id="bill-split-error" aria-live="polite"></p>
 	<div class="widget-cols">
 		<div>

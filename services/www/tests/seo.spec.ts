@@ -256,10 +256,11 @@ test.describe("link previews", () => {
     page,
     request,
   }) => {
-    // Money on Screen's figure is 1472 × 1198; platforms crop to 1.91:1.
+    // Money on Screen's share card is drawn at twice 1200 × 630 (2400 × 1260),
+    // so it is scaled down, not padded; platforms crop anything else to 1.91:1.
     await page.goto("/posts/money-on-screen/");
     const image = await page.locator('meta[property="og:image"]').getAttribute("content");
-    expect(image).toMatch(/\/posts\/money-on-screen\/images\/changed-figures_hu_[\w.]+\.png$/);
+    expect(image).toMatch(/\/posts\/money-on-screen\/images\/share-card_hu_[\w.]+\.png$/);
     await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute(
       "content",
       "1200",
@@ -283,7 +284,7 @@ test.describe("link previews", () => {
     expect(article.image).toHaveLength(sizes.length);
     for (const [i, size] of sizes.entries()) {
       const { url, width, height } = article.image[i];
-      expect(url).toMatch(/\/posts\/money-on-screen\/images\/changed-figures_hu_[\w.]+\.png$/);
+      expect(url).toMatch(/\/posts\/money-on-screen\/images\/share-card_hu_[\w.]+\.png$/);
       expect({ width, height }).toEqual(size);
       const file = await request.get(new URL(url).pathname);
       expect(pngSize(await file.body())).toEqual(size);
