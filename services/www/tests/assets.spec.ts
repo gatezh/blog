@@ -297,11 +297,46 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     await page.locator("#contact-message").fill("Hello");
     await page.locator('#contact-form [type="submit"]').click();
 
-    await expect(page.locator("#contact-error")).toBeVisible();
+    await expect(page.locator("#contact-status")).not.toBeEmpty();
     // Reset by container selector was accepted, and the widget re-issued a token.
     await expect(token).toHaveValue(/.+/, { timeout: 30_000 });
     expect(pageErrors).toEqual([]);
     expect(await violations()).toEqual([]);
+  });
+
+  test("the contact form does not shift as Turnstile renders or a send fails", async ({ page }) => {
+    // Every layout shift, from the first paint; the scroll to #contact-form
+    // puts the form, the widget and the button in the viewport, where a
+    // shift counts.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shifts: number[] };
+      w.__shifts = [];
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          w.__shifts.push((entry as unknown as { value: number }).value);
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const shifts = () =>
+      page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts);
+    await stubGoogleAnalytics(page);
+    await stubPostHog(page);
+    await page.route("http://localhost:8787/**", (route) => route.abort());
+
+    await page.goto("/contact/#contact-form");
+    const token = page.locator('#contact-form input[name="cf-turnstile-response"]');
+    await expect(token).toHaveValue(/.+/, { timeout: 30_000 });
+    // The flexible widget fills the reserved box exactly.
+    const box = await page.locator("#contact-turnstile").boundingBox();
+    expect(box?.height).toBe(65);
+    expect(await shifts()).toEqual([]);
+
+    await page.locator("#contact-name").fill("Ada");
+    await page.locator("#contact-email").fill("ada@example.com");
+    await page.locator("#contact-message").fill("Hello");
+    await page.locator('#contact-form [type="submit"]').click();
+    await expect(page.locator("#contact-status")).not.toBeEmpty();
+    // Includes shifts right after the click, which CLS itself would excuse.
+    expect(await shifts()).toEqual([]);
   });
 
   test("contact outcomes reach PostHog, and nothing the visitor typed does", async ({ page }) => {

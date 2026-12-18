@@ -6,6 +6,10 @@
 // Turnstile's api.js (loaded from contact.html's head, implicit rendering)
 // renders the widget into #contact-turnstile and adds the hidden
 // cf-turnstile-response input to the form.
+//
+// Nothing here moves the layout: the Turnstile box, the status line and the
+// sent panel have their space before this script runs (the "Contact form"
+// rules in the theme's main.css).
 declare global {
   interface Window {
     turnstile?: { reset(widget?: string): void };
@@ -37,8 +41,8 @@ if (!apiUrl) {
   const submitText = byId("submit-text");
   const submitIcon = byId("submit-icon");
   const submitSpinner = byId("submit-spinner");
-  const errorDiv = byId("contact-error");
-  const errorText = byId("contact-error-text");
+  const status = byId("contact-status");
+  const stack = byId("contact");
   const successDiv = byId("contact-success");
 
   // The widget is rendered only when a Turnstile site key is configured.
@@ -52,13 +56,15 @@ if (!apiUrl) {
     submitSpinner.toggleAttribute("hidden", !loading);
   };
 
+  // The status line is always in the layout; only its text changes.
   const showError = (message: string): void => {
-    errorText.textContent = message;
-    errorDiv.hidden = false;
+    status.textContent = message;
+    status.dataset.tone = "error";
   };
 
   const hideError = (): void => {
-    errorDiv.hidden = true;
+    status.textContent = "";
+    delete status.dataset.tone;
   };
 
   const isValidEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -122,8 +128,13 @@ if (!apiUrl) {
       }
 
       if (response.ok && data.success) {
-        form.hidden = true;
+        // The sent panel takes the form's place in the same grid cell, and
+        // the form stays there, faded out, invisible and inert, so the page
+        // keeps its height. Focus moves to the panel, which reads it out.
+        form.inert = true;
+        stack.dataset.state = "sent";
         successDiv.hidden = false;
+        successDiv.focus();
         window.posthog?.capture("contact_form_submitted");
       } else {
         showError(data.error || "Failed to send message. Please try again.");
