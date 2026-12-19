@@ -46,6 +46,10 @@
 		</div>
 	</section>
 
+	{{- if .Params.showCredentials }}
+		<div class="mb-10">{{ partial "credentials.html" . }}</div>
+	{{- end }}
+
 	<div class="article-content prose max-w-none">
 		{{ .Content }}
 	</div>
