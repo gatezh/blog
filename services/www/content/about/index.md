@@ -6,6 +6,7 @@ description: "About Serge Gatezh, a product engineer who turns messy business pr
 tagline: "I turn messy business processes into simple, secure software."
 role: "Product Engineer · Calgary, Canada"
 portrait: "images/serge-gatezh-sticker.png"
+showCredentials: true
 ---
 
 I'm a product engineer. I've built web applications since 2018, on remote teams since 2020.

@@ -663,19 +663,26 @@ test.describe("identity structured data", () => {
     ]);
   });
 
-  test("/ever-learning/ shows the credential badge, linked to its verification", async ({
-    page,
-    request,
-  }) => {
-    await page.goto("/ever-learning/");
-    const badge = page.locator("header .credentials a.credential");
-    await expect(badge).toHaveAttribute("href", /^https:\/\/www\.credly\.com\/badges\//);
-    const img = badge.locator("img");
-    await expect(img).toHaveAttribute("alt", /Claude Certified Architect.*Anthropic/);
-    const res = await request.get((await img.getAttribute("src")) as string);
-    expect(res.status()).toBe(200);
-    expect(res.headers()["content-type"]).toBe("image/webp");
-  });
+  // The card's text names the credential, so the badge image is decorative
+  // (alt="") and the link's accessible name is that text.
+  for (const path of ["/about/", "/ever-learning/"]) {
+    test(`${path} shows the credential card, linked to its verification`, async ({
+      page,
+      request,
+    }) => {
+      await page.goto(path);
+      const card = page
+        .getByRole("region", { name: "Certifications" })
+        .getByRole("link", { name: /Claude Certified Architect, Foundations.*Anthropic/ });
+      await expect(card).toHaveAttribute("href", /^https:\/\/www\.credly\.com\/badges\//);
+      await expect(card).toContainText("Verify on Credly");
+      const img = card.locator("img");
+      await expect(img).toHaveAttribute("alt", "");
+      const res = await request.get((await img.getAttribute("src")) as string);
+      expect(res.status()).toBe(200);
+      expect(res.headers()["content-type"]).toBe("image/webp");
+    });
+  }
 
   // params.socialIcons feeds the Person sameAs, the footer's rel=me links and
   // llms.txt. The profiles come from the page, so adding one needs no edit here.
