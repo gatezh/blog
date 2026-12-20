@@ -30,6 +30,9 @@
       "enabled": true,
     },
   },
+  // Wrangler 4.110+ sends every dependency's name and installed version with
+  // each upload by default; this keeps that list out of it. Top-level only.
+  "dependencies_instrumentation": { "enabled": false },
 
   // Each env names the Worker it deploys today. Renaming one deploys a new
   // Worker and orphans the live one with its custom domain: see "Remaining:

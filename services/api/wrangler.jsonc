@@ -19,6 +19,9 @@
   // because wrangler uploads maps by default only from 4.150.0; every env
   // inherits it.
   "upload_source_maps": true,
+  // Wrangler 4.110+ sends every dependency's name and installed version with
+  // each upload by default; this keeps that list out of it. Top-level only.
+  "dependencies_instrumentation": { "enabled": false },
   // GET / returns the running version id, so the deploy can tell the version
   // it staged at 0% from the live one. Not inherited: repeated in every env.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
