@@ -24,6 +24,8 @@ Deployment is handled via GitHub Actions only. There is deliberately no local
 `deploy` script: a local build reads `.env.local`, whose localhost `baseURL` and
 always-pass Turnstile test keys must never reach a deployed Worker. See
 `docs/deployment.md` for the full setup and the planned Worker rename.
+No deploy-capable Cloudflare credential is kept locally, and Claude Code's deny
+rules and MCP hook refuse local deploys (docs/deployment.md, "Deploy policy").
 
 - `deploy-staging.yml` — push to `master` (or dispatch) → staging
   (`staging-www.gatezh.com`, `staging-api.gatezh.com`).

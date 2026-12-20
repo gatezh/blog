@@ -34,6 +34,11 @@
   mode they still prompt: no allow rule covers them. `gh workflow run release.yml`
   and `rollback.yml` deploy production (rollback.yml staging too);
   `deploy-staging.yml` deploys staging.
+- **Never deploy from local** or work around the deploy guards (docs/deployment.md,
+  "Deploy policy"); the local build check is `bun run build` (`build:api` is a wrangler
+  dry run).
+- **Never create or use a deploy-capable Cloudflare credential locally**: no
+  `wrangler login`, no `CLOUDFLARE_API_TOKEN` in `.env*`.
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
 

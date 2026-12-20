@@ -4,10 +4,11 @@ How gatezh.com is configured and deployed.
 
 ## Deployment model
 
-| Path                 | Trigger                    | Target     |
-| -------------------- | -------------------------- | ---------- |
-| `deploy-staging.yml` | push to `master`, dispatch | staging    |
-| `release.yml`        | manual dispatch → `v*` tag | production |
+| Path                 | Trigger                    | Target                                         |
+| -------------------- | -------------------------- | ---------------------------------------------- |
+| `deploy-staging.yml` | push to `master`, dispatch | staging                                        |
+| `release.yml`        | manual dispatch → `v*` tag | production                                     |
+| `rollback.yml`       | manual dispatch            | either, back to an uploaded version (no build) |
 
 Same model as the other projects on this stack: merging to `master` deploys
 staging; production only ever runs a tagged release.
@@ -24,6 +25,32 @@ tag (`wrangler versions upload --tag`), so the dashboard's **Deployments** list
 says which release every version is. **Re-run all jobs** on a release that
 already tagged its commit deploys that same release again instead of bumping a
 second tag onto the commit.
+
+### Deploy policy
+
+- Deploys run only in CI: `deploy-staging.yml` (push to `master`) ships
+  staging, `release.yml` (manual dispatch, `v*` tag) ships production, and
+  `rollback.yml` rolls either back. There is no local deploy command; do not
+  add one.
+- The only deploy-capable Cloudflare credential is the `CLOUDFLARE_API_TOKEN`
+  GitHub secret. Never create one on a developer machine or devcontainer: no
+  `wrangler login`, no write-scoped `cf auth login`, and no
+  `CLOUDFLARE_API_TOKEN` in `.env` / `.env.local`, which the `cf` CLI loads
+  automatically.
+- To debug, use read-only access: the dashboard,
+  `cf auth login --scopes <read-only scopes>`, or a token with read
+  permissions only.
+- The Cloudflare MCP signs in as a person and can do whatever that person can,
+  deploys included. Authorize it without the Workers write permissions where
+  possible, and use it to read and provision, never to deploy.
+- Claude Code guards, in `.claude/settings.json`: deny rules on wrangler and
+  `cf` deploys, version uploads, rollbacks, secrets, deletes and logins in every
+  launcher and path form (and on a dry-run build turned real); ask rules on
+  `curl` / `wget` to `api.cloudflare.com`; and a `PreToolUse` hook
+  (`.claude/hooks/block-cloudflare-deploy.sh`) that refuses deploy writes
+  through the Cloudflare MCP. They also deny the read-only
+  `wrangler deployments list`: use the dashboard. They stop mistakes; the
+  credential rule above is the control.
 
 ### Upload, then promote
 
@@ -319,12 +346,10 @@ out of the file rather than uploaded empty. Each env's `secrets.required` in
 `services/api/wrangler.jsonc` would fail the upload of a version that lacks a
 listed secret; it lists none, because every secret above is optional. A deploy only ever **adds or replaces**
 secrets: one GitHub does not hold is left alone on the Worker. So deleting a
-GitHub secret does not remove it from the Worker — do that as well:
-
-```bash
-cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env production
-cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env staging
-```
+GitHub secret does not remove it from the Worker — do that as well, in the
+dashboard (no deploy credential is kept locally, see "Deploy policy"):
+Workers & Pages → `gatezh-com-email-worker` (and `-staging`) → **Settings** →
+**Variables and Secrets** → delete it.
 
 ## Cutover history
 
