@@ -53,7 +53,8 @@
 
 ## Pre-Completion Checks
 Before finishing any feature or change, **ALWAYS run verification**:
-- `bun run check` from root — lint, workflow lint (actionlint), format, Hugo
+- `bun run check` from root — lint, workflow lint (actionlint, plus shellcheck on the
+  scripts in `.github/actions/`, `.claude/hooks/` and `.githooks/`), format, Hugo
   template format, typecheck, production build, `bun dedupe --check` (no
   removable duplicate in `bun.lock`) and `check:extra` (the hook and deploy
   preflight table tests, and the client-config assertion). This is the exact gate CI runs; running the individual

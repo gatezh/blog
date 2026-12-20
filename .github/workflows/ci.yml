@@ -70,7 +70,8 @@ jobs:
       # gate. The production build runs here, which is why there is no
       # separate build job — adding one back would build the site twice per
       # PR. actionlint also runs shellcheck (pinned in .mise.toml) on every
-      # `run:` block.
+      # `run:` block; `lint:actions` shellchecks the standalone scripts too
+      # (.github/actions, .claude/hooks, .githooks).
       - name: Check
         run: bun run check
 

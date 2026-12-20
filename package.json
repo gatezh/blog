@@ -22,7 +22,7 @@
     "typecheck": "bun --filter '*' typecheck && tsc --noEmit -p .github/actions",
     "lint": "bunx oxlint",
     "lint:fix": "bunx oxlint --fix",
-    "lint:actions": "actionlint && shellcheck .github/actions/*/*.sh",
+    "lint:actions": "actionlint && shellcheck .github/actions/*/*.sh .claude/hooks/*.sh .githooks/*",
     "format": "bunx oxfmt .",
     "format:check": "bunx oxfmt --check .",
     "format:hugo": "gotmplfmt -w services/www/themes services/www/layouts",
