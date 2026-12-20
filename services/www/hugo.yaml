@@ -298,9 +298,9 @@ params:
   # Location goes in the About role line and JSON-LD, not in titles or descriptions.
   homeTitle: "Serge Gatezh · Product Engineer · Cloudflare, TypeScript"
   # Meta description and WebSite description, under 160 characters.
-  description: "Serge Gatezh, product engineer. Messy business processes into simple, secure software, shipped end to end on Cloudflare's free tier with security-first AI."
+  description: "Serge Gatezh, product engineer. I build simple, secure software end to end on Cloudflare's free tier and write about what I learn."
   # Person.description in the JSON-LD: the positioning sentence, verbatim.
-  bio: "Serge Gatezh is a product engineer who turns messy business processes into simple, secure software, shipped end to end on zero-cost edge infrastructure using security-first AI workflows."
+  bio: "Serge Gatezh is a product engineer who builds simple, secure software end to end, and writes about what he learns along the way."
   jobTitle: "Product Engineer"
   author: "Serge Gatezh"
   # Searchable nouns first (role, stack), as the per-surface headlines do.
@@ -312,7 +312,7 @@ params:
   # becomes its Article JSON-LD `image`. Rendered from brand/share-image.html
   # by `bun run brand`.
   images: ["brand/share.png"]
-  imageAlt: "Serge Gatezh, Product Engineer: I turn messy business processes into simple, secure software."
+  imageAlt: "Serge Gatezh, Product Engineer: I build simple, secure software end to end."
 
   # Credentials: Person.hasCredential in the JSON-LD (seo.html) and a card
   # under the header of any page that sets `showCredentials: true` (About,
