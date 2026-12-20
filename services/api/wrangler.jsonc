@@ -5,8 +5,7 @@
   // `--env` cannot reach production or staging.
   "name": "gatezh-com-email-worker-local",
   "main": "src/index.ts",
-  // Kept equal to services/www's, and bumped together with it and the wrangler
-  // catalog pin — see the note there.
+  // Kept equal to services/www's and bumped together with it: see the note there.
   "compatibility_date": "2026-07-29",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
