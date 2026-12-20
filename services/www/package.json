@@ -11,7 +11,7 @@
     "test": "bunx playwright test",
     "test:ui": "bunx playwright test --ui",
     "test:report": "bunx playwright show-report",
-    "typecheck": "bun check && bun check -p scripts"
+    "typecheck": "bun check && bun check -p scripts && bun check -p tests"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.3",

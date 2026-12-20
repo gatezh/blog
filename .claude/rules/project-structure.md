@@ -26,7 +26,7 @@ This is a Bun monorepo for gatezh.com:
 │   │   ├── hugo.yaml           # Hugo configuration
 │   │   ├── package.json        # Web app dependencies
 │   │   ├── wrangler.jsonc      # Workers static assets config (no Worker code)
-│   │   └── tsconfig.json       # TypeScript config for assets/js
+│   │   └── tsconfig.json       # Browser scripts; scripts/ and tests/ have their own
 │   │
 │   └── api/                    # Cloudflare Worker
 │       ├── src/

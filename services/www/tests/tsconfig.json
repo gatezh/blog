@@ -1,0 +1,9 @@
+{
+  // Playwright specs run in Node, but their page.evaluate callbacks run in the
+  // browser: Node types plus the site's DOM lib.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["./**/*.ts"]
+}

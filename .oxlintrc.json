@@ -15,7 +15,6 @@
     "**/.vite",
     "**/*.min.js",
     "**/public",
-    "services/www/themes",
     "services/www/static",
     "services/www/layouts",
     "services/www/content"
