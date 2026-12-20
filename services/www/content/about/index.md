@@ -2,8 +2,8 @@
 title: "About"
 layout: about
 comments: false
-description: "About Serge Gatezh, a product engineer who turns messy business processes into simple, secure software, shipped end to end on the edge."
-tagline: "I turn messy business processes into simple, secure software."
+description: "About Serge Gatezh, a product engineer who builds simple, secure software end to end and writes about what he learns along the way."
+tagline: "I build simple, secure software end to end."
 role: "Product Engineer · Calgary, Canada"
 portrait: "images/serge-gatezh-sticker.png"
 showCredentials: true
