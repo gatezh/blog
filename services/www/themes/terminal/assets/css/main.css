@@ -487,21 +487,13 @@
   }
 
   /* -------------------------------------------------------------------------
-     List page intro and credential badges - see _partials/credentials.html
+     Credential cards - see _partials/credentials.html
+     The badge artwork is the one coloured thing; the card itself uses the
+     terminal window's tokens, and only its border answers hover and focus.
      ------------------------------------------------------------------------- */
-  .list-page-intro {
+  .credentials ul {
     display: grid;
-    gap: 1.25rem;
-
-    @variant sm {
-      grid-template-columns: 1fr auto;
-      align-items: center;
-    }
-  }
-
-  .credentials {
-    display: flex;
-    gap: 1rem;
+    gap: 0.75rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -509,17 +501,72 @@
 
   .credentials .credential {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 0.25rem;
-    font-size: 0.75rem;
-    color: var(--color-terminal-muted);
+    gap: 1.25rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: 1rem 1.5rem 1rem 1rem;
+    border: 1px solid var(--color-terminal-border);
+    border-radius: 0.5rem;
+    background-color: var(--color-terminal-code-bg);
+    color: var(--color-terminal-fg);
     text-decoration: none;
+    transition: border-color 200ms ease;
+
+    @variant max-sm {
+      gap: 1rem;
+      padding: 0.75rem 1rem 0.75rem 0.75rem;
+    }
   }
 
   .credentials .credential:hover,
   .credentials .credential:focus-visible {
+    border-color: var(--color-terminal-accent);
+  }
+
+  .credentials .credential img {
+    flex-shrink: 0;
+    width: 8rem;
+    height: auto;
+
+    @variant max-sm {
+      width: 5.5rem;
+    }
+  }
+
+  .credential-text {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .credential-name {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .credential-meta {
+    font-size: 0.875rem;
+    color: var(--color-terminal-muted);
+  }
+
+  .credential-verify {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
     color: var(--color-terminal-accent);
+  }
+
+  /* An inline-block takes no underline from its parent: the "> " stays bare. */
+  .credential-verify::before {
+    display: inline-block;
+    white-space: pre;
+  }
+
+  .credential:hover .credential-verify,
+  .credential:focus-visible .credential-verify {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   /* -------------------------------------------------------------------------
