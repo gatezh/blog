@@ -111,22 +111,17 @@ jobs:
 
       - uses: $/.github/actions/setup
 
-      # Not cached: Playwright's CI docs advise against caching browsers, and a
-      # per-PR cache entry of a few hundred MB fills the repository's quota.
-      # Every project in playwright.config.ts runs headless Chromium, which is
-      # the headless shell, so the full Chromium build is not downloaded.
-      #
-      # TEMPORARY: no --with-deps. Canonical's DNS outage (2026-11-11, from
-      # 14:26 UTC) stops apt on GitHub's runners (actions/runner-images#15296,
-      # #15297). The runner image already has every library the shell needs;
-      # --with-deps only added nine fallback fonts the tests don't use. A
-      # missing library would fail the browser launch by name, not silently.
-      # Restore --with-deps once apt resolves again (gatezh/blog#168).
-      # About 17 s normally. In the outage above, apt's retries ran for about
-      # 10 minutes per attempt before failing.
+      # Not cached (https://playwright.dev/docs/ci): a restore costs about what
+      # the download does, the system dependencies have to be installed on
+      # every run anyway, and a per-PR entry of a few hundred MB fills the
+      # repository's quota. --only-shell: every project in playwright.config.ts
+      # is headless Chromium with no `channel`, which runs on the headless
+      # shell; a headed or channel run needs the full build, so drop the flag.
+      # About 17 s; the timeout stops apt retrying for 10 minutes when the
+      # Ubuntu mirrors are unreachable (2026-11-11).
       - name: Install Playwright browsers
         timeout-minutes: 3
-        run: bunx playwright install --only-shell chromium
+        run: bunx playwright install --with-deps --only-shell chromium
 
       - name: Run unit tests
         run: bun run test
@@ -136,13 +131,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:e2e
 
-      # A red run can be read without reproducing it: the HTML report carries
-      # the failures' screenshots and retry traces. Open it with
-      # `bunx playwright show-report <dir>`. No secrets reach this job.
+      # A red or flaky run can be read without reproducing it: the HTML report
+      # carries the failures' screenshots and retry traces, kept also when a
+      # retry passed. Open it with `bunx playwright show-report <dir>`. No
+      # secrets reach this job.
       - name: Upload Playwright report
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: services/www/playwright-report/
-          retention-days: 14
+          retention-days: 30
