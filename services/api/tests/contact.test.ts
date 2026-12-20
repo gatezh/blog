@@ -380,6 +380,28 @@ describe("rate limit", () => {
     expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(429);
     expect(verified).toBe(false);
   });
+
+  test("a failing limiter lets the message through", async () => {
+    const limiter = {
+      limit: () => Promise.reject(new Error("limiter down")),
+    };
+    const env = { ...ENV, CONTACT_RATE_LIMIT: limiter };
+    expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(200);
+  });
+
+  test("no client IP or no binding skips the limit", async () => {
+    let calls = 0;
+    const limiter = {
+      limit: async () => (calls++, { success: false }),
+    };
+    expect(
+      (await app.request("/", request(VALID), { ...ENV, CONTACT_RATE_LIMIT: limiter })).status,
+    ).toBe(200);
+    expect(calls).toBe(0);
+
+    const { CONTACT_RATE_LIMIT: _omitted, ...noBinding } = ENV;
+    expect((await app.request("/", from("203.0.113.7"), noBinding)).status).toBe(200);
+  });
 });
 
 describe("header safety", () => {

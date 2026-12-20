@@ -279,18 +279,30 @@ const bodyCap = bodyLimit({
   onError: (c) => c.json({ error: "Message is too large." }, 413),
 });
 
+// The CONTACT_RATE_LIMIT `period` in wrangler.jsonc; the binding does not expose it.
+const RATE_LIMIT_PERIOD_SECONDS = 60;
+
 // Turnstile proves a person solved a challenge, not how many messages they may
 // send: a solving service turns each token into an email. Checked before the
 // body and Turnstile, so a flood spends neither. CF-Connecting-IP is set by
 // Cloudflare's edge on every request, and this Worker is only reachable
-// through it, so a client cannot choose its own key.
+// through it, so a client cannot choose its own key. Without an IP there is no
+// key (a constant would pool every such caller), and a limiter outage must not
+// take the form down: both skip the limit.
 const rateLimited = createMiddleware<Env>(async (c, next) => {
-  const key = c.req.header("CF-Connecting-IP") ?? "unknown";
-  const { success } = await c.env.CONTACT_RATE_LIMIT.limit({ key });
-  if (!success) {
-    return c.json({ error: "Too many messages. Please wait a minute and try again." }, 429, {
-      "Retry-After": "60",
-    });
+  const ip = c.req.header("CF-Connecting-IP");
+  const limiter = c.env.CONTACT_RATE_LIMIT;
+  if (ip && limiter) {
+    try {
+      const { success } = await limiter.limit({ key: `contact:${ip}` });
+      if (!success) {
+        return c.json({ error: "Too many messages. Please wait a minute and try again." }, 429, {
+          "Retry-After": String(RATE_LIMIT_PERIOD_SECONDS),
+        });
+      }
+    } catch (err) {
+      console.error("Rate limiter failed, letting the request through:", err);
+    }
   }
   await next();
 });
