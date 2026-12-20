@@ -23,10 +23,16 @@
 ## Git Guards
 - Never push to `master` (it deploys staging): push a feature branch and open a PR.
   The `pre-push` hook `.githooks/protect-master.sh` (turned on by `bun install`)
-  refuses any push that updates or deletes `master` or `main`, a deny rule refuses
-  `git … --no-verify`, and `gh pr merge` asks. It is skipped by `--no-verify` outside
-  Claude Code, a `core.hooksPath` override, or a checkout without `.githooks/` or where
-  `bun install` never ran.
+  refuses any push that updates or deletes `master` or `main`, and a deny rule refuses
+  `git … --no-verify`. It is skipped by `--no-verify` outside Claude Code, a
+  `core.hooksPath` override, or a checkout without `.githooks/` or where `bun install`
+  never ran.
+- Merging (`gh pr merge`) and releasing (`gh workflow run`) have no ask rule, so
+  autonomous runs do not stall: auto mode's classifier blocks merging an unapproved PR
+  and production deploys unless the owner names the action and its target (the PR, the
+  release); an approval covers one action unless the owner makes it standing. In Manual
+  mode they still prompt: no allow rule covers them. `gh workflow run release.yml`
+  deploys production; `deploy-staging.yml` deploys staging.
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
 
