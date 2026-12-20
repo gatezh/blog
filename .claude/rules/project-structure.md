@@ -39,6 +39,7 @@ This is a Bun monorepo for gatezh.com:
 │
 ├── .github/
 │   ├── workflows/
+│   │   ├── audit.yml           # weekly `bun audit` (ci.yml runs it per PR)
 │   │   ├── ci.yml              # PR checks + tests; also called by both deploys
 │   │   ├── deploy-staging.yml  # push to master → staging
 │   │   ├── release.yml         # dispatch → v* tag → production

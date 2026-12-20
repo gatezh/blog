@@ -23,7 +23,7 @@ on:
         options: [patch, minor, major]
         default: patch
       version:
-        description: Existing version to redeploy, e.g. 1.4.2 (redeploy only)
+        description: Existing version to redeploy, e.g. 1.4.2 (redeploy only); only a version that has shipped
         type: string
         required: false
 
@@ -99,7 +99,8 @@ jobs:
   # The whole of CI on the commit about to be tagged, before anything is
   # tagged — a failure leaves no release behind. Not on a redeploy: that tag
   # passed CI when it was released, and a rollback mid-incident must not wait on
-  # a flaky test or a newer ci.yml the old tree cannot satisfy.
+  # a flaky test, a newer ci.yml the old tree cannot satisfy, or an advisory
+  # published since against its bun.lock.
   ci:
     needs: preflight
     if: inputs.action == 'create'
