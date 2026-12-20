@@ -10,6 +10,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": false,
+    // Workers Logs stores the full request URL; a token in a query string
+    // would sit there in plaintext.
+    "redact_query_string": true,
     "logs": {
       "enabled": true,
     },
