@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { HTTPException } from "hono/http-exception";
 
 import app from "../src/index";
 
@@ -195,6 +196,27 @@ describe("upstream failures", () => {
     expect(signal).toBeInstanceOf(AbortSignal);
     expect(res.status).toBe(502);
     expect(sentEmail).toBeNull();
+  });
+
+  test("siteverify's own internal-error is a 502, not a captcha failure", async () => {
+    turnstileResponse = { success: false, "error-codes": ["internal-error"] };
+
+    const res = await submit(VALID);
+    expect(res.status).toBe(502);
+    expect(sentEmail).toBeNull();
+  });
+
+  test("a bare 5xx HTTPException keeps its status but not its message", async () => {
+    const env = {
+      ...ENV,
+      get FROM_EMAIL(): string {
+        throw new HTTPException(503, { message: "secret detail" });
+      },
+    };
+
+    const res = await app.request("/", request(VALID), env);
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(await res.json())).not.toContain("secret detail");
   });
 
   test("a Resend failure is a JSON 500 that leaks nothing", async () => {

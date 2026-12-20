@@ -62,8 +62,9 @@ async function verifyTurnstile(
     formData.append("remoteip", ip);
   }
 
-  // Any siteverify failure, a hang included (fetch has no timeout of its own),
-  // is Cloudflare's outage: 502, through app.onError.
+  // Any siteverify failure, a hang (fetch has no timeout of its own) and its own
+  // `internal-error` included, is Cloudflare's outage: 502. The attached `res`
+  // keeps this message, which app.onError would replace for a bare 5xx.
   let result: TurnstileVerifyResponse;
   try {
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
@@ -76,11 +77,13 @@ async function verifyTurnstile(
     });
     if (!response.ok) throw new Error(`siteverify answered ${response.status}`);
     result = (await response.json()) as TurnstileVerifyResponse;
+    if (result["error-codes"]?.includes("internal-error")) {
+      throw new Error("siteverify answered internal-error");
+    }
   } catch (err) {
     console.error("Turnstile siteverify failed:", err);
-    throw new HTTPException(502, {
-      message: "Captcha verification is unavailable. Please try again later.",
-    });
+    const message = "Captcha verification is unavailable. Please try again later.";
+    throw new HTTPException(502, { message, res: Response.json({ error: message }) });
   }
 
   if (!result.success) {
@@ -383,14 +386,15 @@ app.post("/", rateLimited, contactForm, async (c) => {
 });
 
 // Errors nothing above handled: the validator's 400 for malformed JSON, the
-// 502 for an unreachable siteverify, or a throw from Resend. Every error body
-// is JSON, so the form can show it.
+// 502 for an unreachable siteverify, or an unexpected throw. Every error body
+// is JSON, so the form can show it. A 5xx never shows its own message, which
+// may be internal; one that attached a response chose what the client reads.
 app.onError((err, c) => {
-  if (err instanceof HTTPException) {
-    return c.json({ error: err.message }, err.status);
-  }
-  console.error("Worker error:", err);
-  return c.json({ error: "An unexpected error occurred. Please try again." }, 500);
+  const status = err instanceof HTTPException ? err.status : 500;
+  if (status >= 500) console.error("Worker error:", err);
+  if (err instanceof HTTPException && err.res) return err.getResponse();
+  const error = status < 500 ? err.message : "An unexpected error occurred. Please try again.";
+  return c.json({ error }, status);
 });
 
 // Googlebot crawls this host and issues GET, not POST. Answering 405 put the
