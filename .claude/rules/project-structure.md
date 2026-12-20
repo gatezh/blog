@@ -41,7 +41,8 @@ This is a Bun monorepo for gatezh.com:
 │   ├── workflows/
 │   │   ├── ci.yml              # PR checks + tests; also called by both deploys
 │   │   ├── deploy-staging.yml  # push to master → staging
-│   │   └── release.yml         # dispatch → v* tag → production
+│   │   ├── release.yml         # dispatch → v* tag → production
+│   │   └── rollback.yml        # dispatch → an uploaded version, no rebuild
 │   ├── actions/
 │   │   ├── setup/              # mise tools + bun install (composite)
 │   │   ├── check-deploy-config/ # deploy config gate (composite + tested script)

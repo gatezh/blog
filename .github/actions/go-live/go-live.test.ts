@@ -409,10 +409,10 @@ for (const [workflow, envArg] of [
       const summary = h.summary();
       expect(summary).toContain("## promote failed");
       const www = summary.indexOf(
-        `--cwd services/www ${envArg.replace("=", '="')}" www-old@100% --yes`,
+        `${envArg.replace("--env", "-f environment")} -f worker=www -f version_id=www-old `,
       );
       const api = summary.indexOf(
-        `--cwd services/api ${envArg.replace("=", '="')}" api-old@100% --yes`,
+        `${envArg.replace("--env", "-f environment")} -f worker=api -f version_id=api-old `,
       );
       expect(www).toBeGreaterThan(-1);
       expect(api).toBeGreaterThan(www);
@@ -516,9 +516,9 @@ for (const [workflow, envArg] of [
       // api is still taken out.
       expect(h.deployment("api")).toEqual([{ version_id: "api-old", percentage: 100 }]);
       expect(h.summary()).toContain(
-        `--cwd services/www ${envArg.replace("=", '="')}" www-old@100% --yes`,
+        `${envArg.replace("--env", "-f environment")} -f worker=www -f version_id=www-old `,
       );
-      expect(h.summary()).not.toContain("services/api");
+      expect(h.summary()).not.toContain("worker=api");
     });
   });
 }

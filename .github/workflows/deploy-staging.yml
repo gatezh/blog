@@ -259,6 +259,13 @@ jobs:
     environment:
       name: staging
       url: https://staging-www.gatezh.com
+    # rollback.yml shares this group, so a rollback waits for at most one
+    # go-live, never for CI. `queue: max` keeps a waiting go-live or rollback
+    # from being replaced.
+    concurrency:
+      group: go-live-staging-${{ github.ref }}
+      cancel-in-progress: false
+      queue: max
     # What the go-live action reads (go-live.sh lists it).
     env:
       WRANGLER_ENV: staging

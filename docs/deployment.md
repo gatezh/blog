@@ -71,7 +71,7 @@ phases with Cloudflare's
    last step takes the staged versions out again (each Worker's live version
    redeployed alone at 100%), so the override stops reaching them. Only a
    failed or cancelled promote can leave something to restore, and then that
-   step prints the exact `wrangler versions deploy` commands that put back what
+   step prints the exact `rollback.yml` dispatches that put back what
    was live instead of running them (re-running `go-live` may be the better fix). A
    part-way promote leaves at most the api newer than the site, which the
    api-first order already requires to work, and re-running `go-live` finishes
@@ -124,8 +124,8 @@ Two consequences:
 ### Rolling back
 
 A failed check promotes nothing, so it needs no rollback. A failed promote
-prints the restore command in the run summary (see above). To go back from a
-version that passed its checks:
+prints the `rollback.yml` commands that restore it in the run summary (see
+above). To go back from a version that passed its checks:
 
 - **Staging, by re-run:** re-run `go-live` on the newest successful run that
   is older than the run of the commit staging serves now. It stages that run's
@@ -168,14 +168,26 @@ version that passed its checks:
   `env.production` existed in `wrangler.jsonc`, which deployed from the top
   level: roll back to one of those instantly, below. To see
   which release is live: `git tag --points-at <build-commit of https://gatezh.com/>`.
-- **Instantly, either environment:** Workers & Pages → the Worker →
-  **Deployments** → the version tagged with the previous release →
-  **Rollback**, or `bunx wrangler rollback <version-id> --env production` (or
-  `--env staging`) from `services/www` or `services/api`. No rebuild and no checks; Cloudflare keeps the last 100
-  versions. Always name the version: after a run that stopped before
-  promoting, a bare `wrangler rollback` picks the live one again. Roll back
-  both Workers, www first, so a new site never meets an old api. The next
-  deploy replaces the rollback.
+- **Instantly, either environment:** the Rollback workflow re-points a Worker
+  at a version Cloudflare already holds, with no rebuild and no checks:
+
+  ```bash
+  gh workflow run rollback.yml -f environment=production -f worker=www -f version_id=<id> -f reason="<why>"
+  ```
+
+  Find the version ID on the Worker's **Deployments** page (tagged with its
+  release) or with `wrangler deployments list --env production`. Name it: an
+  empty `version_id` picks the previous deployment's 100% version, which after
+  a run that stopped with a version staged at 0% is the live one again.
+  `worker=all` (no version ID) rolls back www, then api, so a new site never
+  meets an old api. A version keeps the vars and secrets it was uploaded with,
+  and bound resources are not rolled back. Cloudflare keeps
+  the last 100 versions and may delete those older than 30 days. It runs only
+  from `master` and waits for at most one `go-live` of that environment, never
+  for CI; a deploy still in CI promotes after it, so cancel that run first if it
+  must not ship. The next deploy replaces the rollback. Claude Code may not
+  roll back locally (deny rules); it dispatches this workflow only when the
+  owner names the rollback and its target, otherwise it proposes the command.
 
 ### Why release-anchored production
 

@@ -28,8 +28,10 @@ always-pass Turnstile test keys must never reach a deployed Worker. See
 - `deploy-staging.yml` — push to `master` (or dispatch) → staging
   (`staging-www.gatezh.com`, `staging-api.gatezh.com`).
 - `release.yml` — manual dispatch → `v*` tag → production. **The only
-  production path**; `action: redeploy` rolls back to an earlier tag, and
-  `wrangler rollback --env production` / the dashboard rolls back instantly.
+  production path**; `action: redeploy` rolls back to an earlier tag.
+- `rollback.yml` — manual dispatch → puts a Worker of either environment back
+  on a version Cloudflare already holds (no rebuild); it shares the `go-live`
+  job's concurrency group, so it waits for at most one go-live, never for CI.
 - Both run `preflight → ci → build → upload → go-live` (release adds `release` after
   `ci`). `preflight` checks the environment's config before CI; in staging it
   also skips CI when a pull request run already passed on the same tree (a

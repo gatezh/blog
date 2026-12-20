@@ -32,7 +32,8 @@
   and production deploys unless the owner names the action and its target (the PR, the
   release); an approval covers one action unless the owner makes it standing. In Manual
   mode they still prompt: no allow rule covers them. `gh workflow run release.yml`
-  deploys production; `deploy-staging.yml` deploys staging.
+  and `rollback.yml` deploy production (rollback.yml staging too);
+  `deploy-staging.yml` deploys staging.
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
 
