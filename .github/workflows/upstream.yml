@@ -17,6 +17,13 @@ on:
 
 permissions: {}
 
+# An explicit `bash` runs `bash -eo pipefail`; the implicit default is
+# `bash -e` alone, which lets a failed command hide behind a later pipe stage
+# (`upstream:sync | tee` below).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   sync:
     name: Sync

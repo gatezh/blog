@@ -21,6 +21,12 @@ concurrency:
   group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+# An explicit `bash` runs `bash -eo pipefail`; the implicit default is
+# `bash -e` alone, which lets a failed command hide behind a later pipe stage.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   lint:
     name: Lint
