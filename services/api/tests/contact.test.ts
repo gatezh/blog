@@ -107,6 +107,29 @@ describe("input limits", () => {
     expect(res.status).toBe(400);
   });
 
+  test("rejects an email beyond the length cap", async () => {
+    const res = await submit({ ...VALID, email: `${"x".repeat(243)}@example.com` });
+    expect(res.status).toBe(400);
+  });
+
+  test("measures a field after trimming", async () => {
+    const res = await submit({ ...VALID, message: ` ${"x".repeat(5000)}\n` });
+    expect(res.status).toBe(200);
+  });
+
+  test("refuses a body over the cap with a JSON 413, before Turnstile", async () => {
+    let verified = false;
+    intercept("challenges.cloudflare.com", (next) => {
+      verified = true;
+      return next();
+    });
+
+    const res = await submit({ ...VALID, message: "x".repeat(40_000) });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "Message is too large." });
+    expect(verified).toBe(false);
+  });
+
   test("rejects an oversized message before spending a Turnstile verification", async () => {
     let verified = false;
     intercept("challenges.cloudflare.com", (next) => {
@@ -137,6 +160,12 @@ describe("request body", () => {
     expect(res.status).toBe(400);
     // JSON like every other error, so the form can show it.
     expect(await res.json()).toEqual({ error: "Malformed JSON in request body" });
+  });
+
+  test("a JSON null body is a 400, not a server error", async () => {
+    const res = await post("null", "application/json");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Missing required fields" });
   });
 
   test("a field of the wrong type is a 400, not a server error", async () => {

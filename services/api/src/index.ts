@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
@@ -112,9 +113,14 @@ function isValidEmail(email: string): boolean {
   return emailRegex.test(email);
 }
 
-// Longest value accepted for each field. Enforced before the Turnstile call so
-// an oversized body is rejected without spending a verification.
-const LIMITS = { name: 100, subject: 200, message: 5000 } as const;
+// Longest value accepted for each field, after trimming; equal to the form's
+// maxlength (layouts/contact.html). Enforced before the Turnstile call so an
+// oversized field is rejected without spending a verification.
+const LIMITS = { name: 100, email: 254, subject: 200, message: 5000 } as const;
+
+// The whole body: the message at 4 UTF-8 bytes a character plus the other
+// fields and the Turnstile token.
+const MAX_BODY_BYTES = 32 * 1024;
 
 // Collapse a value onto one line. It ends up in the Subject header, where
 // CR/LF is header injection (`Subject: x\r\nBcc: ...`).
@@ -266,6 +272,13 @@ app.use(
   }),
 );
 
+// Refuses an oversized body from its Content-Length, or once the stream passes
+// the cap, before anything reads it.
+const bodyCap = bodyLimit({
+  maxSize: MAX_BODY_BYTES,
+  onError: (c) => c.json({ error: "Message is too large." }, 413),
+});
+
 // Turnstile proves a person solved a challenge, not how many messages they may
 // send: a solving service turns each token into an email. Checked before the
 // body and Turnstile, so a flood spends neither. CF-Connecting-IP is set by
@@ -292,7 +305,14 @@ const contactForm = validator("json", (value, c) => {
   if (Object.values(fields).some((v) => v !== undefined && typeof v !== "string")) {
     return c.json({ error: "Invalid request body" }, 400);
   }
-  const data = fields as ContactFormData;
+  const raw = fields as Partial<ContactFormData>;
+  const data: ContactFormData = {
+    name: raw.name?.trim() ?? "",
+    email: raw.email?.trim() ?? "",
+    subject: raw.subject?.trim() || undefined,
+    message: raw.message?.trim() ?? "",
+    turnstileToken: raw.turnstileToken ?? "",
+  };
 
   // Validate required fields
   if (!data.name || !data.email || !data.message) {
@@ -305,15 +325,11 @@ const contactForm = validator("json", (value, c) => {
     return c.json({ error: "Missing required fields" }, 400);
   }
 
-  // Validate email format
-  if (!isValidEmail(data.email)) {
-    return c.json({ error: "Invalid email address" }, 400);
-  }
-
-  // Enforce length limits before the Turnstile call
+  // Before the email regex too, which backtracks on a long enough value.
   const tooLong = (
     [
       ["name", data.name, LIMITS.name],
+      ["email", data.email, LIMITS.email],
       ["subject", data.subject ?? "", LIMITS.subject],
       ["message", data.message, LIMITS.message],
     ] as const
@@ -323,11 +339,15 @@ const contactForm = validator("json", (value, c) => {
     return c.json({ error: `The ${tooLong[0]} field is too long (max ${tooLong[2]})` }, 400);
   }
 
+  if (!isValidEmail(data.email)) {
+    return c.json({ error: "Invalid email address" }, 400);
+  }
+
   return data;
 });
 
 // Contact form submission endpoint
-app.post("/", rateLimited, contactForm, async (c) => {
+app.post("/", bodyCap, rateLimited, contactForm, async (c) => {
   // Without these the Worker cannot send anything. 503 rather than a 500 from
   // deep inside Resend: this is a deployment that was never configured, not a
   // request that went wrong.
