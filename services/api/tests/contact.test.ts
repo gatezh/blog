@@ -294,6 +294,15 @@ describe("turnstile", () => {
     turnstileResponse = { success: false, "error-codes": ["invalid-input-response"] };
     const res = await submit(VALID);
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Captcha verification failed. Please try again." });
+    expect(sentEmail).toBeNull();
+  });
+
+  test("an expired or reused token asks for the captcha again", async () => {
+    turnstileResponse = { success: false, "error-codes": ["timeout-or-duplicate"] };
+    const res = await submit(VALID);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "The captcha expired. Please complete it again." });
     expect(sentEmail).toBeNull();
   });
 });

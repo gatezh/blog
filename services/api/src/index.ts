@@ -55,7 +55,7 @@ async function verifyTurnstile(
   secretKey: string,
   ip: string | null,
   expectedHostname: string,
-): Promise<{ success: boolean; error?: string }> {
+): Promise<"ok" | "expired" | "rejected"> {
   const formData = new URLSearchParams();
   formData.append("secret", secretKey);
   formData.append("response", token);
@@ -88,23 +88,19 @@ async function verifyTurnstile(
   }
 
   if (!result.success) {
-    return {
-      success: false,
-      error: `Turnstile verification failed: ${result["error-codes"]?.join(", ") || "Unknown error"}`,
-    };
+    // Tokens are single-use and live 300 s: the commonest rejection is a slow
+    // typist or a resend, which solving the widget again fixes.
+    return result["error-codes"]?.includes("timeout-or-duplicate") ? "expired" : "rejected";
   }
 
   // A token is only proof of a solved challenge, not of *where* it was solved.
   // Without this, a token minted on any other property sharing this sitekey
   // verifies here. Only the test secrets, which report a fixed hostname, skip it.
   if (!TURNSTILE_TEST_SECRET.test(secretKey) && result.hostname !== expectedHostname) {
-    return {
-      success: false,
-      error: `Turnstile hostname mismatch: ${result.hostname}`,
-    };
+    return "rejected";
   }
 
-  return { success: true };
+  return "ok";
 }
 
 // Validate email format
@@ -372,14 +368,17 @@ app.post("/", bodyCap, rateLimited, contactForm, async (c) => {
   // Verify Turnstile token, when the bot gate is configured at all.
   if (c.env.TURNSTILE_SECRET_KEY) {
     const clientIP = c.req.header("CF-Connecting-IP") || null;
-    const turnstileResult = await verifyTurnstile(
+    const outcome = await verifyTurnstile(
       data.turnstileToken,
       c.env.TURNSTILE_SECRET_KEY,
       clientIP,
       new URL(c.env.ALLOWED_ORIGIN).hostname,
     );
 
-    if (!turnstileResult.success) {
+    if (outcome === "expired") {
+      return c.json({ error: "The captcha expired. Please complete it again." }, 400);
+    }
+    if (outcome === "rejected") {
       return c.json({ error: "Captcha verification failed. Please try again." }, 400);
     }
   }
