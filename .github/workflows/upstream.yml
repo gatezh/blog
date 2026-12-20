@@ -84,7 +84,8 @@ jobs:
     name: Keep the schedule alive
     needs: sync
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    # gh only: the single-CPU runner is enough (15-minute cap).
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       actions: write
