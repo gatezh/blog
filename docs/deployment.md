@@ -13,8 +13,8 @@ How gatezh.com is configured and deployed.
 Same model as the other projects on this stack: merging to `master` deploys
 staging; production only ever runs a tagged release.
 
-Both deploy workflows run the whole of CI (`ci.yml`: `bun run check` and
-`bun run test`) on the commit they ship before deploying it, so nothing reaches
+Both deploy workflows run the whole of CI (`ci.yml`: `bun run check`,
+`bun run test` and `bun run test:e2e`) on the commit they ship before deploying it, so nothing reaches
 staging or production without the checks and tests a pull request runs.
 
 **Releasing:** Actions → **Release** → Run workflow (from `master`) →

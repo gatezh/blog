@@ -100,7 +100,7 @@ own `/cdn-cgi/rum`, which `'self'` already allows; `cloudflareinsights.com` in
    host to `connect-src` and its image host to `img-src` — in
    `layouts/home._outputformat_headers_.txt`, under the same condition the
    template uses to load it.
-3. Run `bun run test`. The `assets` project serves a real build with
+3. Run `bun run test:e2e`. The `assets` project serves a real build with
    `wrangler dev` and fails on any `securitypolicyviolation` event. It proves
    the first hop only: the tags in the HTML and what the vendor snippets
    request directly, with third parties stubbed. Requests a real vendor script

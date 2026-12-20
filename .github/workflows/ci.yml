@@ -113,8 +113,13 @@ jobs:
         timeout-minutes: 3
         run: bunx playwright install --only-shell chromium
 
-      - name: Run browser tests
+      - name: Run unit tests
         run: bun run test
+
+      # Runs after a unit failure too, so one run reports both.
+      - name: Run browser tests
+        if: ${{ !cancelled() }}
+        run: bun run test:e2e
 
       # A red run can be read without reproducing it: the HTML report carries
       # the failures' screenshots and retry traces. Open it with

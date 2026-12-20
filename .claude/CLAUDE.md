@@ -64,5 +64,6 @@ Before finishing any feature or change, **ALWAYS run verification**:
   removable duplicate in `bun.lock`) and `check:extra` (the hook and deploy
   preflight table tests, and the client-config assertion). This is the exact gate CI runs; running the individual
   commands instead misses the format checks and ships a red build.
-- `bun run test` from root — the go-live action tests, API tests (Bun and workerd) and
-  the Playwright suite.
+- `bun run test` from root — the go-live action tests, then every workspace's `test`
+  one after another (API: Bun and workerd), reporting every failing workspace.
+- `bun run test:e2e` from root — the Playwright suite.
