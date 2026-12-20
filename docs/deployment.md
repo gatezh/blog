@@ -457,40 +457,6 @@ subdomain.
 - Change the key and `FROM_EMAIL` together. Both are uploaded with each
   deploy, and staging deploys on every push to `master`.
 
-## Claude Code (optional)
-
-`.github/workflows/claude.yml` answers an `@claude` mention on an issue, a pull
-request or a review from the repository's owner, a member or a collaborator; the
-job skips anyone else's. Claude's own `git` rules are read-only and the
-action's push wrapper updates only its branch, but any allowed `bun` command
-runs code that can read the push token, so the `master` ruleset (step 1) is
-what keeps `master` safe. Set it up in this order; it does nothing until
-steps 2 and 3 are done:
-
-1. `master` has a ruleset (Settings → Rules → Rulesets → New branch ruleset,
-   target `master`): **Restrict updates**, block force pushes and deletion,
-   with **Repository admin** as the only bypass actor, set to **For pull
-   requests only**. Requiring a pull request alone is not enough: the
-   action's token can open and merge one itself, and a push to `master`
-   deploys staging. Your own merges then take the bypass checkbox, or
-   `gh pr merge --admin`. A stack cannot bypass rules as a whole (neither
-   `gh stack merge` nor its top PR), so merge it one PR at a time from the
-   bottom, with the merge box's bypass or
-   `gh api -X PUT repos/gatezh/blog/pulls/<bottom>/merge-async -F bypass_rules=true -f merge_method=merge`.
-   That returns 202 before rules are checked: poll
-   `gh api repos/gatezh/blog/pulls/<bottom>/merge-async/<details.uuid> -q .status`
-   until it is no longer `pending`: `merged` is done, `failed` gives the reason
-   in `.details.message`. GitHub then retargets the next PR to `master`.
-   Also move `CLOUDFLARE_API_TOKEN` into
-   the environments first (see [Cloudflare API token](#cloudflare-api-token)).
-2. The Claude GitHub App is installed on the repository
-   (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
-3. The repository secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from
-   `claude setup-token` (Settings → Secrets and variables → Actions).
-4. A smoke test passes: comment `@claude what files are in this repo?` on a pull
-   request, and Claude replies within a few minutes. A 403 on a push or a comment
-   means the app is not installed.
-
 ## Local development
 
 ```bash
