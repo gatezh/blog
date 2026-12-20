@@ -81,11 +81,24 @@ jobs:
       - name: Check
         run: bun run check
 
+      # `check` dry-runs only the api's production block, through `deploy`.
+      # This runs the deploys' own `versions upload` on every env block of both
+      # Workers, with no credentials; www's reads the ./public `check` built.
+      - name: Dry-run the staging and production configs
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          for worker in api www; do
+            for env in staging production; do
+              bunx wrangler versions upload --dry-run --cwd "services/${worker}" --env "${env}" --outdir "${RUNNER_TEMP}/dry-run/${worker}-${env}"
+            done
+          done
+
       # Dependabot cannot open security updates for Bun, so this is the
       # advisory check (audit.yml repeats it weekly). It reads bun.lock only.
       # --prod skips dev-only packages, --audit-level=high skips low and
       # moderate. An advisory that does not apply: --ignore=<GHSA id>, with why.
-      # Runs after a Check failure too, so one run reports both.
+      # Runs after a failure above too, so one run reports both.
       - name: Audit dependencies
         if: ${{ !cancelled() }}
         run: bun audit --prod --audit-level=high
