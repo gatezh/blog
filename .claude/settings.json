@@ -108,6 +108,17 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-attribution.sh",
+            "timeout": 10,
+            "statusMessage": "Checking for Claude attribution..."
+          }
+        ]
+      },
+      {
         "matcher": "mcp__.*[Cc]loudflare.*__execute",
         "hooks": [
           {

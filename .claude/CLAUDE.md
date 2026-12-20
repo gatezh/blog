@@ -41,6 +41,9 @@
   `wrangler login`, no `CLOUDFLARE_API_TOKEN` in `.env*`.
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
+- A `PreToolUse` hook (`.claude/hooks/guard-attribution.sh`) refuses a commit or a PR,
+  issue or release message that credits Claude: `attribution` covers only what Claude
+  Code adds itself.
 
 ## Pull Requests
 - Title: a Conventional Commit summary. The description follows

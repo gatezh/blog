@@ -55,7 +55,8 @@ This is a Bun monorepo for gatezh.com:
 │   ├── CLAUDE.md               # Critical rules
 │   ├── settings.json           # Permissions, hooks, TS 7 LSP plugin (typescript-native-lsp)
 │   ├── hooks/                  # Stop hook: no ending a session on a red PR; PreToolUse:
-│   │                           #   no deploys through the Cloudflare MCP (+ tests)
+│   │                           #   no deploys through the Cloudflare MCP, no Claude
+│   │                           #   credit in commits or PRs (+ tests)
 │   ├── skills/                 # Project skills (stacked PRs, upstream devcontainer sync,
 │   │                           #   sandbox-fetch-docs)
 │   └── rules/                  # Modular topic rules
