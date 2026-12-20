@@ -14,19 +14,18 @@ import { Resend } from "resend";
 // GET / the deploy checks. Local dev sets ALLOWED_ORIGIN in package.json's dev script.
 const REQUIRED_ENV_VARS = ["ALLOWED_ORIGIN"] as const;
 
+// Bindings come from wrangler.jsonc via `wrangler types` (cf-typegen); the rest
+// are per-deploy vars and optional secrets, which wrangler cannot know.
 type Env = {
-  Bindings: Record<(typeof REQUIRED_ENV_VARS)[number], string> & {
-    // Contact form (all three needed together, or POST / returns 503)
-    RESEND_API_KEY?: string;
-    TO_EMAIL?: string;
-    FROM_EMAIL?: string;
-    // Bot gate (optional: unset means submissions are accepted uncaptcha'd)
-    TURNSTILE_SECRET_KEY?: string;
-    // wrangler.jsonc's version_metadata binding: which version is answering.
-    CF_VERSION_METADATA?: WorkerVersionMetadata;
-    // wrangler.jsonc's ratelimits binding: 5 POSTs a minute per client IP.
-    CONTACT_RATE_LIMIT: RateLimit;
-  };
+  Bindings: Cloudflare.ProductionEnv &
+    Record<(typeof REQUIRED_ENV_VARS)[number], string> & {
+      // Contact form (all three needed together, or POST / returns 503)
+      RESEND_API_KEY?: string;
+      TO_EMAIL?: string;
+      FROM_EMAIL?: string;
+      // Bot gate (optional: unset means submissions are accepted uncaptcha'd)
+      TURNSTILE_SECRET_KEY?: string;
+    };
 };
 
 interface ContactFormData {

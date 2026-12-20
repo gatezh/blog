@@ -11,6 +11,8 @@
 - Type checking is Bun's `bun check`, not `tsc`; in a `package.json` that has a `check`
   script it needs `--no-script`, or it runs that script. The `typescript` pin is for the
   editor: keep it equal to `bun -p process.versions.typescript`.
+- The API's Worker types (`services/api/worker-configuration.d.ts`) are generated from
+  `wrangler.jsonc` on every `bun install`; never open the file (about 550 KB).
 
 ## Tool Version Sync
 - Tool versions are managed centrally in `.mise.toml` (single source of truth)

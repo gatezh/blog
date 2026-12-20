@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "bun --env-file=../../.env.local x wrangler dev --env-file=../../.env.local --var ALLOWED_ORIGIN:http://localhost:${WWW_PORT:-1313} --port ${API_PORT:-8787}",
     "build": "wrangler deploy --dry-run --env production --outdir=dist",
-    "types": "wrangler types",
+    "postinstall": "bun run cf-typegen",
+    "cf-typegen": "CI=true WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true wrangler types",
     "test": "bun test --path-ignore-patterns='tests/workers/**'",
     "test:workers": "vitest run",
-    "typecheck": "wrangler types && bun check && bun check -p tests/workers"
+    "typecheck": "bun run cf-typegen && bun check && bun check -p tests/workers"
   },
   "dependencies": {
     "hono": "4.13.14",

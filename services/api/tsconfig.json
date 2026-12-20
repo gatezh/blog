@@ -5,6 +5,8 @@
     "types": ["node", "bun"],
     "resolveJsonModule": true
   },
+  // Worker types come from worker-configuration.d.ts, which `wrangler types`
+  // generates on every `bun install` (cf-typegen).
   "include": ["src/**/*", "tests/**/*", "worker-configuration.d.ts"],
   "exclude": ["node_modules", "dist", "tests/workers"]
 }

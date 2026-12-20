@@ -7,6 +7,7 @@
     "**/.wrangler",
     "**/.vite",
     "**/public",
+    "**/worker-configuration.d.ts",
     ".claude",
     "services/www/themes",
     "services/www/static",
