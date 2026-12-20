@@ -8,6 +8,9 @@
 ## Dependency Versions
 - **ALWAYS pin exact versions** - no `^` or `~` prefixes
 - Example: `"wrangler": "4.14.1"` not `"wrangler": "^4.14.1"`
+- Type checking is Bun's `bun check`, not `tsc`; in a `package.json` that has a `check`
+  script it needs `--no-script`, or it runs that script. The `typescript` pin is for the
+  editor: keep it equal to `bun -p process.versions.typescript`.
 
 ## Tool Version Sync
 - Tool versions are managed centrally in `.mise.toml` (single source of truth)

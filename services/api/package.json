@@ -9,7 +9,7 @@
     "types": "wrangler types",
     "test": "bun test --path-ignore-patterns='tests/workers/**'",
     "test:workers": "vitest run",
-    "typecheck": "wrangler types && tsc --noEmit && tsc --noEmit -p tests/workers"
+    "typecheck": "wrangler types && bun check && bun check -p tests/workers"
   },
   "dependencies": {
     "hono": "4.13.14",
