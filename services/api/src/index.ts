@@ -49,6 +49,18 @@ interface TurnstileVerifyResponse {
 // widget ran on. https://developers.cloudflare.com/turnstile/troubleshooting/testing/
 const TURNSTILE_TEST_SECRET = /^[123]x0{31}AA$/;
 
+// siteverify error codes that blame our request or Cloudflare, not the token.
+// https://developers.cloudflare.com/turnstile/get-started/server-side-validation/
+const SITEVERIFY_FAULTS = new Set([
+  "internal-error",
+  "missing-input-secret",
+  "invalid-input-secret",
+  "bad-request",
+]);
+
+// Turnstile's documented maximum token length.
+const MAX_TOKEN_LENGTH = 2048;
+
 // Validate Turnstile token
 async function verifyTurnstile(
   token: string,
@@ -63,9 +75,11 @@ async function verifyTurnstile(
     formData.append("remoteip", ip);
   }
 
-  // Any siteverify failure, a hang (fetch has no timeout of its own) and its own
-  // `internal-error` included, is Cloudflare's outage: 502. The attached `res`
-  // keeps this message, which app.onError would replace for a bare 5xx.
+  // Any siteverify failure, a hang (fetch has no timeout of its own) included, is
+  // a fault on our side or Cloudflare's, never the visitor's: 502, logged. That
+  // covers the codes that blame the request itself, a wrong or rotated secret
+  // among them. The attached `res` keeps this message, which app.onError would
+  // replace for a bare 5xx.
   let result: TurnstileVerifyResponse;
   try {
     const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
@@ -78,9 +92,8 @@ async function verifyTurnstile(
     });
     if (!response.ok) throw new Error(`siteverify answered ${response.status}`);
     result = (await response.json()) as TurnstileVerifyResponse;
-    if (result["error-codes"]?.includes("internal-error")) {
-      throw new Error("siteverify answered internal-error");
-    }
+    const fault = result["error-codes"]?.find((code) => SITEVERIFY_FAULTS.has(code));
+    if (fault) throw new Error(`siteverify answered ${fault}`);
   } catch (err) {
     console.error("Turnstile siteverify failed:", err);
     const message = "Captcha verification is unavailable. Please try again later.";
@@ -88,6 +101,7 @@ async function verifyTurnstile(
   }
 
   if (!result.success) {
+    console.warn("Turnstile rejected the token:", result["error-codes"]);
     // Tokens are single-use and live 300 s: the commonest rejection is a slow
     // typist or a resend, which solving the widget again fixes.
     return result["error-codes"]?.includes("timeout-or-duplicate") ? "expired" : "rejected";
@@ -97,6 +111,7 @@ async function verifyTurnstile(
   // Without this, a token minted on any other property sharing this sitekey
   // verifies here. Only the test secrets, which report a fixed hostname, skip it.
   if (!TURNSTILE_TEST_SECRET.test(secretKey) && result.hostname !== expectedHostname) {
+    console.warn("Turnstile token solved on another hostname:", result.hostname);
     return "rejected";
   }
 
@@ -345,6 +360,7 @@ const contactForm = validator("json", (value, c) => {
       ["email", data.email, LIMITS.email],
       ["subject", data.subject ?? "", LIMITS.subject],
       ["message", data.message, LIMITS.message],
+      ["captcha token", data.turnstileToken, MAX_TOKEN_LENGTH],
     ] as const
   ).find(([, value, limit]) => value.length > limit);
 
@@ -360,7 +376,7 @@ const contactForm = validator("json", (value, c) => {
 });
 
 // Contact form submission endpoint
-app.post("/", bodyCap, rateLimited, contactForm, async (c) => {
+app.post("/", rateLimited, bodyCap, contactForm, async (c) => {
   // Without these the Worker cannot send anything. 503 rather than a 500 from
   // deep inside Resend: this is a deployment that was never configured, not a
   // request that went wrong.

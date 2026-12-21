@@ -230,12 +230,27 @@ describe("upstream failures", () => {
     expect(sentEmail).toBeNull();
   });
 
-  test("siteverify's own internal-error is a 502, not a captcha failure", async () => {
-    turnstileResponse = { success: false, "error-codes": ["internal-error"] };
+  test.each(["internal-error", "invalid-input-secret", "missing-input-secret", "bad-request"])(
+    "siteverify's %s is a 502, not a captcha failure",
+    async (code) => {
+      turnstileResponse = { success: false, "error-codes": [code] };
 
-    const res = await submit(VALID);
-    expect(res.status).toBe(502);
-    expect(sentEmail).toBeNull();
+      const res = await submit(VALID);
+      expect(res.status).toBe(502);
+      expect(sentEmail).toBeNull();
+    },
+  );
+
+  test("a token over Turnstile's 2048-character limit is refused before siteverify", async () => {
+    let verified = false;
+    intercept("challenges.cloudflare.com", (next) => {
+      verified = true;
+      return next();
+    });
+
+    const res = await submit({ ...VALID, turnstileToken: "x".repeat(2049) });
+    expect(res.status).toBe(400);
+    expect(verified).toBe(false);
   });
 
   test("a bare 5xx HTTPException keeps its status but not its message", async () => {

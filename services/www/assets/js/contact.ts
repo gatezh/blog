@@ -141,6 +141,9 @@ if (!apiUrl) {
       trackFailure("network");
     } finally {
       setLoading(false);
+      // Disabling the focused button dropped focus to <body>: hand it back after
+      // a failure, so a keyboard user retries from where they were.
+      if (!form.inert && document.activeElement === document.body) submitBtn.focus();
     }
   });
 }
