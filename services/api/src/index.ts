@@ -10,7 +10,7 @@ import { Resend } from "resend";
 
 // What every route needs: the gate after `cors` answers 503 CONFIG_ERROR
 // without it. Feature credentials are deliberately left out: a bare deploy
-// degrades one feature at a time (POST / alone answers 503 without Resend, and
+// degrades one feature at a time (the form alone answers 503 without Resend, and
 // runs without a captcha when Turnstile is unset), so they must never 503 the
 // GET / the deploy checks. Local dev sets ALLOWED_ORIGIN in package.json's dev script.
 const REQUIRED_ENV_VARS = ["ALLOWED_ORIGIN"] as const;

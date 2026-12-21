@@ -76,3 +76,27 @@ rate-limit or WAF rule matches the api host or `/api/contact` (`cf rulesets get`
 | 5   | Doc command is `bun --env-file=.env.local run --cwd services/www serve`                       | read                                               |
 | 6   | Not done: the finding was wrong                                                               | `services/www/wrangler.jsonc` `observability.logs` |
 | 7   | Not done: local only, CI never reuses                                                         | —                                                  |
+
+## Review Round 2
+
+Fix commit `acd9293`. Findings 1, 2, 3 and 5 are resolved and 6 is withdrawn; 7 stays local-only.
+Finding 4 is partly done: `check.sh:70` and the `REQUIRED_ENV_VARS` comment still name only `POST /`.
+
+### Important
+
+None.
+
+### Minor
+
+#### 8. The spec's "no preflight" claim could not fail
+
+`tests/assets.spec.ts`: it matched by pathname only, so a form posting cross-origin to another
+host's `/api/contact` would still pass. Fix: assert the one request is a `POST` to the page's own
+origin. Same-origin is what makes a preflight impossible.
+
+## Round 2 resolution
+
+| #   | Done                                                                                       | Verified                                                 |
+| --- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| 4   | `check.sh:70` and the `REQUIRED_ENV_VARS` comment say "the form"                           | read                                                     |
+| 8   | The spec records method and full URL, and expects exactly `POST <page origin>/api/contact` | `test:e2e --project=assets -g "reaches the api"`: passed |

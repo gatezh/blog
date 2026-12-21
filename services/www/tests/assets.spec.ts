@@ -167,7 +167,7 @@ test.describe("security headers", () => {
     await stubPostHog(page);
     const sent: string[] = [];
     page.on("request", (r) => {
-      if (new URL(r.url()).pathname === "/api/contact") sent.push(r.method());
+      if (new URL(r.url()).pathname === "/api/contact") sent.push(`${r.method()} ${r.url()}`);
     });
     await page.goto("/contact/");
     const token = page.locator('#contact-form input[name="cf-turnstile-response"]');
@@ -180,8 +180,8 @@ test.describe("security headers", () => {
     await expect(page.locator("#contact-status")).toHaveText(
       "Contact form is not configured on this deployment.",
     );
-    // Same-origin: one POST, no CORS preflight.
-    expect(sent).toEqual(["POST"]);
+    // One POST to the page's own origin, so the browser needs no CORS preflight.
+    expect(sent).toEqual([`POST ${new URL("/api/contact", page.url()).href}`]);
   });
 
   test("HTML carries no inline executable script", async ({ request }) => {
