@@ -37,8 +37,7 @@ if (!apiUrl) {
   const submitText = byId("submit-text");
   const submitIcon = byId("submit-icon");
   const submitSpinner = byId("submit-spinner");
-  const errorDiv = byId("contact-error");
-  const errorText = byId("contact-error-text");
+  const status = byId("contact-status");
   const successDiv = byId("contact-success");
 
   // The widget is rendered only when a Turnstile site key is configured.
@@ -52,13 +51,16 @@ if (!apiUrl) {
     submitSpinner.toggleAttribute("hidden", !loading);
   };
 
+  // The status line is always rendered with its room reserved; only its text
+  // changes, so a message never moves the page.
   const showError = (message: string): void => {
-    errorText.textContent = message;
-    errorDiv.hidden = false;
+    status.textContent = message;
+    status.dataset.tone = "error";
   };
 
   const hideError = (): void => {
-    errorDiv.hidden = true;
+    status.textContent = "";
+    delete status.dataset.tone;
   };
 
   const isValidEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -122,8 +124,11 @@ if (!apiUrl) {
       }
 
       if (response.ok && data.success) {
-        form.hidden = true;
+        // The form stays in its grid cell, invisible, so the page keeps its
+        // height; inert also stops a second send.
+        form.inert = true;
         successDiv.hidden = false;
+        successDiv.focus();
         window.posthog?.capture("contact_form_submitted");
       } else {
         showError(data.error || "Failed to send message. Please try again.");

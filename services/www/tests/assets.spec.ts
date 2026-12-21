@@ -284,22 +284,39 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     // Fail the submission deterministically, which drives the handler into
     // turnstile.reset("#contact-turnstile").
     await page.route("http://localhost:8787/**", (route) => route.abort());
+    // Every layout shift from first paint: the widget loading into its box
+    // and the error appearing must move nothing.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shifts: number[] };
+      w.__shifts = [];
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          w.__shifts.push((entry as unknown as { value: number }).value);
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const shifts = () =>
+      page.evaluate(() => (window as unknown as { __shifts: number[] }).__shifts);
 
-    await page.goto("/contact/");
+    // The anchor puts the form in the viewport, where a shift counts.
+    await page.goto("/contact/#contact-form");
 
     // Cloudflare's always-pass test key resolves without interaction, and the
     // token lands in the hidden input Turnstile adds inside the <form>.
     const token = page.locator('#contact-form input[name="cf-turnstile-response"]');
     await expect(token).toHaveValue(/.+/, { timeout: 30_000 });
+    // The flexible widget fills the reserved box exactly.
+    expect((await page.locator("#contact-turnstile").boundingBox())?.height).toBe(65);
 
     await page.locator("#contact-name").fill("Ada");
     await page.locator("#contact-email").fill("ada@example.com");
     await page.locator("#contact-message").fill("Hello");
     await page.locator('#contact-form [type="submit"]').click();
 
-    await expect(page.locator("#contact-error")).toBeVisible();
+    await expect(page.locator("#contact-status")).toContainText("Network error");
     // Reset by container selector was accepted, and the widget re-issued a token.
     await expect(token).toHaveValue(/.+/, { timeout: 30_000 });
+    // Includes shifts right after the click, which CLS itself would excuse.
+    expect(await shifts()).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(await violations()).toEqual([]);
   });

@@ -1444,6 +1444,82 @@
     min-height: 150px;
   }
 
+  /* Contact form (layouts/contact.html, js/contact.ts): nothing below it moves
+     while Turnstile loads, a send fails or one succeeds. The form and the sent
+     card share one grid cell, so the cell keeps the form's height when the
+     sent form turns inert and invisible. */
+  .contact-stack {
+    display: grid;
+  }
+
+  .contact-stack > * {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+
+  .contact-stack > form[inert] {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  #contact-success {
+    align-self: center;
+  }
+
+  #contact-success:focus {
+    outline: none;
+  }
+
+  /* Opacity and transform only, so nothing is laid out again. */
+  @media (prefers-reduced-motion: no-preference) {
+    .contact-stack > form {
+      transition:
+        opacity 180ms ease-out,
+        visibility 0s linear 180ms;
+    }
+
+    #contact-success:not([hidden]) {
+      animation: contact-sent-in 320ms ease-out 140ms both;
+    }
+  }
+
+  @keyframes contact-sent-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* A fixed height, not a minimum: the flexible widget is exactly 65px tall.
+     line-height 0 keeps the inline iframe off a text baseline. */
+  .contact-turnstile {
+    inline-size: 100%;
+    block-size: 65px;
+    line-height: 0;
+  }
+
+  /* Room for the longest message (two lines, three on narrow screens), so
+     showing one moves nothing. */
+  .contact-status {
+    min-block-size: 2lh;
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-terminal-muted);
+
+    @variant max-sm {
+      min-block-size: 3lh;
+    }
+  }
+
+  .contact-status[data-tone="error"] {
+    color: var(--color-red-500, #ef4444);
+  }
+
   /* Prose - for rendered markdown content */
   .prose > *:first-child {
     margin-top: 0;
