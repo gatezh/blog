@@ -14,8 +14,8 @@
     "typecheck": "bun check && bun check -p scripts && bun check -p tests"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "4.3.3",
-    "tailwindcss": "4.3.3",
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5",
     "wrangler": "catalog:"
   }
 }
