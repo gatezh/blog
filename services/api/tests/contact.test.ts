@@ -276,7 +276,9 @@ describe("upstream failures", () => {
 
     const res = await app.request("/", request(VALID), env);
     expect(res.status).toBe(500);
-    expect<unknown>(await res.json()).toEqual({ error: "An unexpected error occurred. Please try again." });
+    expect<unknown>(await res.json()).toEqual({
+      error: "An unexpected error occurred. Please try again.",
+    });
   });
 
   test("a Resend failure is a JSON 502 that leaks nothing", async () => {
