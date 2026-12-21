@@ -4,6 +4,10 @@
 
 Accepted. Supersedes [ADR-004](adr-004-csp-in-worker.md).
 
+Amended 2026-12-21: www has a script again, but `run_worker_first` lists only
+`/api/contact`, which it forwards to the api through a service binding. Pages,
+assets, headers and 404s still never run it.
+
 ## Context
 
 ADR-004 put the CSP in the www Worker, which `run_worker_first` already ran on

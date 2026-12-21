@@ -28,7 +28,8 @@
   // it staged at 0% from the live one. Not inherited: repeated in every env.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
 
-  // POST / accepts 5 submissions a minute per client IP, then answers 429
+  // The contact form (POST / and /api/contact, one shared counter per IP)
+  // accepts 5 submissions a minute per client IP, then answers 429
   // (gatezh/blog#104). Counted per Cloudflare location, so the cap is
   // approximate. namespace_id is unique per env (201903 local, 201902 staging,
   // 201901 production): bindings that share an id share their counters across

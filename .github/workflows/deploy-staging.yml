@@ -66,6 +66,7 @@ jobs:
         env:
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
           HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
+          HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
           HAS_TO_EMAIL: ${{ secrets.TO_EMAIL != '' }}

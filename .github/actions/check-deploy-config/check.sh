@@ -69,7 +69,7 @@ fi
 
 # Optional: without all three, POST / answers 503 and nothing else breaks.
 if [ "${HAS_RESEND_API_KEY}" != "true" ] || [ "${HAS_TO_EMAIL}" != "true" ] || [ "${HAS_FROM_EMAIL}" != "true" ]; then
-  echo "::warning title=Contact form not fully configured::Set RESEND_API_KEY, TO_EMAIL and FROM_EMAIL (all secrets) ${where}. A Worker holding none of them answers POST / with 503."
+  echo "::warning title=Contact form not fully configured::Set RESEND_API_KEY, TO_EMAIL and FROM_EMAIL (all secrets) ${where}. A Worker holding none of them answers the form with 503."
 fi
 
 # Half a bot gate is worse than none: a secret without the site key rejects

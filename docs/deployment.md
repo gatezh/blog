@@ -506,7 +506,7 @@ bun run dev                  # www on WWW_PORT, api on API_PORT
 The contact form posts same-origin to `/api/contact`, which only the site
 Worker forwards (to the api, through its `API` service binding), so under
 `hugo server` it cannot send. To send it locally, run `bun run dev:api` and,
-in place of the www dev server, `bun run --cwd services/www serve` (a build
+in place of the www dev server, `bun --env-file=.env.local run --cwd services/www serve` (a build
 served by `wrangler dev` on `WWW_PORT`; the two find each other through
 wrangler's dev registry).
 
