@@ -29,6 +29,8 @@ t "git log --grep for the trailer" allow "git log --grep='$credit'"
 t "echo of the trailer" allow "echo '$credit'"
 t "not a guarded gh command" allow "gh pr view 7 --json body"
 t "plain gh pr merge" allow "gh pr merge 7 --merge"
+t "git merge-base is not git merge" allow "git merge-base HEAD master"
+t "git tag -l" allow "git tag -l"
 
 echo "== deny"
 t "inline -m" deny "git commit -m 'fix: a thing' -m '$credit'"
