@@ -91,7 +91,10 @@ phases with Cloudflare's
    checks first wait until www's `build-id` meta (the run id and attempt that
    built it) and the api's `Worker-Version` header (its `version_metadata`
    binding) both name the new versions. Not the commit: a redeploy of the live
-   commit would let the live version pass for the new one. Only
+   commit would let the live version pass for the new one. The override
+   spreads unevenly, so a later request can still land on the live version:
+   the form check, whose live answer (405) looks like a failure, retries the
+   same way. Only
    when every check passes does it promote both to 100%, api first, and confirm
    that plain requests reach them.
 5. A failed check promotes nothing: visitors stay on what they had, and a

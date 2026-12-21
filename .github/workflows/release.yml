@@ -398,7 +398,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
       # A missed override reaches the live versions without an error, so
-      # nothing is checked until both staged versions answer.
+      # nothing is checked until both staged versions answer. That is no
+      # guarantee for later requests: the override spreads unevenly.
       - name: Wait until the override reaches both staged versions
         id: reach
         uses: $/.github/actions/go-live
@@ -455,11 +456,22 @@ jobs:
           # answers an empty body. A 405 or the site's 404 page means
           # run_worker_first or the binding is wrong. A redeployed tag from
           # before the binding has no worker/ and posts to API_URL instead.
+          # Retried like the wait: the override does not spread evenly, so a
+          # request right after the wait can still land on the live site, whose
+          # 405 is the same answer.
           if [ -f services/www/worker/index.ts ]; then
-            form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
-              -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
-            if [ "${form##*$'\n'}" != "400" ] || ! grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
-              echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'}, expected the api's 400 Missing required fields"
+            form_ok=0
+            for attempt in $(seq 1 12); do
+              form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
+                -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
+              if [ "${form##*$'\n'}" = "400" ] && grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
+                form_ok=1
+                break
+              fi
+              [ "${attempt}" = 12 ] || sleep 5
+            done
+            if [ "${form_ok}" = 0 ]; then
+              echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'} on the last of ${attempt} attempts, expected the api's 400 Missing required fields"
               fail=1
             fi
           fi
