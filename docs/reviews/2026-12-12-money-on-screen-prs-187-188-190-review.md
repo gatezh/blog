@@ -1042,7 +1042,7 @@ The one thing the rail adds over a list of links is lost.
   0fr grid inside `::details-content`) and the Later (`scroll-target-group`), so the next audit
   doesn't do them again.
 - **Progress line under reduced motion:** it still animates (`animation-name:
-reading-progress`). It moves only with the reader's scroll, so it is no autonomous motion.
+  reading-progress`). It moves only with the reader's scroll, so it is no autonomous motion.
   Keep it. Noted so the choice is on record next to #21.
 
 ### Native-first audit

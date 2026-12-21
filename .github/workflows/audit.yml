@@ -34,7 +34,7 @@ jobs:
           minimum_release_age: 7d
           install_args: bun
 
-      # Unlike ci.yml's step, dev packages too: wrangler, vitest and the
-      # formatters run in the deploy jobs, which hold the Cloudflare token.
+      # Dev packages too, as in ci.yml: wrangler, vitest and the formatters
+      # run in the deploy jobs, which hold the Cloudflare token.
       - name: Audit dependencies
         run: bun audit --audit-level=high

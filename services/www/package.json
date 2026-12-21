@@ -11,11 +11,11 @@
     "test:e2e": "bunx playwright test",
     "test:ui": "bunx playwright test --ui",
     "test:report": "bunx playwright show-report",
-    "typecheck": "bun check && bun check -p scripts && bun check -p tests"
+    "typecheck": "bun check -i && bun check -i -p scripts && bun check -i -p tests"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "4.3.3",
-    "tailwindcss": "4.3.3",
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5",
     "wrangler": "catalog:"
   }
 }

@@ -9,8 +9,8 @@
   // Local only, never deployed: every deployed Worker is named in its env
   // below, so a wrangler command run without `--env` cannot reach production.
   "name": "gatezh-com-local",
-  // At most the newest date the pinned workerd supports (wrangler 4.173.1 ships
-  // workerd 1.20261208); past it `wrangler dev` refuses to start. Raising it
+  // At most the newest date the pinned workerd supports (wrangler 4.176.0 ships
+  // workerd 1.20261216); past it `wrangler dev` refuses to start. Raising it
   // turns on every compatibility flag dated in between (the 2026-11-17 module
   // registry among them), so review those flags before bumping it.
   "compatibility_date": "2026-07-29",

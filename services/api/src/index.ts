@@ -212,11 +212,13 @@ function buildHtmlContent(name: string, email: string, subject: string | null, m
             <div class="field">
               <p><strong>Email:</strong> <a href="mailto:${email}">${email}</a></p>
             </div>
-            ${subject
-              ? html`<div class="field">
-                  <p><strong>Subject:</strong> ${subject}</p>
-                </div>`
-              : ""}
+            ${
+              subject
+                ? html`<div class="field">
+                    <p><strong>Subject:</strong> ${subject}</p>
+                  </div>`
+                : ""
+            }
             <div class="field">
               <p><strong>Message:</strong></p>
               <div class="message">${message}</div>

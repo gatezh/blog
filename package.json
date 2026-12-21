@@ -7,8 +7,8 @@
       "services/*"
     ],
     "catalog": {
-      "wrangler": "4.173.1",
-      "@types/node": "26.1.1"
+      "wrangler": "4.176.0",
+      "@types/node": "26.6.12"
     }
   },
   "scripts": {
@@ -19,7 +19,7 @@
     "build": "bun --env-file=.env.local run --parallel --filter '*' build",
     "build:www": "bun --env-file=.env.local --filter @gatezh/www build",
     "build:api": "bun --env-file=.env.local --filter @gatezh/api build",
-    "typecheck": "bun --filter '*' typecheck && bun check --no-script -p .github/actions",
+    "typecheck": "bun --filter '*' typecheck && bun check --no-script -i -p .github/actions",
     "lint": "bunx oxlint",
     "lint:fix": "bunx oxlint --fix",
     "lint:actions": "actionlint && shellcheck .github/actions/*/*.sh .claude/hooks/*.sh .githooks/*",
@@ -38,12 +38,12 @@
     "test:report": "bun run --cwd services/www test:report"
   },
   "devDependencies": {
-    "@playwright/test": "1.61.1",
-    "@types/bun": "1.4.4",
+    "@playwright/test": "1.66.1",
+    "@types/bun": "1.5.0",
     "@types/node": "catalog:",
-    "oxfmt": "0.60.0",
-    "oxlint": "1.75.0",
-    "typescript": "7.0.2",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "typescript": "7.1.2",
     "wrangler": "catalog:"
   }
 }

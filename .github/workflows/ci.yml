@@ -95,14 +95,14 @@ jobs:
           done
 
       # Dependabot cannot open security updates for Bun, so this is the
-      # advisory check (audit.yml repeats it weekly). It reads bun.lock only.
-      # --prod skips dev-only packages here (audit.yml checks them weekly),
+      # advisory check (audit.yml repeats it weekly). It reads bun.lock only,
+      # dev tools included.
       # --audit-level=high skips low and moderate. An advisory that does not
       # apply: --ignore=<GHSA id>, with why.
       # Runs after a failure above too, so one run reports both.
       - name: Audit dependencies
         if: ${{ !cancelled() }}
-        run: bun audit --prod --audit-level=high
+        run: bun audit --audit-level=high
 
   test-browser:
     name: Test (Browser)

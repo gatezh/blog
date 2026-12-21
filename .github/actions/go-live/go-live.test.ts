@@ -121,7 +121,7 @@ echo 1 >> "$STATE/sleeps"
 
 type Harness = {
   state: string;
-  run: (command: string, env?: Record<string, string>) => { code: number; out: string };
+  run: (command: string, env?: Record<string, string>) => { code: number | null; out: string };
   read: (name: string) => string;
   deployment: (worker: "api" | "www") => { version_id: string; percentage: number }[];
   setDeployment: (
