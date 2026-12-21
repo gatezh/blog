@@ -25,12 +25,14 @@ const ENV = {
 
 /** Captures the outbound Resend payload so tests can assert on what would be sent. */
 let sentEmail: Record<string, unknown> | null = null;
+let sentKey: string | null = null;
 /** Verification response the stubbed Turnstile endpoint returns. */
 let turnstileResponse: Record<string, unknown> = { success: true, hostname: "gatezh.com" };
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   sentEmail = null;
+  sentKey = null;
   turnstileResponse = { success: true, hostname: "gatezh.com" };
 
   // Only the network boundary is stubbed: Turnstile's siteverify and Resend's
@@ -43,6 +45,7 @@ beforeEach(() => {
     }
     if (url.includes("api.resend.com")) {
       sentEmail = JSON.parse(String(init?.body ?? "{}"));
+      sentKey = new Headers(init?.headers).get("Idempotency-Key");
       return Response.json({ id: "email-id" });
     }
     throw new Error(`unexpected outbound request: ${url}`);
@@ -248,14 +251,25 @@ describe("upstream failures", () => {
     expect(JSON.stringify(await res.json())).not.toContain("secret detail");
   });
 
-  test("a Resend failure is a JSON 500 that leaks nothing", async () => {
+  test("a Resend failure is a JSON 502 that leaks nothing", async () => {
     intercept("api.resend.com", () => {
       throw new TypeError("network down");
     });
 
     const res = await submit(VALID);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(502);
     expect(JSON.stringify(await res.json())).not.toContain("network down");
+  });
+
+  test("a resend of the same email reuses its idempotency key; any change makes a new one", async () => {
+    await submit(VALID);
+    const first = sentKey;
+    await submit(VALID);
+    expect(first).toMatch(/^contact\/[0-9a-f]{64}$/);
+    expect(sentKey).toBe(first);
+
+    await submit({ ...VALID, name: "Ada L." });
+    expect(sentKey).not.toBe(first);
   });
 });
 

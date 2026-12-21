@@ -124,6 +124,11 @@ function oneLine(input: string): string {
   return input.replace(/\s+/g, " ").trim();
 }
 
+async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Build HTML email content. `html` escapes every interpolated value.
 function buildHtmlContent(name: string, email: string, subject: string | null, message: string) {
   return html` <!DOCTYPE html>
@@ -395,18 +400,25 @@ app.post("/", bodyCap, rateLimited, contactForm, async (c) => {
 
   const emailSubject = subject ? `Contact: ${subject}` : `Contact from ${name}`;
 
-  const { data: emailData, error } = await resend.emails.send({
+  const email = {
     from: `Serge Gatezh Blog <${c.env.FROM_EMAIL}>`,
     to: c.env.TO_EMAIL,
     replyTo: data.email,
     subject: emailSubject,
-    html: htmlContent,
+    html: String(htmlContent),
     text: textContent,
-  });
+  };
+
+  // A hash of exactly what is sent: a resend after a lost reply replays the
+  // first answer instead of delivering twice (Resend keeps a key 24 h), and a
+  // corrected resend gets a new key rather than a 409 for a changed payload.
+  const idempotencyKey = `contact/${await sha256Hex(JSON.stringify(email))}`;
+
+  const { data: emailData, error } = await resend.emails.send(email, { idempotencyKey });
 
   if (error) {
     console.error("Resend error:", error);
-    return c.json({ error: "Failed to send message. Please try again later." }, 500);
+    return c.json({ error: "Failed to send message. Please try again later." }, 502);
   }
 
   return c.json({
