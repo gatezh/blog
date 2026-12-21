@@ -34,7 +34,7 @@ const CHECKS: { attr: string; want: string; reader: string; pages?: RegExp }[] =
   {
     attr: "data-sitekey",
     want: SENTINEL.turnstileSiteKey,
-    reader: "Turnstile api.js",
+    reader: "js/contact.ts",
     pages: /^contact\//,
   },
   { attr: "data-posthog-key", want: SENTINEL.posthogKey, reader: "js/posthog.ts" },

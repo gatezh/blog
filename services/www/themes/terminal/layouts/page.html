@@ -162,7 +162,8 @@
 	<nav class="mt-8 pt-6 border-t border-terminal-border" aria-label="Post navigation">
 		<div class="flex flex-col sm:flex-row justify-between gap-4 text-sm">
 			{{ with .PrevInSection }}
-				<a href="{{ .Permalink }}" class="nav-link flex items-center gap-2 group">
+				{{/* min-w-0: side by side from sm, two long titles would overflow instead of truncating. */}}
+				<a href="{{ .Permalink }}" class="nav-link flex min-w-0 items-center gap-2 group">
 					<span class="text-terminal-accent">&larr;</span>
 					<span class="truncate max-w-xs group-hover:text-terminal-accent">{{ .Title }}</span>
 				</a>
@@ -171,7 +172,7 @@
 			{{ end }}
 
 			{{ with .NextInSection }}
-				<a href="{{ .Permalink }}" class="nav-link flex items-center gap-2 group sm:text-right">
+				<a href="{{ .Permalink }}" class="nav-link flex min-w-0 items-center gap-2 group sm:text-right">
 					<span class="truncate max-w-xs group-hover:text-terminal-accent">{{ .Title }}</span>
 					<span class="text-terminal-accent">&rarr;</span>
 				</a>

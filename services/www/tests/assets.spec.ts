@@ -17,6 +17,15 @@ const POST = "/posts/docker-desktop-disk-full-macos/";
 /** The placeholder reverse proxy from playwright.config.ts. */
 const POSTHOG_PROXY = "https://proxy.example.test";
 
+// page-width.spec.ts sweeps the hugo server build, which has no Turnstile widget, so the
+// widget's narrow case is here; it needs a classic scrollbar on screen, as there.
+test.use({
+  launchOptions: {
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+  },
+});
+
 /** Records every violation of the page's own policy, from the first byte. */
 async function trackCspViolations(page: Page): Promise<() => Promise<string[]>> {
   // addInitScript runs through the DevTools protocol, outside the page's CSP,
@@ -266,7 +275,7 @@ test.describe("security headers", () => {
 
 /**
  * The vendor snippets carry nothing CSP-specific: Turnstile's api.js is
- * Cloudflare's documented implicit rendering, and PostHog's loader is copied
+ * Cloudflare's documented explicit rendering, and PostHog's loader is copied
  * verbatim into js/posthog.ts. These tests are the evidence that this holds: a
  * real browser runs each one under the policy the generated _headers enforce,
  * and any violation of that policy fails the test.
@@ -334,6 +343,32 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     expect(await shifts()).toEqual([]);
     expect(pageErrors).toEqual([]);
     expect(await violations()).toEqual([]);
+  });
+
+  test("a column under 300 px gets the compact widget, which fits and moves nothing", async ({
+    page,
+  }) => {
+    await stubGoogleAnalytics(page);
+    await stubPostHog(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/contact/#contact-form");
+    const submitTop = () =>
+      page.locator("#contact-submit").evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const before = await submitTop();
+    const token = page.locator('#contact-form input[name="cf-turnstile-response"]');
+    await expect(token).toHaveValue(/.+/, { timeout: 30_000 });
+    const root = await page.evaluate(() => {
+      const r = document.documentElement;
+      return { overflow: r.scrollWidth - r.clientWidth, scrollbar: innerWidth - r.clientWidth };
+    });
+    expect(root.scrollbar).toBeGreaterThan(0);
+    expect(root.overflow).toBe(0);
+    await expect(page.locator("#contact-turnstile")).toHaveAttribute("data-size", "compact");
+    expect((await page.locator("#contact-turnstile").boundingBox())?.height).toBe(140);
+    expect(await submitTop()).toBe(before);
+    // A wider window (a phone turned sideways) keeps the box the rendered widget's height.
+    await page.setViewportSize({ width: 800, height: 800 });
+    await expect(page.locator("#contact-turnstile")).toHaveCSS("height", "140px");
   });
 
   test("contact outcomes reach PostHog, and nothing the visitor typed does", async ({ page }) => {

@@ -87,7 +87,8 @@ export default defineConfig({
     },
     {
       name: "desktop-dark",
-      testIgnore: ASSETS_SPEC,
+      // The themes share one layout, so the width sweep runs in desktop-light only.
+      testIgnore: [ASSETS_SPEC, /page-width\.spec\.ts/],
       use: {
         ...devices["Desktop Chrome"],
         colorScheme: "dark",
