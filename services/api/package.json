@@ -10,7 +10,7 @@
     "cf-typegen": "CI=true WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true wrangler types",
     "test": "bun test --path-ignore-patterns='tests/workers/**' && bun run test:workers",
     "test:workers": "vitest run",
-    "typecheck": "bun run cf-typegen && bun check && bun check -p tests/workers"
+    "typecheck": "bun run cf-typegen && bun check -i && bun check -i -p tests/workers"
   },
   "dependencies": {
     "hono": "4.13.14",

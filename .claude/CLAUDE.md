@@ -9,8 +9,10 @@
 - **ALWAYS pin exact versions** - no `^` or `~` prefixes
 - Example: `"wrangler": "4.14.1"` not `"wrangler": "^4.14.1"`
 - Type checking is Bun's `bun check`, not `tsc`; in a `package.json` that has a `check`
-  script it needs `--no-script`, or it runs that script. The `typescript` pin is for the
-  editor: keep it equal to `bun -p process.versions.typescript`.
+  script it needs `--no-script`, or it runs that script. The `typecheck` scripts use
+  `bun check -i`, which caches results in gitignored `*.tsbuildinfo` files and rechecks
+  only what an edit affects; `-f` ignores the cache (CI never has one). The `typescript`
+  pin is for the editor: keep it equal to `bun -p process.versions.typescript`.
 - The API's Worker types (`services/api/worker-configuration.d.ts`) are generated from
   `wrangler.jsonc` on every `bun install`; never open the file (about 550 KB).
 
