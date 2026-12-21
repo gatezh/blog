@@ -398,7 +398,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
       # A missed override reaches the live versions without an error, so
-      # nothing is checked until both staged versions answer.
+      # nothing is checked until both staged versions answer. That is no
+      # guarantee for later requests: the override spreads unevenly.
       - name: Wait until the override reaches both staged versions
         id: reach
         uses: $/.github/actions/go-live
