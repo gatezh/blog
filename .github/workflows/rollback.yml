@@ -4,8 +4,8 @@ run-name: "Rollback ${{ inputs.environment }} (${{ inputs.worker }})"
 # Puts a Worker back on a version Cloudflare already holds: no rebuild, so it
 # serves that version's code, vars and secrets as uploaded. To rebuild and
 # re-check an older tag instead, run release.yml with `action: redeploy`.
-# Version IDs: the Worker's Deployments page in the dashboard, or
-# `wrangler deployments list --env <env>` (read-only). An empty version_id
+# Version IDs: the Worker's Deployments page in the dashboard, or this
+# workflow's previous run summaries. An empty version_id
 # picks the 100% version of the deployment before the current one; after a
 # go-live that stopped with a version staged at 0%, that is the live version
 # again, so name one. See "Rolling back" in docs/deployment.md.
@@ -41,8 +41,8 @@ defaults:
 jobs:
   rollback:
     # Dispatched from another branch it would run that branch's copy of this
-    # workflow; environment branch rules do not stop that on this plan.
-    if: github.ref == 'refs/heads/master'
+    # workflow. No `if` on the ref: both environments allow only master, so
+    # such a run fails loudly on the environment rule instead of skipping.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
@@ -92,7 +92,7 @@ jobs:
               exit 1
             fi
             if ! [[ "${VERSION_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
-              echo "::error::version_id is not a version UUID (wrangler deployments list --env ${ENVIRONMENT})"
+              echo "::error::version_id is not a version UUID (the Worker's Deployments page lists them)"
               exit 1
             fi
           fi

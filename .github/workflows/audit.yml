@@ -34,6 +34,7 @@ jobs:
           minimum_release_age: 7d
           install_args: bun
 
-      # Flags explained at ci.yml's "Audit dependencies" step.
+      # Unlike ci.yml's step, dev packages too: wrangler, vitest and the
+      # formatters run in the deploy jobs, which hold the Cloudflare token.
       - name: Audit dependencies
-        run: bun audit --prod --audit-level=high
+        run: bun audit --audit-level=high

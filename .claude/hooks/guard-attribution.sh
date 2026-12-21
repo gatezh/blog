@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# PreToolUse guard: refuses a commit, or a GitHub PR, issue or release write,
+# PreToolUse guard: refuses a commit, merge or tag, or a GitHub PR (merge and
+# review included), issue or release write,
 # whose message credits Claude. `attribution` in settings.json stops only what
 # Claude Code adds itself, not a trailer Claude types. Checks the command text
 # and the message files it passes; human co-authors pass. It reads command
@@ -13,8 +14,8 @@ cwd=$(jq -r '.cwd // empty' <<<"$input") || exit 0
 # Only at a command position, so the words inside a message or a grep pattern
 # don't count.
 pre='(^|[;&|(`]|[$][(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*(command[[:space:]]+)?'
-grep -qE "${pre}git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([[:space:]]|$)" <<<"$cmd" ||
-  grep -qE "${pre}gh[[:space:]]+(pr|issue|release)[[:space:]]+(create|edit|comment)([[:space:]]|$)" <<<"$cmd" ||
+grep -qE "${pre}git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(commit|merge|tag)([[:space:]]|$)" <<<"$cmd" ||
+  grep -qE "${pre}gh[[:space:]]+(pr[[:space:]]+(create|edit|comment|merge|review)|(issue|release)[[:space:]]+(create|edit|comment))([[:space:]]|$)" <<<"$cmd" ||
   exit 0
 
 text=$cmd

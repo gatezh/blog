@@ -203,7 +203,7 @@ above). To go back from a version that passed its checks:
   ```
 
   Find the version ID on the Worker's **Deployments** page (tagged with its
-  release) or with `wrangler deployments list --env production`. Name it: an
+  release). Name it: an
   empty `version_id` picks the previous deployment's 100% version, which after
   a run that stopped with a version staged at 0% is the live one again.
   `worker=all` (no version ID) rolls back www, then api, so a new site never
