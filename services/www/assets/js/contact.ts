@@ -1,7 +1,6 @@
-// Contact form submission. POSTs JSON to the contact API, whose URL comes from
-// the data-api-url attribute on this script's tag (params.apiUrl, set per
-// environment by HUGO_PARAMS_APIURL). The same param feeds the CSP's
-// connect-src in layouts/home._outputformat_headers_.txt.
+// Contact form submission. POSTs JSON same-origin to ENDPOINT, which the site
+// Worker forwards to the contact API through a service binding
+// (services/www/wrangler.jsonc), so the CSP's connect-src needs only 'self'.
 
 // Turnstile's api.js (loaded from contact.html's head, implicit rendering)
 // renders the widget into #contact-turnstile and adds the hidden
@@ -14,7 +13,7 @@ declare global {
   }
 }
 
-const apiUrl = (document.currentScript as HTMLScriptElement | null)?.dataset.apiUrl;
+const ENDPOINT = "/api/contact";
 
 function byId<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -30,9 +29,7 @@ function trackFailure(reason: "invalid_response" | "rejected" | "network", statu
 
 const form = document.getElementById("contact-form") as HTMLFormElement | null;
 
-if (!apiUrl) {
-  console.warn("Contact form: apiUrl is not configured (HUGO_PARAMS_APIURL)");
-} else if (form) {
+if (form) {
   const submitBtn = byId<HTMLButtonElement>("contact-submit");
   const submitText = byId("submit-text");
   const submitIcon = byId("submit-icon");
@@ -101,7 +98,7 @@ if (!apiUrl) {
     setLoading(true);
 
     try {
-      const response = await fetch(apiUrl, {
+      const response = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

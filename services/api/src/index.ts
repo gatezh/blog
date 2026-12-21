@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { cors } from "hono/cors";
-import { createMiddleware } from "hono/factory";
+import { createFactory, createMiddleware } from "hono/factory";
 import { html } from "hono/html";
 import { methodNotAllowed } from "hono/method-not-allowed";
 import { validator } from "hono/validator";
@@ -10,7 +10,7 @@ import { Resend } from "resend";
 
 // What every route needs: the gate after `cors` answers 503 CONFIG_ERROR
 // without it. Feature credentials are deliberately left out: a bare deploy
-// degrades one feature at a time (POST / alone answers 503 without Resend, and
+// degrades one feature at a time (the form alone answers 503 without Resend, and
 // runs without a captcha when Turnstile is unset), so they must never 503 the
 // GET / the deploy checks. Local dev sets ALLOWED_ORIGIN in package.json's dev script.
 const REQUIRED_ENV_VARS = ["ALLOWED_ORIGIN"] as const;
@@ -377,8 +377,10 @@ const contactForm = validator("json", (value, c) => {
   return data;
 });
 
-// Contact form submission endpoint
-app.post("/", rateLimited, bodyCap, contactForm, async (c) => {
+const factory = createFactory<Env>();
+
+// Contact form submission, registered at both paths below.
+const contact = factory.createHandlers(rateLimited, bodyCap, contactForm, async (c) => {
   // Without these the Worker cannot send anything. 503 rather than a 500 from
   // deep inside Resend: this is a deployment that was never configured, not a
   // request that went wrong.
@@ -445,6 +447,12 @@ app.post("/", rateLimited, bodyCap, contactForm, async (c) => {
     id: emailData?.id,
   });
 });
+
+// The site posts to /api/contact, which its Worker forwards here unchanged
+// through a service binding (services/www/worker/index.ts). POST / stays for
+// pages loaded before that release, until api.gatezh.com is detached.
+app.post("/api/contact", ...contact);
+app.post("/", ...contact);
 
 // Errors nothing above handled: the validator's 400 for malformed JSON, the
 // 502 for an unreachable siteverify, or an unexpected throw. Every error body

@@ -34,8 +34,9 @@ globs: services/www/**
   mirror (`outputs` in `hugo.yaml` lists all three kinds — a kind that is not
   listed gets no mirror). Each HTML page advertises its mirror with
   `<link rel="alternate" type="text/markdown">` (theme `head.html`). There is
-  no `Accept: text/markdown` negotiation and no Worker code in www
-  (docs/adr-005-static-headers-no-worker-code.md) — do not add one back.
+  no `Accept: text/markdown` negotiation and no page-serving Worker code in
+  www (docs/adr-005-static-headers-no-worker-code.md) — do not add one back.
+  www's only script forwards the contact form's `/api/contact` to the api.
 - Response headers come from a **generated** `public/_headers`, rendered by
   `services/www/layouts/home._outputformat_headers_.txt`: security headers, the
   CSP, `X-Robots-Tag: noindex` on `.md` and `llms*.txt`, and on every response

@@ -146,7 +146,8 @@ test.describe("Mobile menu", () => {
 
 test.describe("Contact form", () => {
   // hugo server builds with no Turnstile site key, so no widget is rendered and
-  // the form submits straight to params.apiUrl, stubbed here.
+  // the form submits straight to /api/contact, stubbed here (hugo server has
+  // no Worker to forward it; tests/assets.spec.ts covers the real path).
   // Where the footer starts, in page coordinates: it moves if anything in the
   // form changes height.
   const footerTop = (page: Page) =>
@@ -157,7 +158,7 @@ test.describe("Contact form", () => {
 
   /** Fills the form and sends it; returns the footer's position before the send. */
   async function fillAndSend(page: Page, response: { status: number; body: object }) {
-    await page.route("http://localhost:8787/**", (route) =>
+    await page.route("**/api/contact", (route) =>
       route.fulfill({ status: response.status, json: response.body }),
     );
     await page.goto("/contact/");

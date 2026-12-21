@@ -47,8 +47,8 @@
 
        Each third-party origin is derived from the same param or condition the
        templates use to load it, so the policy cannot allow less than the page
-       needs, and omits a service the build does not include. connect-src takes
-       the contact API's origin from params.apiUrl, the URL the form posts to.
+       needs, and omits a service the build does not include. The contact form
+       posts same-origin (/api/contact), so it needs only 'self'.
 
        style-src keeps 'unsafe-inline' for posts: Chroma writes code
        highlighting as inline style attributes (markup.highlight.noClasses
@@ -80,11 +80,6 @@
 {{- $frame := slice -}}
 {{- $worker := slice -}}
 {{- $report := "" -}}
-{{- with site.Params.apiUrl -}}
-	{{- with urls.Parse . -}}
-		{{- if .Host }}{{ $connect = $connect | append (printf "%s://%s" .Scheme .Host) }}{{ end -}}
-	{{- end -}}
-{{- end -}}
 {{- if site.Params.comments -}}
 	{{- with site.Params.remark42Host -}}
 		{{- with urls.Parse . -}}

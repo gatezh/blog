@@ -2,8 +2,8 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     // Browser scripts only: the entry points Hugo bundles with js.Build (see
-    // themes/terminal/layouts/_partials/js.html). There is no Worker code in
-    // this service, so no Workers runtime types.
+    // themes/terminal/layouts/_partials/js.html). The Worker in worker/ has
+    // its own tsconfig with the Workers types.
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": []
   },

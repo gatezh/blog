@@ -159,14 +159,29 @@ test.describe("security headers", () => {
     expect(res.headers()["reporting-endpoints"]).toBe(`posthog="${endpoint}"`);
   });
 
-  test("connect-src allows the API the contact form posts to", async ({ request }) => {
-    // Both come from params.apiUrl, so they cannot disagree — this pins that.
-    const html = await (await request.get("/contact/")).text();
-    const apiUrl = /data-api-url="?([^"\s>]+)/.exec(html)?.[1];
-    expect(apiUrl, "no data-api-url on the contact form script").toBeTruthy();
+  test("the form's post reaches the api through the site Worker", async ({ page }) => {
+    // Unstubbed: the binding hands the post to the real api (playwright.config.ts),
+    // which has no Resend key, so its own 503 comes back. A 405 or the site's
+    // 404 page here means run_worker_first or the binding is wrong.
+    await stubGoogleAnalytics(page);
+    await stubPostHog(page);
+    const sent: string[] = [];
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname === "/api/contact") sent.push(`${r.method()} ${r.url()}`);
+    });
+    await page.goto("/contact/");
+    const token = page.locator('#contact-form input[name="cf-turnstile-response"]');
+    await expect(token).toHaveValue(/.+/, { timeout: 30_000 });
+    await page.locator("#contact-name").fill("Ada");
+    await page.locator("#contact-email").fill("ada@example.com");
+    await page.locator("#contact-message").fill("Hello");
+    await page.locator('#contact-form [type="submit"]').click();
 
-    const csp = await cspOf(request, "/contact/");
-    expect(directive(csp, "connect-src")).toContain(new URL(apiUrl as string).origin);
+    await expect(page.locator("#contact-status")).toHaveText(
+      "Contact form is not configured on this deployment.",
+    );
+    // One POST to the page's own origin, so the browser needs no CORS preflight.
+    expect(sent).toEqual([`POST ${new URL("/api/contact", page.url()).href}`]);
   });
 
   test("HTML carries no inline executable script", async ({ request }) => {
@@ -283,7 +298,7 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     await stubPostHog(page);
     // Fail the submission deterministically, which drives the handler into
     // turnstile.reset("#contact-turnstile").
-    await page.route("http://localhost:8787/**", (route) => route.abort());
+    await page.route("**/api/contact", (route) => route.abort());
     // Every layout shift from first paint: the widget loading into its box
     // and the error appearing must move nothing.
     await page.addInitScript(() => {
@@ -329,7 +344,7 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     const captured = () =>
       page.evaluate(() => JSON.stringify((window as unknown as { posthog: unknown[] }).posthog));
     let answer: { status: number; body: object } = { status: 500, body: { error: "boom" } };
-    await page.route("http://localhost:8787/**", (route) =>
+    await page.route("**/api/contact", (route) =>
       route.fulfill({ status: answer.status, json: answer.body }),
     );
 
