@@ -147,6 +147,15 @@ test.describe("Mobile menu", () => {
 test.describe("Contact form", () => {
   // hugo server builds with no Turnstile site key, so no widget is rendered and
   // the form submits straight to params.apiUrl, stubbed here.
+  // Where the footer starts, in page coordinates: it moves if anything in the
+  // form changes height.
+  const footerTop = (page: Page) =>
+    page.locator("footer").evaluate(async (f) => {
+      await document.fonts.ready;
+      return f.getBoundingClientRect().top + window.scrollY;
+    });
+
+  /** Fills the form and sends it; returns the footer's position before the send. */
   async function fillAndSend(page: Page, response: { status: number; body: object }) {
     await page.route("http://localhost:8787/**", (route) =>
       route.fulfill({ status: response.status, json: response.body }),
@@ -155,24 +164,31 @@ test.describe("Contact form", () => {
     await page.locator("#contact-name").fill("Ada");
     await page.locator("#contact-email").fill("ada@example.com");
     await page.locator("#contact-message").fill("Hello");
+    const before = await footerTop(page);
     await page.locator("#contact-submit").click();
+    return before;
   }
 
-  test("a sent message replaces the form with the confirmation", async ({ page }) => {
+  test("a sent message replaces the form with the confirmation in place", async ({ page }) => {
     const success = page.locator("#contact-success");
     await page.goto("/contact/");
     await expect(success).toBeHidden();
-    await expect(page.locator("#contact-error")).toBeHidden();
+    await expect(page.locator("#contact-status")).toBeEmpty();
 
-    await fillAndSend(page, { status: 200, body: { success: true } });
-    await expect(success).toBeVisible();
+    const before = await fillAndSend(page, { status: 200, body: { success: true } });
+    await expect(success).toBeFocused();
     await expect(page.locator("#contact-form")).toBeHidden();
+    await expect(page.locator("#contact-form")).toHaveJSProperty("inert", true);
+    expect(await footerTop(page)).toBe(before);
   });
 
   test("a rejected message shows the error and re-enables the button", async ({ page }) => {
-    await fillAndSend(page, { status: 400, body: { error: "Invalid email address" } });
-    await expect(page.locator("#contact-error")).toBeVisible();
-    await expect(page.locator("#contact-error-text")).toHaveText("Invalid email address");
+    const before = await fillAndSend(page, {
+      status: 400,
+      body: { error: "Invalid email address" },
+    });
+    await expect(page.locator("#contact-status")).toHaveText("Invalid email address");
+    expect(await footerTop(page)).toBe(before);
     await expect(page.locator("#contact-submit")).toBeEnabled();
     await expect(page.locator("#submit-spinner")).toBeHidden();
     await expect(page.locator("#submit-icon")).toBeVisible();

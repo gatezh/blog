@@ -35,5 +35,6 @@ Delete this section if there's nothing to add.
 <!-- The same gate CI runs (.github/workflows/ci.yml). Tick only what you actually ran. -->
 
 - [ ] `bun run check` (lint + actionlint + format + typecheck + build + dedupe + hook, preflight and client-config tests) passes
-- [ ] `bun run test` (go-live action, API unit and Playwright tests) passes
+- [ ] `bun run test` (go-live action and API tests) passes
+- [ ] `bun run test:e2e` (Playwright) passes
 - [ ] Verified the change in the running site (`bun run dev`) where applicable

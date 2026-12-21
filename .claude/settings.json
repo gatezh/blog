@@ -14,11 +14,89 @@
     "deny": [
       "EnterWorktree",
       "WorktreeCreate",
-      "Bash(git *--no-veri*)"
+      "Bash(git *--no-veri*)",
+      "Bash(wrangler* deploy*)",
+      "Bash(wrangler* versions* upload*)",
+      "Bash(wrangler* rollback*)",
+      "Bash(wrangler* secret* put*)",
+      "Bash(wrangler* secret* bulk*)",
+      "Bash(wrangler* secret* delete*)",
+      "Bash(wrangler* login*)",
+      "Bash(bunx *wrangler* deploy*)",
+      "Bash(bunx *wrangler* versions* upload*)",
+      "Bash(bunx *wrangler* rollback*)",
+      "Bash(bunx *wrangler* secret* put*)",
+      "Bash(bunx *wrangler* secret* bulk*)",
+      "Bash(bunx *wrangler* secret* delete*)",
+      "Bash(bunx *wrangler* login*)",
+      "Bash(npx *wrangler* deploy*)",
+      "Bash(npx *wrangler* versions* upload*)",
+      "Bash(npx *wrangler* rollback*)",
+      "Bash(npx *wrangler* secret* put*)",
+      "Bash(npx *wrangler* secret* bulk*)",
+      "Bash(npx *wrangler* secret* delete*)",
+      "Bash(npx *wrangler* login*)",
+      "Bash(bun *wrangler* deploy*)",
+      "Bash(bun *wrangler* versions* upload*)",
+      "Bash(bun *wrangler* rollback*)",
+      "Bash(bun *wrangler* secret* put*)",
+      "Bash(bun *wrangler* secret* bulk*)",
+      "Bash(bun *wrangler* secret* delete*)",
+      "Bash(bun *wrangler* login*)",
+      "Bash(wrangler delete*)",
+      "Bash(wrangler* -* delete*)",
+      "Bash(bunx *wrangler delete*)",
+      "Bash(bunx *wrangler* -* delete*)",
+      "Bash(bunx *wrangler@* delete*)",
+      "Bash(npx *wrangler delete*)",
+      "Bash(npx *wrangler* -* delete*)",
+      "Bash(npx *wrangler@* delete*)",
+      "Bash(bun *wrangler delete*)",
+      "Bash(bun *wrangler* -* delete*)",
+      "Bash(bun *wrangler@* delete*)",
+      "Bash(*/wrangler* deploy*)",
+      "Bash(*/wrangler* versions* upload*)",
+      "Bash(*/wrangler* rollback*)",
+      "Bash(*/wrangler* secret* put*)",
+      "Bash(*/wrangler* secret* bulk*)",
+      "Bash(*/wrangler* secret* delete*)",
+      "Bash(*/wrangler* login*)",
+      "Bash(*/wrangler delete*)",
+      "Bash(*/wrangler* -* delete*)",
+      "Bash(cf* deploy*)",
+      "Bash(cf* versions* create*)",
+      "Bash(cf* login*)",
+      "Bash(bunx *cf* deploy*)",
+      "Bash(bunx *cf* versions* create*)",
+      "Bash(bunx *cf* login*)",
+      "Bash(npx *cf* deploy*)",
+      "Bash(npx *cf* versions* create*)",
+      "Bash(npx *cf* login*)",
+      "Bash(bun *cf* deploy*)",
+      "Bash(bun *cf* versions* create*)",
+      "Bash(bun *cf* login*)",
+      "Bash(cf* workers* delete*)",
+      "Bash(cf* secrets* update*)",
+      "Bash(cf* secrets* bulk*)",
+      "Bash(cf* auth* create*)",
+      "Bash(bunx *cf* workers* delete*)",
+      "Bash(bunx *cf* secrets* update*)",
+      "Bash(bunx *cf* secrets* bulk*)",
+      "Bash(bunx *cf* auth* create*)",
+      "Bash(npx *cf* workers* delete*)",
+      "Bash(npx *cf* secrets* update*)",
+      "Bash(npx *cf* secrets* bulk*)",
+      "Bash(npx *cf* auth* create*)",
+      "Bash(bun *cf* workers* delete*)",
+      "Bash(bun *cf* secrets* update*)",
+      "Bash(bun *cf* secrets* bulk*)",
+      "Bash(bun *cf* auth* create*)",
+      "Bash(bun *build*dry-run*)",
+      "Bash(bun *build*dryRun*)"
     ],
     "ask": [
-      "Bash(gh pr merge *)",
-      "Bash(gh * pr merge*)"
+      "Bash(curl *api.cloudflare.com*)",
+      "Bash(wget *api.cloudflare.com*)"
     ]
   },
   "attribution": {
@@ -28,6 +106,31 @@
   },
   "disableClaudeAiConnectors": true,
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-attribution.sh",
+            "timeout": 10,
+            "statusMessage": "Checking for Claude attribution..."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*[Cc]loudflare.*__execute",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-cloudflare-deploy.sh",
+            "timeout": 10,
+            "onFailure": "block",
+            "statusMessage": "Checking for Cloudflare deploys..."
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

@@ -26,7 +26,7 @@ This is a Bun monorepo for gatezh.com:
 │   │   ├── hugo.yaml           # Hugo configuration
 │   │   ├── package.json        # Web app dependencies
 │   │   ├── wrangler.jsonc      # Workers static assets config (no Worker code)
-│   │   └── tsconfig.json       # TypeScript config for assets/js
+│   │   └── tsconfig.json       # Browser scripts; scripts/ and tests/ have their own
 │   │
 │   └── api/                    # Cloudflare Worker
 │       ├── src/
@@ -39,10 +39,11 @@ This is a Bun monorepo for gatezh.com:
 │
 ├── .github/
 │   ├── workflows/
+│   │   ├── audit.yml           # weekly `bun audit` (ci.yml runs it per PR)
 │   │   ├── ci.yml              # PR checks + tests; also called by both deploys
 │   │   ├── deploy-staging.yml  # push to master → staging
 │   │   ├── release.yml         # dispatch → v* tag → production
-│   │   └── claude.yml          # answers @claude mentions (Claude GitHub App)
+│   │   └── rollback.yml        # dispatch → an uploaded version, no rebuild
 │   ├── actions/
 │   │   ├── setup/              # mise tools + bun install (composite)
 │   │   ├── check-deploy-config/ # deploy config gate (composite + tested script)
@@ -54,7 +55,9 @@ This is a Bun monorepo for gatezh.com:
 ├── .claude/                    # Claude Code configuration
 │   ├── CLAUDE.md               # Critical rules
 │   ├── settings.json           # Permissions, hooks, TS 7 LSP plugin (typescript-native-lsp)
-│   ├── hooks/                  # Stop hook: no ending a session on a red PR (+ test)
+│   ├── hooks/                  # Stop hook: no ending a session on a red PR; PreToolUse:
+│   │                           #   no deploys through the Cloudflare MCP, no Claude
+│   │                           #   credit in commits or PRs (+ tests)
 │   ├── skills/                 # Project skills (stacked PRs, upstream devcontainer sync,
 │   │                           #   sandbox-fetch-docs)
 │   └── rules/                  # Modular topic rules

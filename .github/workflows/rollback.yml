@@ -1,0 +1,122 @@
+name: Rollback
+run-name: "Rollback ${{ inputs.environment }} (${{ inputs.worker }})"
+
+# Puts a Worker back on a version Cloudflare already holds: no rebuild, so it
+# serves that version's code, vars and secrets as uploaded. To rebuild and
+# re-check an older tag instead, run release.yml with `action: redeploy`.
+# Version IDs: the Worker's Deployments page in the dashboard, or this
+# workflow's previous run summaries. An empty version_id
+# picks the 100% version of the deployment before the current one; after a
+# go-live that stopped with a version staged at 0%, that is the live version
+# again, so name one. See "Rolling back" in docs/deployment.md.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        type: choice
+        options: [production, staging]
+        required: true
+      worker:
+        description: Worker to roll back (all = www, then api)
+        type: choice
+        options: [all, www, api]
+        default: all
+      version_id:
+        description: Version ID to serve. Empty = the previous deployment's 100% version; must be empty for all
+        type: string
+        required: false
+      reason:
+        description: Reason, recorded on the Cloudflare deployment (120 characters max)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rollback:
+    # Dispatched from another branch it would run that branch's copy of this
+    # workflow. No `if` on the ref: both environments allow only master, so
+    # such a run fails loudly on the environment rule instead of skipping.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: ${{ inputs.environment }}
+    # The go-live job's own group in deploy-staging.yml / release.yml: a
+    # rollback waits for at most one go-live, never for CI. `queue: max` keeps
+    # a waiting go-live or rollback from being replaced.
+    concurrency:
+      group: ${{ inputs.environment == 'staging' && format('go-live-staging-{0}', github.ref) || 'go-live-production' }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+
+      # Inputs arrive through env only, and none can become a wrangler flag:
+      # the version ID must be a UUID, and --env= / --message= are one
+      # argument each.
+      - name: Roll back
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          WORKER: ${{ inputs.worker }}
+          VERSION_ID: ${{ inputs.version_id }}
+          REASON: ${{ inputs.reason }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          case "${ENVIRONMENT}" in
+            staging | production) ;;
+            *) echo "::error::unknown environment"; exit 1 ;;
+          esac
+          case "${WORKER}" in
+            www) workers=(www) ;;
+            api) workers=(api) ;;
+            # www first: a deploy promotes the api first, so the newer api
+            # already serves the older site, never the reverse.
+            all) workers=(www api) ;;
+            *) echo "::error::unknown worker"; exit 1 ;;
+          esac
+          if [ -n "${VERSION_ID}" ]; then
+            if [ "${WORKER}" = all ]; then
+              echo "::error::a version ID belongs to one Worker: pick www or api"
+              exit 1
+            fi
+            if ! [[ "${VERSION_ID}" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+              echo "::error::version_id is not a version UUID (the Worker's Deployments page lists them)"
+              exit 1
+            fi
+          fi
+
+          reason=${REASON//$'\r'/ }
+          reason=${reason//$'\n'/ }
+          message="${reason:0:100} (by ${ACTOR})"
+          message=${message:0:120}
+          {
+            echo "## Rollback: ${ENVIRONMENT}"
+            echo ""
+            echo "${message}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for w in "${workers[@]}"; do
+            args=(rollback --cwd "services/${w}" "--env=${ENVIRONMENT}" "--message=${message}" --yes)
+            if [ -n "${VERSION_ID}" ]; then
+              args+=("${VERSION_ID}")
+            fi
+            bunx wrangler "${args[@]}"
+            {
+              echo "### ${w}"
+              echo '```'
+              bunx wrangler deployments list --cwd "services/${w}" "--env=${ENVIRONMENT}"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done

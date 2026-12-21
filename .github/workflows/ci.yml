@@ -21,6 +21,12 @@ concurrency:
   group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+# An explicit `bash` runs `bash -eo pipefail`; the implicit default is
+# `bash -e` alone, which lets a failed command hide behind a later pipe stage.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   lint:
     name: Lint
@@ -70,9 +76,33 @@ jobs:
       # gate. The production build runs here, which is why there is no
       # separate build job — adding one back would build the site twice per
       # PR. actionlint also runs shellcheck (pinned in .mise.toml) on every
-      # `run:` block.
+      # `run:` block; `lint:actions` shellchecks the standalone scripts too
+      # (.github/actions, .claude/hooks, .githooks).
       - name: Check
         run: bun run check
+
+      # `check` dry-runs only the api's production block, through `deploy`.
+      # This runs the deploys' own `versions upload` on every env block of both
+      # Workers, with no credentials; www's reads the ./public `check` built.
+      - name: Dry-run the staging and production configs
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          for worker in api www; do
+            for env in staging production; do
+              bunx wrangler versions upload --dry-run --cwd "services/${worker}" --env "${env}" --outdir "${RUNNER_TEMP}/dry-run/${worker}-${env}"
+            done
+          done
+
+      # Dependabot cannot open security updates for Bun, so this is the
+      # advisory check (audit.yml repeats it weekly). It reads bun.lock only.
+      # --prod skips dev-only packages here (audit.yml checks them weekly),
+      # --audit-level=high skips low and moderate. An advisory that does not
+      # apply: --ignore=<GHSA id>, with why.
+      # Runs after a failure above too, so one run reports both.
+      - name: Audit dependencies
+        if: ${{ !cancelled() }}
+        run: bun audit --prod --audit-level=high
 
   test-browser:
     name: Test (Browser)
@@ -95,33 +125,34 @@ jobs:
 
       - uses: $/.github/actions/setup
 
-      # Not cached: Playwright's CI docs advise against caching browsers, and a
-      # per-PR cache entry of a few hundred MB fills the repository's quota.
-      # Every project in playwright.config.ts runs headless Chromium, which is
-      # the headless shell, so the full Chromium build is not downloaded.
-      #
-      # TEMPORARY: no --with-deps. Canonical's DNS outage (2026-11-11, from
-      # 14:26 UTC) stops apt on GitHub's runners (actions/runner-images#15296,
-      # #15297). The runner image already has every library the shell needs;
-      # --with-deps only added nine fallback fonts the tests don't use. A
-      # missing library would fail the browser launch by name, not silently.
-      # Restore --with-deps once apt resolves again (gatezh/blog#168).
-      # About 17 s normally. In the outage above, apt's retries ran for about
-      # 10 minutes per attempt before failing.
+      # Not cached (https://playwright.dev/docs/ci): a restore costs about what
+      # the download does, the system dependencies have to be installed on
+      # every run anyway, and a per-PR entry of a few hundred MB fills the
+      # repository's quota. --only-shell: every project in playwright.config.ts
+      # is headless Chromium with no `channel`, which runs on the headless
+      # shell; a headed or channel run needs the full build, so drop the flag.
+      # About 17 s; the timeout stops apt retrying for 10 minutes when the
+      # Ubuntu mirrors are unreachable (2026-11-11).
       - name: Install Playwright browsers
         timeout-minutes: 3
-        run: bunx playwright install --only-shell chromium
+        run: bunx playwright install --with-deps --only-shell chromium
 
-      - name: Run browser tests
+      - name: Run unit tests
         run: bun run test
 
-      # A red run can be read without reproducing it: the HTML report carries
-      # the failures' screenshots and retry traces. Open it with
-      # `bunx playwright show-report <dir>`. No secrets reach this job.
+      # Runs after a unit failure too, so one run reports both.
+      - name: Run browser tests
+        if: ${{ !cancelled() }}
+        run: bun run test:e2e
+
+      # A red or flaky run can be read without reproducing it: the HTML report
+      # carries the failures' screenshots and retry traces, kept also when a
+      # retry passed. Open it with `bunx playwright show-report <dir>`. No
+      # secrets reach this job.
       - name: Upload Playwright report
-        if: failure()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: services/www/playwright-report/
-          retention-days: 14
+          retention-days: 30

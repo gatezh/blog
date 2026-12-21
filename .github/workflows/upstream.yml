@@ -17,6 +17,13 @@ on:
 
 permissions: {}
 
+# An explicit `bash` runs `bash -eo pipefail`; the implicit default is
+# `bash -e` alone, which lets a failed command hide behind a later pipe stage
+# (`upstream:sync | tee` below).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   sync:
     name: Sync
@@ -77,12 +84,16 @@ jobs:
     name: Keep the schedule alive
     needs: sync
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    # gh only: the single-CPU runner is enough (15-minute cap).
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       actions: write
     steps:
-      - name: Re-enable this workflow
+      # audit.yml's schedule too: a quiet repo is when its advisories matter.
+      - name: Re-enable the scheduled workflows
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/upstream.yml/enable"
+        run: |
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/upstream.yml/enable"
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/audit.yml/enable"

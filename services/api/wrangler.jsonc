@@ -5,12 +5,14 @@
   // `--env` cannot reach production or staging.
   "name": "gatezh-com-email-worker-local",
   "main": "src/index.ts",
-  // Kept equal to services/www's, and bumped together with it and the wrangler
-  // catalog pin — see the note there.
+  // Kept equal to services/www's and bumped together with it: see the note there.
   "compatibility_date": "2026-07-29",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": false,
+    // Workers Logs stores the full request URL; a token in a query string
+    // would sit there in plaintext.
+    "redact_query_string": true,
     "logs": {
       "enabled": true,
     },
@@ -19,6 +21,9 @@
   // because wrangler uploads maps by default only from 4.150.0; every env
   // inherits it.
   "upload_source_maps": true,
+  // Wrangler 4.110+ sends every dependency's name and installed version with
+  // each upload by default; this keeps that list out of it. Top-level only.
+  "dependencies_instrumentation": { "enabled": false },
   // GET / returns the running version id, so the deploy can tell the version
   // it staged at 0% from the live one. Not inherited: repeated in every env.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },

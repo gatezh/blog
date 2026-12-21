@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { HTTPException } from "hono/http-exception";
 
 import app from "../src/index";
 
@@ -24,12 +25,14 @@ const ENV = {
 
 /** Captures the outbound Resend payload so tests can assert on what would be sent. */
 let sentEmail: Record<string, unknown> | null = null;
+let sentKey: string | null = null;
 /** Verification response the stubbed Turnstile endpoint returns. */
 let turnstileResponse: Record<string, unknown> = { success: true, hostname: "gatezh.com" };
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   sentEmail = null;
+  sentKey = null;
   turnstileResponse = { success: true, hostname: "gatezh.com" };
 
   // Only the network boundary is stubbed: Turnstile's siteverify and Resend's
@@ -42,6 +45,7 @@ beforeEach(() => {
     }
     if (url.includes("api.resend.com")) {
       sentEmail = JSON.parse(String(init?.body ?? "{}"));
+      sentKey = new Headers(init?.headers).get("Idempotency-Key");
       return Response.json({ id: "email-id" });
     }
     throw new Error(`unexpected outbound request: ${url}`);
@@ -106,6 +110,29 @@ describe("input limits", () => {
     expect(res.status).toBe(400);
   });
 
+  test("rejects an email beyond the length cap", async () => {
+    const res = await submit({ ...VALID, email: `${"x".repeat(243)}@example.com` });
+    expect(res.status).toBe(400);
+  });
+
+  test("measures a field after trimming", async () => {
+    const res = await submit({ ...VALID, message: ` ${"x".repeat(5000)}\n` });
+    expect(res.status).toBe(200);
+  });
+
+  test("refuses a body over the cap with a JSON 413, before Turnstile", async () => {
+    let verified = false;
+    intercept("challenges.cloudflare.com", (next) => {
+      verified = true;
+      return next();
+    });
+
+    const res = await submit({ ...VALID, message: "x".repeat(40_000) });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "Message is too large." });
+    expect(verified).toBe(false);
+  });
+
   test("rejects an oversized message before spending a Turnstile verification", async () => {
     let verified = false;
     intercept("challenges.cloudflare.com", (next) => {
@@ -136,6 +163,12 @@ describe("request body", () => {
     expect(res.status).toBe(400);
     // JSON like every other error, so the form can show it.
     expect(await res.json()).toEqual({ error: "Malformed JSON in request body" });
+  });
+
+  test("a JSON null body is a 400, not a server error", async () => {
+    const res = await post("null", "application/json");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Missing required fields" });
   });
 
   test("a field of the wrong type is a 400, not a server error", async () => {
@@ -197,14 +230,61 @@ describe("upstream failures", () => {
     expect(sentEmail).toBeNull();
   });
 
-  test("a Resend failure is a JSON 500 that leaks nothing", async () => {
+  test.each(["internal-error", "invalid-input-secret", "missing-input-secret", "bad-request"])(
+    "siteverify's %s is a 502, not a captcha failure",
+    async (code) => {
+      turnstileResponse = { success: false, "error-codes": [code] };
+
+      const res = await submit(VALID);
+      expect(res.status).toBe(502);
+      expect(sentEmail).toBeNull();
+    },
+  );
+
+  test("a token over Turnstile's 2048-character limit is refused before siteverify", async () => {
+    let verified = false;
+    intercept("challenges.cloudflare.com", (next) => {
+      verified = true;
+      return next();
+    });
+
+    const res = await submit({ ...VALID, turnstileToken: "x".repeat(2049) });
+    expect(res.status).toBe(400);
+    expect(verified).toBe(false);
+  });
+
+  test("a bare 5xx HTTPException keeps its status but not its message", async () => {
+    const env = {
+      ...ENV,
+      get FROM_EMAIL(): string {
+        throw new HTTPException(503, { message: "secret detail" });
+      },
+    };
+
+    const res = await app.request("/", request(VALID), env);
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(await res.json())).not.toContain("secret detail");
+  });
+
+  test("a Resend failure is a JSON 502 that leaks nothing", async () => {
     intercept("api.resend.com", () => {
       throw new TypeError("network down");
     });
 
     const res = await submit(VALID);
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(502);
     expect(JSON.stringify(await res.json())).not.toContain("network down");
+  });
+
+  test("a resend of the same email reuses its idempotency key; any change makes a new one", async () => {
+    await submit(VALID);
+    const first = sentKey;
+    await submit(VALID);
+    expect(first).toMatch(/^contact\/[0-9a-f]{64}$/);
+    expect(sentKey).toBe(first);
+
+    await submit({ ...VALID, name: "Ada L." });
+    expect(sentKey).not.toBe(first);
   });
 });
 
@@ -243,6 +323,15 @@ describe("turnstile", () => {
     turnstileResponse = { success: false, "error-codes": ["invalid-input-response"] };
     const res = await submit(VALID);
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Captcha verification failed. Please try again." });
+    expect(sentEmail).toBeNull();
+  });
+
+  test("an expired or reused token asks for the captcha again", async () => {
+    turnstileResponse = { success: false, "error-codes": ["timeout-or-duplicate"] };
+    const res = await submit(VALID);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "The captcha expired. Please complete it again." });
     expect(sentEmail).toBeNull();
   });
 });
@@ -328,6 +417,28 @@ describe("rate limit", () => {
 
     expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(429);
     expect(verified).toBe(false);
+  });
+
+  test("a failing limiter lets the message through", async () => {
+    const limiter = {
+      limit: () => Promise.reject(new Error("limiter down")),
+    };
+    const env = { ...ENV, CONTACT_RATE_LIMIT: limiter };
+    expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(200);
+  });
+
+  test("no client IP or no binding skips the limit", async () => {
+    let calls = 0;
+    const limiter = {
+      limit: async () => (calls++, { success: false }),
+    };
+    expect(
+      (await app.request("/", request(VALID), { ...ENV, CONTACT_RATE_LIMIT: limiter })).status,
+    ).toBe(200);
+    expect(calls).toBe(0);
+
+    const { CONTACT_RATE_LIMIT: _omitted, ...noBinding } = ENV;
+    expect((await app.request("/", from("203.0.113.7"), noBinding)).status).toBe(200);
   });
 });
 

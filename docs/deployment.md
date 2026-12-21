@@ -4,16 +4,17 @@ How gatezh.com is configured and deployed.
 
 ## Deployment model
 
-| Path                 | Trigger                    | Target     |
-| -------------------- | -------------------------- | ---------- |
-| `deploy-staging.yml` | push to `master`, dispatch | staging    |
-| `release.yml`        | manual dispatch → `v*` tag | production |
+| Path                 | Trigger                    | Target                                         |
+| -------------------- | -------------------------- | ---------------------------------------------- |
+| `deploy-staging.yml` | push to `master`, dispatch | staging                                        |
+| `release.yml`        | manual dispatch → `v*` tag | production                                     |
+| `rollback.yml`       | manual dispatch            | either, back to an uploaded version (no build) |
 
 Same model as the other projects on this stack: merging to `master` deploys
 staging; production only ever runs a tagged release.
 
-Both deploy workflows run the whole of CI (`ci.yml`: `bun run check` and
-`bun run test`) on the commit they ship before deploying it, so nothing reaches
+Both deploy workflows run the whole of CI (`ci.yml`: `bun run check`,
+`bun run test` and `bun run test:e2e`) on the commit they ship before deploying it, so nothing reaches
 staging or production without the checks and tests a pull request runs.
 
 **Releasing:** Actions → **Release** → Run workflow (from `master`) →
@@ -24,6 +25,32 @@ tag (`wrangler versions upload --tag`), so the dashboard's **Deployments** list
 says which release every version is. **Re-run all jobs** on a release that
 already tagged its commit deploys that same release again instead of bumping a
 second tag onto the commit.
+
+### Deploy policy
+
+- Deploys run only in CI: `deploy-staging.yml` (push to `master`) ships
+  staging, `release.yml` (manual dispatch, `v*` tag) ships production, and
+  `rollback.yml` rolls either back. There is no local deploy command; do not
+  add one.
+- The only deploy-capable Cloudflare credential is the `CLOUDFLARE_API_TOKEN`
+  GitHub secret. Never create one on a developer machine or devcontainer: no
+  `wrangler login`, no write-scoped `cf auth login`, and no
+  `CLOUDFLARE_API_TOKEN` in `.env` / `.env.local`, which the `cf` CLI loads
+  automatically.
+- To debug, use read-only access: the dashboard,
+  `cf auth login --scopes <read-only scopes>`, or a token with read
+  permissions only.
+- The Cloudflare MCP signs in as a person and can do whatever that person can,
+  deploys included. Authorize it without the Workers write permissions where
+  possible, and use it to read and provision, never to deploy.
+- Claude Code guards, in `.claude/settings.json`: deny rules on wrangler and
+  `cf` deploys, version uploads, rollbacks, secrets, deletes and logins in every
+  launcher and path form (and on a dry-run build turned real); ask rules on
+  `curl` / `wget` to `api.cloudflare.com`; and a `PreToolUse` hook
+  (`.claude/hooks/block-cloudflare-deploy.sh`) that refuses deploy writes
+  through the Cloudflare MCP. They also deny the read-only
+  `wrangler deployments list`: use the dashboard. They stop mistakes; the
+  credential rule above is the control.
 
 ### Upload, then promote
 
@@ -71,7 +98,7 @@ phases with Cloudflare's
    last step takes the staged versions out again (each Worker's live version
    redeployed alone at 100%), so the override stops reaching them. Only a
    failed or cancelled promote can leave something to restore, and then that
-   step prints the exact `wrangler versions deploy` commands that put back what
+   step prints the exact `rollback.yml` dispatches that put back what
    was live instead of running them (re-running `go-live` may be the better fix). A
    part-way promote leaves at most the api newer than the site, which the
    api-first order already requires to work, and re-running `go-live` finishes
@@ -124,8 +151,8 @@ Two consequences:
 ### Rolling back
 
 A failed check promotes nothing, so it needs no rollback. A failed promote
-prints the restore command in the run summary (see above). To go back from a
-version that passed its checks:
+prints the `rollback.yml` commands that restore it in the run summary (see
+above). To go back from a version that passed its checks:
 
 - **Staging, by re-run:** re-run `go-live` on the newest successful run that
   is older than the run of the commit staging serves now. It stages that run's
@@ -168,14 +195,26 @@ version that passed its checks:
   `env.production` existed in `wrangler.jsonc`, which deployed from the top
   level: roll back to one of those instantly, below. To see
   which release is live: `git tag --points-at <build-commit of https://gatezh.com/>`.
-- **Instantly, either environment:** Workers & Pages → the Worker →
-  **Deployments** → the version tagged with the previous release →
-  **Rollback**, or `bunx wrangler rollback <version-id> --env production` (or
-  `--env staging`) from `services/www` or `services/api`. No rebuild and no checks; Cloudflare keeps the last 100
-  versions. Always name the version: after a run that stopped before
-  promoting, a bare `wrangler rollback` picks the live one again. Roll back
-  both Workers, www first, so a new site never meets an old api. The next
-  deploy replaces the rollback.
+- **Instantly, either environment:** the Rollback workflow re-points a Worker
+  at a version Cloudflare already holds, with no rebuild and no checks:
+
+  ```bash
+  gh workflow run rollback.yml -f environment=production -f worker=www -f version_id=<id> -f reason="<why>"
+  ```
+
+  Find the version ID on the Worker's **Deployments** page (tagged with its
+  release). Name it: an
+  empty `version_id` picks the previous deployment's 100% version, which after
+  a run that stopped with a version staged at 0% is the live one again.
+  `worker=all` (no version ID) rolls back www, then api, so a new site never
+  meets an old api. A version keeps the vars and secrets it was uploaded with,
+  and bound resources are not rolled back. Cloudflare keeps
+  the last 100 versions and may delete those older than 30 days. It runs only
+  from `master` and waits for at most one `go-live` of that environment, never
+  for CI; a deploy still in CI promotes after it, so cancel that run first if it
+  must not ship. The next deploy replaces the rollback. Claude Code may not
+  roll back locally (deny rules); it dispatches this workflow only when the
+  owner names the rollback and its target, otherwise it proposes the command.
 
 ### Why release-anchored production
 
@@ -307,12 +346,10 @@ out of the file rather than uploaded empty. Each env's `secrets.required` in
 `services/api/wrangler.jsonc` would fail the upload of a version that lacks a
 listed secret; it lists none, because every secret above is optional. A deploy only ever **adds or replaces**
 secrets: one GitHub does not hold is left alone on the Worker. So deleting a
-GitHub secret does not remove it from the Worker — do that as well:
-
-```bash
-cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env production
-cd services/api && bunx wrangler secret delete TURNSTILE_SECRET_KEY --env staging
-```
+GitHub secret does not remove it from the Worker — do that as well, in the
+dashboard (no deploy credential is kept locally, see "Deploy policy"):
+Workers & Pages → `gatezh-com-email-worker` (and `-staging`) → **Settings** →
+**Variables and Secrets** → delete it.
 
 ## Cutover history
 
@@ -456,40 +493,6 @@ subdomain.
   staging, so staging mail is easy to tell apart. `TO_EMAIL` stays on the apex: the subdomain has no MX.
 - Change the key and `FROM_EMAIL` together. Both are uploaded with each
   deploy, and staging deploys on every push to `master`.
-
-## Claude Code (optional)
-
-`.github/workflows/claude.yml` answers an `@claude` mention on an issue, a pull
-request or a review from the repository's owner, a member or a collaborator; the
-job skips anyone else's. Claude's own `git` rules are read-only and the
-action's push wrapper updates only its branch, but any allowed `bun` command
-runs code that can read the push token, so the `master` ruleset (step 1) is
-what keeps `master` safe. Set it up in this order; it does nothing until
-steps 2 and 3 are done:
-
-1. `master` has a ruleset (Settings → Rules → Rulesets → New branch ruleset,
-   target `master`): **Restrict updates**, block force pushes and deletion,
-   with **Repository admin** as the only bypass actor, set to **For pull
-   requests only**. Requiring a pull request alone is not enough: the
-   action's token can open and merge one itself, and a push to `master`
-   deploys staging. Your own merges then take the bypass checkbox, or
-   `gh pr merge --admin`. A stack cannot bypass rules as a whole (neither
-   `gh stack merge` nor its top PR), so merge it one PR at a time from the
-   bottom, with the merge box's bypass or
-   `gh api -X PUT repos/gatezh/blog/pulls/<bottom>/merge-async -F bypass_rules=true -f merge_method=merge`.
-   That returns 202 before rules are checked: poll
-   `gh api repos/gatezh/blog/pulls/<bottom>/merge-async/<details.uuid> -q .status`
-   until it is no longer `pending`: `merged` is done, `failed` gives the reason
-   in `.details.message`. GitHub then retargets the next PR to `master`.
-   Also move `CLOUDFLARE_API_TOKEN` into
-   the environments first (see [Cloudflare API token](#cloudflare-api-token)).
-2. The Claude GitHub App is installed on the repository
-   (https://github.com/apps/claude, or `/install-github-app` in Claude Code).
-3. The repository secret `CLAUDE_CODE_OAUTH_TOKEN` holds a token from
-   `claude setup-token` (Settings → Secrets and variables → Actions).
-4. A smoke test passes: comment `@claude what files are in this repo?` on a pull
-   request, and Claude replies within a few minutes. A 403 on a push or a comment
-   means the app is not installed.
 
 ## Local development
 

@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * Renders the brand images from their sources with Chromium:
  *

@@ -15,7 +15,7 @@
     "**/.vite",
     "**/*.min.js",
     "**/public",
-    "services/www/themes",
+    "**/worker-configuration.d.ts",
     "services/www/static",
     "services/www/layouts",
     "services/www/content"

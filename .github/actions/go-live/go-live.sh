@@ -165,6 +165,11 @@ unstage_one() {
   echo "Took the staged version out of $1; $2 serves all traffic."
 }
 
+# Deploys run only in CI, so the way back is rollback.yml, not a local wrangler.
+rollback_cmd() {
+  echo "gh workflow run rollback.yml -f environment=${WRANGLER_ENV} -f worker=$1 -f version_id=$2 -f reason=\"Restore after go-live\""
+}
+
 # A cancel that lands after a successful promote still runs restore: the new
 # versions are live and there is nothing to take out.
 #
@@ -187,8 +192,8 @@ cmd_restore() {
         echo "They passed every check at 0%. If both \`versions deploy\` commands in the log succeeded and only the wait after them timed out, they are live and still spreading. Re-running \`go-live\` finishes the promotion, if no later run has deployed since. Or put both Workers back on what they served before this run:"
         echo ""
         echo '```sh'
-        echo "bunx wrangler versions deploy --cwd services/www --env=\"${WRANGLER_ENV}\" ${WWW_LIVE}@100% --yes"
-        echo "bunx wrangler versions deploy --cwd services/api --env=\"${WRANGLER_ENV}\" ${API_LIVE}@100% --yes"
+        rollback_cmd www "${WWW_LIVE}"
+        rollback_cmd api "${API_LIVE}"
         echo '```'
       } >> "$GITHUB_STEP_SUMMARY"
       return 0
@@ -208,7 +213,7 @@ cmd_restore() {
       echo '```sh'
       for w in ${failed}; do
         live_var="$(tr '[:lower:]' '[:upper:]' <<< "${w}")_LIVE"
-        echo "bunx wrangler versions deploy --cwd services/${w} --env=\"${WRANGLER_ENV}\" ${!live_var}@100% --yes"
+        rollback_cmd "${w}" "${!live_var}"
       done
       echo '```'
     fi

@@ -23,7 +23,7 @@ on:
         options: [patch, minor, major]
         default: patch
       version:
-        description: Existing version to redeploy, e.g. 1.4.2 (redeploy only)
+        description: Existing version to redeploy, e.g. 1.4.2 (redeploy only); only a version that has shipped
         type: string
         required: false
 
@@ -99,7 +99,8 @@ jobs:
   # The whole of CI on the commit about to be tagged, before anything is
   # tagged — a failure leaves no release behind. Not on a redeploy: that tag
   # passed CI when it was released, and a rollback mid-incident must not wait on
-  # a flaky test or a newer ci.yml the old tree cannot satisfy.
+  # a flaky test, a newer ci.yml the old tree cannot satisfy, or an advisory
+  # published since against its bun.lock.
   ci:
     needs: preflight
     if: inputs.action == 'create'
@@ -147,7 +148,7 @@ jobs:
             # workflow no longer targets: their upload would go to a Worker that
             # does not exist. Stop before anything runs.
             grep -q '"production"[[:space:]]*:' <(git show "${sha}:services/api/wrangler.jsonc") \
-              || { echo "::error::v${version} predates the production env in wrangler.jsonc; roll back to it from the dashboard (docs/deployment.md, Rolling back)"; exit 1; }
+              || { echo "::error::v${version} predates the production env in wrangler.jsonc; roll back to it with rollback.yml (docs/deployment.md, Rolling back)"; exit 1; }
             echo "Redeploying v${version} (${sha})"
             echo "version=${version}" >> "$GITHUB_OUTPUT"
             echo "commit_sha=${sha}" >> "$GITHUB_OUTPUT"
@@ -353,6 +354,13 @@ jobs:
     environment:
       name: production
       url: https://gatezh.com
+    # rollback.yml shares this group, so a rollback waits for at most one
+    # go-live, never for CI. `queue: max` keeps a waiting go-live or rollback
+    # from being replaced.
+    concurrency:
+      group: go-live-production
+      cancel-in-progress: false
+      queue: max
     # What the go-live action reads (go-live.sh lists it).
     env:
       # env.production's names in wrangler.jsonc.

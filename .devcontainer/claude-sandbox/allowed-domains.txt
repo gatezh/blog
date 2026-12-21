@@ -11,5 +11,5 @@
 # files.pythonhosted.org
 
 # Playwright Turnstile test (services/www/tests/assets.spec.ts): loads the real
-# api.js and waits for a real token, so `bun run test` needs Cloudflare's challenge host
+# api.js and waits for a real token, so `bun run test:e2e` needs Cloudflare's challenge host
 challenges.cloudflare.com

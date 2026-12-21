@@ -8,6 +8,11 @@
 ## Dependency Versions
 - **ALWAYS pin exact versions** - no `^` or `~` prefixes
 - Example: `"wrangler": "4.14.1"` not `"wrangler": "^4.14.1"`
+- Type checking is Bun's `bun check`, not `tsc`; in a `package.json` that has a `check`
+  script it needs `--no-script`, or it runs that script. The `typescript` pin is for the
+  editor: keep it equal to `bun -p process.versions.typescript`.
+- The API's Worker types (`services/api/worker-configuration.d.ts`) are generated from
+  `wrangler.jsonc` on every `bun install`; never open the file (about 550 KB).
 
 ## Tool Version Sync
 - Tool versions are managed centrally in `.mise.toml` (single source of truth)
@@ -23,18 +28,27 @@
 ## Git Guards
 - Never push to `master` (it deploys staging): push a feature branch and open a PR.
   The `pre-push` hook `.githooks/protect-master.sh` (turned on by `bun install`)
-  refuses any push that updates or deletes `master` or `main`, a deny rule refuses
-  `git … --no-verify`, and `gh pr merge` asks. It is skipped by `--no-verify` outside
-  Claude Code, a `core.hooksPath` override, or a checkout without `.githooks/` or where
-  `bun install` never ran.
-- Once `master` has its ruleset (docs/deployment.md, "Claude Code", step 1), every merge
-  uses the admin bypass: `gh pr merge --admin` for a single PR. A stack cannot bypass as a
-  whole (`gh stack merge` or its top PR): merge it from the bottom, one PR at a time, with
-  `gh api -X PUT repos/gatezh/blog/pulls/<bottom>/merge-async -F bypass_rules=true -f merge_method=merge`,
-  and poll `…/merge-async/<details.uuid>` until `.status` leaves `pending` (a 202 is only
-  accepted; `failed` gives the reason in `.details.message`).
+  refuses any push that updates or deletes `master` or `main`, and a deny rule refuses
+  `git … --no-verify`. It is skipped by `--no-verify` outside Claude Code, a
+  `core.hooksPath` override, or a checkout without `.githooks/` or where `bun install`
+  never ran.
+- Merging (`gh pr merge`) and releasing (`gh workflow run`) have no ask rule, so
+  autonomous runs do not stall: auto mode's classifier blocks merging an unapproved PR
+  and production deploys unless the owner names the action and its target (the PR, the
+  release); an approval covers one action unless the owner makes it standing. In Manual
+  mode they still prompt: no allow rule covers them. `gh workflow run release.yml`
+  and `rollback.yml` deploy production (rollback.yml staging too);
+  `deploy-staging.yml` deploys staging.
+- **Never deploy from local** or work around the deploy guards (docs/deployment.md,
+  "Deploy policy"); the local build check is `bun run build` (`build:api` is a wrangler
+  dry run).
+- **Never create or use a deploy-capable Cloudflare credential locally**: no
+  `wrangler login`, no `CLOUDFLARE_API_TOKEN` in `.env*`.
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
+- A `PreToolUse` hook (`.claude/hooks/guard-attribution.sh`) refuses a commit or a PR,
+  issue or release message that credits Claude: `attribution` covers only what Claude
+  Code adds itself.
 
 ## Pull Requests
 - Title: a Conventional Commit summary. The description follows
@@ -44,10 +58,12 @@
 
 ## Pre-Completion Checks
 Before finishing any feature or change, **ALWAYS run verification**:
-- `bun run check` from root — lint, workflow lint (actionlint), format, Hugo
+- `bun run check` from root — lint, workflow lint (actionlint, plus shellcheck on the
+  scripts in `.github/actions/`, `.claude/hooks/` and `.githooks/`), format, Hugo
   template format, typecheck, production build, `bun dedupe --check` (no
   removable duplicate in `bun.lock`) and `check:extra` (the hook and deploy
   preflight table tests, and the client-config assertion). This is the exact gate CI runs; running the individual
   commands instead misses the format checks and ships a red build.
-- `bun run test` from root — the go-live action tests, API tests (Bun and workerd) and
-  the Playwright suite.
+- `bun run test` from root — the go-live action tests, then every workspace's `test`
+  one after another (API: Bun and workerd), reporting every failing workspace.
+- `bun run test:e2e` from root — the Playwright suite.
