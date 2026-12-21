@@ -20,7 +20,8 @@ test.skip(
   "Mobile emulation uses overlay scrollbars, and --hide-scrollbars is a Chromium switch",
 );
 
-test.describe.configure({ mode: "parallel" });
+// A sweep takes up to about 20 s locally; the default 30 s leaves a slow runner no room.
+test.describe.configure({ mode: "parallel", timeout: 90_000 });
 
 // The hardest content per layout: code blocks, tables, figures, long titles. The Turnstile
 // widget is absent from this build; its narrow case is in assets.spec.ts.

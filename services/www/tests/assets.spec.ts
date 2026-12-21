@@ -363,6 +363,7 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     });
     expect(root.scrollbar).toBeGreaterThan(0);
     expect(root.overflow).toBe(0);
+    await expect(page.locator("#contact-turnstile")).toHaveAttribute("data-size", "compact");
     expect((await page.locator("#contact-turnstile").boundingBox())?.height).toBe(140);
     expect(await submitTop()).toBe(before);
     // A wider window (a phone turned sideways) keeps the box the rendered widget's height.
