@@ -100,3 +100,9 @@ origin. Same-origin is what makes a preflight impossible.
 | --- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | 4   | `check.sh:70` and the `REQUIRED_ENV_VARS` comment say "the form"                           | read                                                     |
 | 8   | The spec records method and full URL, and expects exactly `POST <page origin>/api/contact` | `test:e2e --project=assets -g "reaches the api"`: passed |
+
+## Review Round 3
+
+Fix commit `b073e0e`: 4 and 8 are resolved. The new assertion compares against
+`new URL("/api/contact", page.url())`, which is the site's own origin in the `assets` project.
+No Important, Minor or Nit findings.
