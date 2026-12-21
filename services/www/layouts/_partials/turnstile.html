@@ -1,10 +1,14 @@
-{{/* Cloudflare Turnstile — implicit rendering, as Cloudflare documents it for
-     static sites with straightforward forms: load api.js in <head>, and let it
-     find the `.cf-turnstile` element on its own. Cloudflare recommends running
-     the script "as early upon the visitor's page entry as possible, so that the
-     verification is complete … once the visitor attempts an action", so it is
-     neither deferred to viewport nor lazy-loaded.
+{{/* Cloudflare Turnstile, explicit rendering: js/contact.ts renders the widget
+     so it can pick its size from the form's width (flexible is never narrower
+     than 300px; a narrower column gets compact).
      https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
+
+     defer without async, as Cloudflare's explicit example loads it: deferred
+     scripts run in document order, so api.js has run before contact.ts (also
+     deferred, later in the page) calls turnstile.render(). Loading it from
+     <head> starts the download on page entry; Cloudflare recommends running it
+     "as early upon the visitor's page entry as possible, so that the
+     verification is complete … once the visitor attempts an action".
 
      Included only from contact.html's "head" block, and only when a site key is
      configured. A third-party file, not inline script, so the CSP allows it by
@@ -14,5 +18,5 @@
      or caching it breaks Turnstile when they ship updates. */}}
 {{- with site.Params.turnstileSiteKey }}
 	<link rel="preconnect" href="https://challenges.cloudflare.com">
-	<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+	<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 {{- end }}

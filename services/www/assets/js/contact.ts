@@ -2,12 +2,15 @@
 // Worker forwards to the contact API through a service binding
 // (services/www/wrangler.jsonc), so the CSP's connect-src needs only 'self'.
 
-// Turnstile's api.js (loaded from contact.html's head, implicit rendering)
-// renders the widget into #contact-turnstile and adds the hidden
-// cf-turnstile-response input to the form.
+// Turnstile's api.js (_partials/turnstile.html, explicit rendering) has run
+// before this deferred script; render() adds the hidden cf-turnstile-response
+// input to the form.
 declare global {
   interface Window {
-    turnstile?: { reset(widget?: string): void };
+    turnstile?: {
+      render(container: HTMLElement, params: { sitekey: string; size: string }): string;
+      reset(widget?: string): void;
+    };
     // Production only (js/posthog.ts). Never send what the visitor typed.
     posthog?: { capture(event: string, properties?: Record<string, unknown>): void };
   }
@@ -38,7 +41,16 @@ if (form) {
   const successDiv = byId("contact-success");
 
   // The widget is rendered only when a Turnstile site key is configured.
-  const turnstileRequired = document.getElementById("contact-turnstile") !== null;
+  const widget = document.getElementById("contact-turnstile");
+  const turnstileRequired = widget !== null;
+  if (widget && window.turnstile) {
+    // Flexible fills the box at exactly 65px tall but is never narrower than 300px;
+    // below that, compact (150 x 140). The CSS reserves the same height per width,
+    // and data-size pins it if the window is resized after rendering.
+    const size = widget.clientWidth < 300 ? "compact" : "flexible";
+    widget.dataset.size = size;
+    window.turnstile.render(widget, { sitekey: widget.dataset.sitekey ?? "", size });
+  }
 
   const setLoading = (loading: boolean): void => {
     submitBtn.disabled = loading;

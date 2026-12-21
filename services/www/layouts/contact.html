@@ -88,15 +88,14 @@
 					></textarea>
 				</div>
 
-				{{/* Turnstile widget, rendered implicitly by api.js (see
+				{{/* Turnstile widget, rendered by js/contact.ts (see
 				     _partials/turnstile.html). Inside the <form>, so Turnstile adds
 				     the hidden cf-turnstile-response input the submit handler reads.
-				     No data-theme: the default, "auto", is what Cloudflare recommends.
-				     Flexible: the form's width at a fixed 65px, which .contact-turnstile
-				     reserves before api.js renders it. */}}
+				     No theme: the default, "auto", is what Cloudflare recommends.
+				     .contact-turnstile reserves the widget's height before it renders. */}}
 				{{- with .Site.Params.turnstileSiteKey }}
-					<div class="form-group">
-						<div id="contact-turnstile" class="cf-turnstile contact-turnstile" data-sitekey="{{ . }}" data-size="flexible"></div>
+					<div class="form-group contact-turnstile-field">
+						<div id="contact-turnstile" class="contact-turnstile" data-sitekey="{{ . }}"></div>
 					</div>
 				{{- end }}
 

@@ -1514,6 +1514,22 @@
     block-size: 65px;
     line-height: 0;
   }
+  /* contact.ts renders compact (140px tall) in a box under 300px, flexible's minimum width. */
+  .contact-turnstile-field {
+    container-type: inline-size;
+  }
+  @container (width < 300px) {
+    .contact-turnstile {
+      block-size: 140px;
+    }
+  }
+  /* Once rendered the size is fixed, so the box keeps its height across a resize. */
+  .contact-turnstile[data-size="compact"] {
+    block-size: 140px;
+  }
+  .contact-turnstile[data-size="flexible"] {
+    block-size: 65px;
+  }
 
   /* Room for the longest message (two lines, three on narrow screens), so
      showing one moves nothing. */
