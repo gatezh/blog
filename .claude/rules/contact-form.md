@@ -9,8 +9,13 @@ All contact-form configuration lives in the `staging` / `production` GitHub
 Environments — never in `hugo.yaml`, `wrangler.jsonc` or `wrangler secret put`.
 Full tables in `docs/deployment.md`.
 
-- **Variables:** `HUGO_PARAMS_APIURL` (form POST target, also the CSP's
-  `connect-src` in the generated `_headers`), `HUGO_PARAMS_TURNSTILESITEKEY`, `ALLOWED_ORIGIN` (required).
+- **Route:** the form posts same-origin to `/api/contact`; the site Worker
+  (`services/www/worker/index.ts`, run only for that path) forwards it to the
+  api through its `API` service binding. `POST /` on `api.gatezh.com` stays for
+  pages loaded before that release.
+- **Variables:** `HUGO_PARAMS_TURNSTILESITEKEY`, `ALLOWED_ORIGIN` (required:
+  CORS and Turnstile's expected hostname), `HUGO_PARAMS_APIURL` (the release's
+  api checks).
 - **Secrets:** `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `TO_EMAIL`,
   `FROM_EMAIL`.
 - **This repo is public and so are its Actions logs.** Variable values are

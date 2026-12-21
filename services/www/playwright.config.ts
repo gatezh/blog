@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 /** Specs that exercise Cloudflare's asset server rather than the Hugo output. */
@@ -5,6 +7,15 @@ const ASSETS_SPEC = /assets\.spec\.ts/;
 
 /** Port `wrangler dev` binds for the assets project. */
 const ASSETS_PORT = 8788;
+
+/** Port of the api Worker the site Worker's binding forwards /api/contact to. */
+const API_PORT = 8789;
+
+/* The two `wrangler dev` processes find each other through this registry: one
+   per run, emptied first, because Playwright may SIGKILL a server and a stale
+   entry would bind the site to a dead api. Separate processes because only one
+   per config takes --var. */
+const REGISTRY = join(tmpdir(), `www-e2e-registry-${ASSETS_PORT}`);
 
 /**
  * Playwright configuration for Hugo site testing.
@@ -130,8 +141,20 @@ export default defineConfig({
       timeout: 120000,
     },
     {
+      /* The api, started before the site. Local settings only: no Resend key
+         and no Turnstile secret, so nothing it answers can send an email. */
+      command:
+        `rm -rf ${REGISTRY} && bunx wrangler dev -c ../api/wrangler.jsonc --local --ip 127.0.0.1 ` +
+        `--port ${API_PORT} --var ALLOWED_ORIGIN:http://127.0.0.1:${ASSETS_PORT}`,
+      url: `http://127.0.0.1:${API_PORT}/`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60000,
+      env: { WRANGLER_REGISTRY_PATH: REGISTRY },
+    },
+    {
       /* wrangler serves ./public, so the site has to be on disk first — this
-         is the one place a real build is required rather than --renderToMemory. */
+         is the one place a real build is required rather than --renderToMemory.
+         The site Worker forwards /api/contact to the api above. */
       command: `bun run build && bunx wrangler dev --local --port ${ASSETS_PORT} --ip 127.0.0.1`,
       // Public test values, never real keys. 1x00000000000000000000AA is
       // Cloudflare's documented always-pass Turnstile site key, for automated
@@ -144,6 +167,7 @@ export default defineConfig({
         HUGO_PARAMS_POSTHOGKEY: "phc_playwright_placeholder",
         // Stands in for the production reverse proxy (tests/assets.spec.ts).
         HUGO_PARAMS_POSTHOGAPIHOST: "https://proxy.example.test",
+        WRANGLER_REGISTRY_PATH: REGISTRY,
       },
       url: `http://127.0.0.1:${ASSETS_PORT}/`,
       reuseExistingServer: !process.env.CI,

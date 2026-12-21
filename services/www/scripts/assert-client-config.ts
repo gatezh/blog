@@ -2,8 +2,8 @@
 // sentinel values for every build-time setting a browser script reads, then
 // checks each one reaches the rendered HTML verbatim. A value templated into
 // executable JS, piped through `jsonify` or hand-quoted is encoded twice: the
-// browser then gets it with literal quotes, an API base turns into a path on
-// the site's own origin, an analytics key is rejected, and nothing fails.
+// browser then gets it with literal quotes, an analytics key is rejected, and
+// nothing fails.
 // Here every such value travels in a data-* attribute (no second escaping
 // pass), and this check keeps it that way. Run by `bun run check`, or:
 //
@@ -21,7 +21,6 @@ const SITE = fileURLToPath(new URL("..", import.meta.url));
 
 // Shaped like the real values, and distinctive enough to find.
 const SENTINEL = {
-  apiUrl: "https://api.example.test",
   turnstileSiteKey: "0xAssertClientConfigSiteKey",
   posthogKey: "phc_AssertClientConfigTestKey",
   posthogApiHost: "https://ph.example.test",
@@ -32,7 +31,6 @@ const SENTINEL = {
 // What each script reads, and where. `pages` limits the check to HTML files
 // whose path matches; every match of the attribute there must equal `want`.
 const CHECKS: { attr: string; want: string; reader: string; pages?: RegExp }[] = [
-  { attr: "data-api-url", want: SENTINEL.apiUrl, reader: "js/contact.ts", pages: /^contact\// },
   {
     attr: "data-sitekey",
     want: SENTINEL.turnstileSiteKey,
@@ -71,7 +69,6 @@ try {
       ...process.env,
       // GA renders in production only (head.html).
       HUGO_ENVIRONMENT: "production",
-      HUGO_PARAMS_APIURL: SENTINEL.apiUrl,
       HUGO_PARAMS_TURNSTILESITEKEY: SENTINEL.turnstileSiteKey,
       HUGO_PARAMS_POSTHOGKEY: SENTINEL.posthogKey,
       HUGO_PARAMS_POSTHOGAPIHOST: SENTINEL.posthogApiHost,

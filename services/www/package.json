@@ -3,15 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "export HUGO_PARAMS_APIURL=http://localhost:${API_PORT:-8787} && if [ -n \"$CODESPACE_NAME\" ]; then bun --env-file=../../.env.local x hugo server --renderToMemory --buildDrafts --appendPort=false --baseURL / --bind 0.0.0.0 --port ${WWW_PORT:-1313}; else bun --env-file=../../.env.local x hugo server --renderToMemory --buildDrafts --bind 127.0.0.1 --port ${WWW_PORT:-1313}; fi",
+    "dev": "if [ -n \"$CODESPACE_NAME\" ]; then bun --env-file=../../.env.local x hugo server --renderToMemory --buildDrafts --appendPort=false --baseURL / --bind 0.0.0.0 --port ${WWW_PORT:-1313}; else bun --env-file=../../.env.local x hugo server --renderToMemory --buildDrafts --bind 127.0.0.1 --port ${WWW_PORT:-1313}; fi",
     "preview": "bun --env-file=../../.env.local x hugo server --renderToMemory --appendPort=false --baseURL / --bind 127.0.0.1",
     "build": "bun --env-file=../../.env.local x hugo --minify --cleanDestinationDir",
+    "serve": "bun run build && wrangler dev --ip 127.0.0.1 --port ${WWW_PORT:-1313}",
+    "postinstall": "bun run cf-typegen",
+    "cf-typegen": "CI=true WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true wrangler types",
     "brand": "bun brand/render.ts",
     "upstream:sync": "bun scripts/upstream-sync.ts",
     "test:e2e": "bunx playwright test",
     "test:ui": "bunx playwright test --ui",
     "test:report": "bunx playwright show-report",
-    "typecheck": "bun check -i && bun check -i -p scripts && bun check -i -p tests"
+    "typecheck": "bun run cf-typegen && bun check -i && bun check -i -p worker && bun check -i -p scripts && bun check -i -p tests"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",

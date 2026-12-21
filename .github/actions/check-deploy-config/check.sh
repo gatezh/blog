@@ -36,14 +36,16 @@ fi
 # would point there.
 [ -n "${HUGO_BASEURL}" ] || fail "HUGO_BASEURL not set" "Set HUGO_BASEURL ${where}."
 
+# The api's public URL: the deploy checks' target, and the form's POST target
+# in a redeployed tag from before the form posted same-origin to /api/contact.
 if [ -z "${HUGO_PARAMS_APIURL}" ]; then
-  echo "::warning title=HUGO_PARAMS_APIURL not set::The contact form has no Worker URL to POST to. Set HUGO_PARAMS_APIURL ${where}."
+  echo "::warning title=HUGO_PARAMS_APIURL not set::A release skips the api's checks, and a redeployed older tag's form has nowhere to POST. Set HUGO_PARAMS_APIURL ${where}."
 elif [[ "${HUGO_PARAMS_APIURL}" == *.workers.dev* ]]; then
   # No Worker serves workers.dev (wrangler.jsonc), so such a URL ships a dead form.
   fail "HUGO_PARAMS_APIURL is a workers.dev URL" "workers.dev is off for every Worker. Point HUGO_PARAMS_APIURL ${where} at the api's custom domain."
 elif ! [[ "${HUGO_PARAMS_APIURL}" =~ ^https?://[^/]+$ ]]; then
-  # The form POSTs to it as is and the deploy checks append "/": a path or a
-  # trailing slash misses the api's only route.
+  # An older form POSTs to it as is and the deploy checks append "/": a path
+  # or a trailing slash misses the api's route.
   fail "HUGO_PARAMS_APIURL is not an origin" "HUGO_PARAMS_APIURL ${where} must be a bare origin like https://api.gatezh.com (no path, no trailing slash)."
 fi
 

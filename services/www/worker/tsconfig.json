@@ -1,0 +1,9 @@
+{
+  "extends": "../../../tsconfig.json",
+  // The Worker runtime only: its types come from `wrangler types`, never the DOM's.
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["./**/*.ts", "../worker-configuration.d.ts"]
+}

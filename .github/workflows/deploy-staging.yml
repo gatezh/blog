@@ -66,7 +66,6 @@ jobs:
         env:
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
           HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
-          HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
           HAS_TO_EMAIL: ${{ secrets.TO_EMAIL != '' }}
@@ -140,7 +139,6 @@ jobs:
           # (services/www/layouts/home._outputformat_headers_.txt).
           HUGO_ENVIRONMENT: staging
           HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
-          HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HUGO_PARAMS_BUILDCOMMIT: ${{ github.sha }}
           HUGO_PARAMS_BUILDID: ${{ github.run_id }}-${{ github.run_attempt }}
@@ -311,9 +309,6 @@ jobs:
       - name: Verify the staged versions
         env:
           HEADERS: ${{ steps.reach.outputs.headers }}
-          # What the contact form was built to POST to; the CSP's connect-src
-          # must allow its origin.
-          FORM_API_URL: ${{ vars.HUGO_PARAMS_APIURL }}
         run: |
           # A failed fetch fails the step (`-eo pipefail`), so no assertion
           # below can pass on an empty response. Assertions read with `<<<`,
@@ -346,14 +341,21 @@ jobs:
           if ! grep -q "frame-ancestors 'none'" <<< "${csp}"; then
             echo "::error::${WWW_URL}/ is not serving the site's CSP (services/www/layouts/home._outputformat_headers_.txt)"
             fail=1
-          elif [ -n "${FORM_API_URL}" ]; then
-            api_origin=$(grep -oE '^https?://[^/]+' <<< "${FORM_API_URL}")
-            grep -qE "connect-src [^;]*${api_origin}" <<< "${csp}" \
-              || { echo "::error::CSP connect-src does not allow the contact API (${api_origin})"; fail=1; }
           fi
 
           code=$(status "${WWW_URL}/no-such-page-${GITHUB_RUN_ID}/")
           [ "${code}" = "404" ] || { echo "::error::an unknown path returned ${code}, expected 404"; fail=1; }
+
+          # The form's path must reach the api through www's binding (the
+          # override header carries the api's entry along): its own validation
+          # answers an empty body. A 405 or the site's 404 page means
+          # run_worker_first or the binding is wrong.
+          form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
+            -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
+          if [ "${form##*$'\n'}" != "400" ] || ! grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
+            echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'}, expected the api's 400 Missing required fields"
+            fail=1
+          fi
 
           # Agent-facing text must be noindex. On staging the site-wide rule
           # also covers it; release.yml checks its own rules on production.

@@ -230,6 +230,8 @@ jobs:
       - name: Build Hugo site
         env:
           HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
+          # Read only by a redeploy of a tag from before the form posted
+          # same-origin to /api/contact; newer builds ignore it.
           HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           # Production only. deploy-staging.yml deliberately has no equivalent
@@ -370,9 +372,8 @@ jobs:
       API_VERSION_ID: ${{ needs.upload.outputs.api_version }}
       WWW_VERSION_ID: ${{ needs.upload.outputs.www_version }}
       WWW_URL: https://gatezh.com
-      # The api's public URL, the form's POST target. Optional (preflight only
-      # warns): unset, the site posts nowhere and the api's version is not
-      # checked.
+      # The api's public URL, for its version, CORS and noindex checks. Optional
+      # (preflight only warns): unset, the api's version is not checked.
       API_URL: ${{ vars.HUGO_PARAMS_APIURL }}
       EXPECT_BUILD: ${{ needs.build.outputs.build_id }}
       DEPLOY_LABEL: production
@@ -442,15 +443,25 @@ jobs:
 
           # The CSP comes from the generated _headers. A Transform Rule on the
           # zone that sets the same header would replace it wholesale — see
-          # docs/CSP.md. connect-src must allow what the contact form POSTs to.
+          # docs/CSP.md.
           csp=$(grep -i '^content-security-policy:' <<< "${headers}" || true)
           if ! grep -q "frame-ancestors 'none'" <<< "${csp}"; then
             echo "::error::${WWW_URL}/ is not serving the site's CSP — a zone Transform Rule may be overriding it (docs/CSP.md)"
             fail=1
-          elif [ -n "${API_URL}" ]; then
-            api_origin=$(grep -oE '^https?://[^/]+' <<< "${API_URL}")
-            grep -qE "connect-src [^;]*${api_origin}" <<< "${csp}" \
-              || { echo "::error::CSP connect-src does not allow the contact API (${api_origin})"; fail=1; }
+          fi
+
+          # The form's path must reach the api through www's binding (the
+          # override header carries the api's entry along): its own validation
+          # answers an empty body. A 405 or the site's 404 page means
+          # run_worker_first or the binding is wrong. A redeployed tag from
+          # before the binding has no worker/ and posts to API_URL instead.
+          if [ -f services/www/worker/index.ts ]; then
+            form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
+              -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
+            if [ "${form##*$'\n'}" != "400" ] || ! grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
+              echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'}, expected the api's 400 Missing required fields"
+              fail=1
+            fi
           fi
 
           if [ -n "${API_URL}" ]; then

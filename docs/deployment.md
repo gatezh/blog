@@ -207,7 +207,8 @@ above). To go back from a version that passed its checks:
   empty `version_id` picks the previous deployment's 100% version, which after
   a run that stopped with a version staged at 0% is the live one again.
   `worker=all` (no version ID) rolls back www, then api, so a new site never
-  meets an old api. A version keeps the vars and secrets it was uploaded with,
+  meets an old api. Across the release that moved the contact form to
+  `/api/contact`, roll back both, www first: an older api lacks that path. A version keeps the vars and secrets it was uploaded with,
   and bound resources are not rolled back. Cloudflare keeps
   the last 100 versions and may delete those older than 30 days. It runs only
   from `master` and waits for at most one `go-live` of that environment, never
@@ -277,8 +278,8 @@ deploy — there is no DNS to add by hand.
 
 **The GitHub Environment is the single source of truth.** Every deploy job runs
 in the `staging` or `production` environment and reads its values from there.
-Nothing deployed reads `hugo.yaml`'s `apiUrl`/`baseURL` — those are
-local-development defaults. Local development reads
+Nothing deployed reads `hugo.yaml`'s `baseURL`; it is a local-development
+default. Local development reads
 the repo-root `.env.local` (copy `.env.example`).
 
 > **This repository is public, and so are its Actions logs.** GitHub prints
@@ -291,7 +292,7 @@ the repo-root `.env.local` (copy `.env.example`).
 | ------------------------------ | ------------------------------------------------- | --------------------------------- | -------------------------------- |
 | `CLOUDFLARE_ACCOUNT_ID`        | every deploy (repository-level)                   | inherited                         | inherited                        |
 | `HUGO_BASEURL`                 | Hugo build — canonical, sitemap, JSON-LD          | `https://staging-www.gatezh.com/` | `https://gatezh.com/`            |
-| `HUGO_PARAMS_APIURL`           | contact form POST target, CSP connect-src         | `https://staging-api.gatezh.com`  | `https://api.gatezh.com`         |
+| `HUGO_PARAMS_APIURL`           | release's api checks; form target of older tags   | `https://staging-api.gatezh.com`  | `https://api.gatezh.com`         |
 | `HUGO_PARAMS_TURNSTILESITEKEY` | contact form widget                               | the staging widget's site key     | the production widget's site key |
 | `HUGO_PARAMS_POSTHOGKEY`       | PostHog analytics — optional, see docs/posthog.md | — (never plumbed into staging)    | the PostHog project token        |
 | `ALLOWED_ORIGIN`               | api Worker CORS — **required**                    | `https://staging-www.gatezh.com`  | `https://gatezh.com`             |
@@ -502,17 +503,20 @@ bun install
 bun run dev                  # www on WWW_PORT, api on API_PORT
 ```
 
-Local URLs are derived from the ports: the www dev server points the contact
-form at `http://localhost:${API_PORT}`, and the api allows
-`http://localhost:${WWW_PORT}` as its CORS origin.
+The contact form posts same-origin to `/api/contact`, which only the site
+Worker forwards (to the api, through its `API` service binding), so under
+`hugo server` it cannot send. To send it locally, run `bun run dev:api` and,
+in place of the www dev server, `bun run --cwd services/www serve` (a build
+served by `wrangler dev` on `WWW_PORT`; the two find each other through
+wrangler's dev registry).
 
 ## Troubleshooting
 
 ### Contact form not working
 
-1. Browser console — a `Refused to connect` CSP error means the page and its
-   `_headers` came from different builds, or a zone Transform Rule is overriding
-   the CSP (see [CSP.md](CSP.md)). Both are built from `HUGO_PARAMS_APIURL`.
+1. `POST /api/contact` on the site: the api's JSON error means the path works;
+   a 405 or the site's 404 page means `run_worker_first` or the `API` binding
+   in `services/www/wrangler.jsonc` is wrong.
 2. The deploy run's step summary — the feature table says which credential is
    missing.
 3. Worker logs in the Cloudflare dashboard.

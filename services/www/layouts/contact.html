@@ -136,10 +136,9 @@
 	</div>
 </article>
 
-{{/* Form submission - js/contact.ts. data-api-url is the POST target, and
-     the same param the CSP's connect-src is built from. */}}
+{{/* Form submission - js/contact.ts, which posts same-origin to /api/contact. */}}
 {{- with partial "js.html" "js/contact.ts" }}
-	<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer data-api-url="{{ site.Params.apiUrl }}"></script>
+	<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous" defer></script>
 {{- end }}
 
 {{- end }}

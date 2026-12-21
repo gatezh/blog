@@ -1,9 +1,8 @@
-// Assets only, deliberately no `main`: every request is served by the asset
-// store, which is free and unmetered, and never counts against the Workers
-// request quota. Response headers (CSP, security headers, X-Robots-Tag) come
-// from the public/_headers file Hugo generates
-// (layouts/home._outputformat_headers_.txt), and legacy-URL redirects from the
-// generated public/_redirects. See docs/adr-005-static-headers-no-worker-code.md.
+// The script only forwards the contact form's post to the api (worker/index.ts).
+// Every other request, 404s included, never runs it: the asset store serves it
+// free and unmetered, with the headers from the public/_headers file Hugo
+// generates (layouts/home._outputformat_headers_.txt) and the redirects from
+// public/_redirects. See docs/adr-005-static-headers-no-worker-code.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Local only, never deployed: every deployed Worker is named in its env
@@ -14,13 +13,18 @@
   // turns on every compatibility flag dated in between (the 2026-11-17 module
   // registry among them), so review those flags before bumping it.
   "compatibility_date": "2026-07-29",
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./public",
     "html_handling": "auto-trailing-slash",
     // Unknown paths get public/404.html with a real 404 status. The page itself
     // carries robots noindex.
     "not_found_handling": "404-page",
+    // Exact paths, never `true` or `/api/*`: each match is a billed invocation.
+    "run_worker_first": ["/api/contact"],
   },
+  // Bindings are not inherited: each env binds its own api Worker.
+  "services": [{ "binding": "API", "service": "gatezh-com-email-worker-local" }],
   // Custom domain only. Without `routes`, wrangler infers workers_dev: true on
   // every deploy. preview_urls also covers Version URLs, which would expose
   // each version staged at 0%. Both are inherited by every env.
@@ -49,9 +53,11 @@
     "staging": {
       "name": "gatezh-com-staging",
       "routes": [{ "pattern": "staging-www.gatezh.com", "custom_domain": true }],
+      "services": [{ "binding": "API", "service": "gatezh-com-email-worker-staging" }],
     },
     "production": {
       "name": "gatezh-com",
+      "services": [{ "binding": "API", "service": "gatezh-com-email-worker" }],
     },
   },
 }

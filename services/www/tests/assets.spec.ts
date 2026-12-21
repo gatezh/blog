@@ -159,14 +159,13 @@ test.describe("security headers", () => {
     expect(res.headers()["reporting-endpoints"]).toBe(`posthog="${endpoint}"`);
   });
 
-  test("connect-src allows the API the contact form posts to", async ({ request }) => {
-    // Both come from params.apiUrl, so they cannot disagree — this pins that.
-    const html = await (await request.get("/contact/")).text();
-    const apiUrl = /data-api-url="?([^"\s>]+)/.exec(html)?.[1];
-    expect(apiUrl, "no data-api-url on the contact form script").toBeTruthy();
-
-    const csp = await cspOf(request, "/contact/");
-    expect(directive(csp, "connect-src")).toContain(new URL(apiUrl as string).origin);
+  test("the form's path reaches the api through the site Worker", async ({ request }) => {
+    // Unstubbed: the binding hands the post to the real api (playwright.config.ts),
+    // whose own validation answers. A 405 or the site's 404 page means
+    // run_worker_first or the binding is wrong.
+    const res = await request.post("/api/contact", { data: {} });
+    expect(res.status()).toBe(400);
+    expect(await res.json()).toEqual({ error: "Missing required fields" });
   });
 
   test("HTML carries no inline executable script", async ({ request }) => {
@@ -283,7 +282,7 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     await stubPostHog(page);
     // Fail the submission deterministically, which drives the handler into
     // turnstile.reset("#contact-turnstile").
-    await page.route("http://localhost:8787/**", (route) => route.abort());
+    await page.route("**/api/contact", (route) => route.abort());
     // Every layout shift from first paint: the widget loading into its box
     // and the error appearing must move nothing.
     await page.addInitScript(() => {
@@ -329,7 +328,7 @@ test.describe("vendor snippets run unmodified under the enforced CSP", () => {
     const captured = () =>
       page.evaluate(() => JSON.stringify((window as unknown as { posthog: unknown[] }).posthog));
     let answer: { status: number; body: object } = { status: 500, body: { error: "boom" } };
-    await page.route("http://localhost:8787/**", (route) =>
+    await page.route("**/api/contact", (route) =>
       route.fulfill({ status: answer.status, json: answer.body }),
     );
 

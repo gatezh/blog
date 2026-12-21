@@ -84,8 +84,9 @@ survive a deploy.
 
 Every runtime value comes from the `staging` / `production` GitHub
 Environment the deploy job runs in — tables in `docs/deployment.md`. Nothing
-deployed reads `hugo.yaml`'s `baseURL`/`apiUrl`; those are local-dev defaults.
-The www Worker has no script and no `vars`: staging differs from production
+deployed reads `hugo.yaml`'s `baseURL`; it is a local-dev default.
+The www Worker's script only forwards `/api/contact` to the api (its `API`
+binding, one per env) and it has no `vars`: staging differs from production
 only by being built with `HUGO_ENVIRONMENT=staging` (adds noindex to
 `_headers`).
 
