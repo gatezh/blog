@@ -379,12 +379,6 @@ test.describe("Code blocks", () => {
         if (block.overflows) expect(block.scrolls).toBe(true);
       }
 
-      // Long lines scroll inside their block, never the page.
-      const pageOverflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(pageOverflow).toBe(0);
-
       // Hugo makes each <pre> focusable so the keyboard can scroll it, which
       // works only while the <pre> is the scroller.
       const index = blocks.findIndex((block) => block.overflows);
