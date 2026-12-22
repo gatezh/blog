@@ -37,7 +37,9 @@ defaults:
 
 jobs:
   # Before CI or anything else: the deploy configuration, and whether a pull
-  # request run already tested this exact tree.
+  # request run already tested this exact tree. Every other job needs this one,
+  # and a dispatch from another branch fails here: the staging environment
+  # admits only master, which GitHub enforces on this public repository.
   #
   # Forks and fresh copies have no Cloudflare account configured: every job
   # skips instead of failing. A job-level `if` runs before `environment:`
@@ -58,7 +60,7 @@ jobs:
       actions: read
       contents: read
     outputs:
-      run: ${{ steps.find.outputs.run }}
+      tested_run: ${{ steps.tested.outputs.run }}
     steps:
       # `$/` loads the action from this workflow's own commit, so it needs no checkout.
       - uses: $/.github/actions/check-deploy-config
@@ -85,31 +87,22 @@ jobs:
 
       # ci.yml's lint job records each pull request run's tree. A merge commit
       # with the same tree has the same files, so it needs no second CI run.
-      # Only runs from this repo's own branches count: a fork's pull request
-      # runs the fork's ci.yml, which can upload a marker for any tree.
+      # A failed lookup runs CI, never fails the deploy.
       - name: Find a passing pull request run of this tree
-        id: find
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          tree=$(gh api "repos/${REPO}/git/commits/${GITHUB_SHA}" --jq .tree.sha)
-          runs=$(gh api "repos/${REPO}/actions/artifacts?name=tested-tree-${tree}&per_page=100" --jq '.artifacts[] | select(.expired | not) | .workflow_run.id // empty')
-          for id in ${runs}; do
-            run=$(gh api "repos/${REPO}/actions/runs/${id}" --jq 'select(.conclusion == "success" and .event == "pull_request" and .path == ".github/workflows/ci.yml" and .head_repository.id == .repository.id) | .html_url')
-            if [ -n "${run}" ]; then
-              echo "::notice::Skipping CI: tree ${tree::7} passed in ${run}"
-              echo "CI skipped: this tree (\`${tree::7}\`) already passed in [its pull request run](${run})." >> "$GITHUB_STEP_SUMMARY"
-              echo "run=${run}" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          done
-          echo "No passing pull request run tested tree ${tree::7}; running CI." | tee -a "$GITHUB_STEP_SUMMARY"
+        id: tested
+        uses: $/.github/actions/find-tested-tree
+        with:
+          commit: ${{ github.sha }}
 
+  # The pull request CI in full on the pushed commit: a push straight to master
+  # skips the pull request, not these. Skipped when preflight found a passing
+  # pull request run of the same tree.
   ci:
     needs: preflight
-    if: needs.preflight.outputs.run == ''
-    uses: $/.github/workflows/ci.yml
+    if: needs.preflight.outputs.tested_run == ''
+    # ./ rather than $/ here: actionlint checks a ./ call's inputs against
+    # ci.yml, and a reusable workflow, unlike an action, needs no checkout.
+    uses: ./.github/workflows/ci.yml
 
   # Builds www in a job that never references the Cloudflare token, so the
   # build's npm code (Tailwind, Hugo's Node tooling) and anything it leaves in
@@ -119,7 +112,7 @@ jobs:
     # After CI passed, or was skipped by preflight; never when preflight failed.
     if: >-
       ${{ vars.CLOUDFLARE_ACCOUNT_ID != '' && !cancelled() && needs.preflight.result == 'success'
-        && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.preflight.outputs.run != '')) }}
+        && (needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.preflight.outputs.tested_run != '')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # For the build variables only.

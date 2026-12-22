@@ -1,0 +1,29 @@
+name: Find a tested tree
+description: >-
+  Looks for a passing pull request run of ci.yml that tested the tree of the commit
+  about to ship, so the deploy can skip running CI on it again. Shared by
+  deploy-staging.yml and release.yml.
+
+# The calling job needs `actions: read` to list artifacts and read runs.
+# Any failed lookup leaves `run` empty, so the deploy runs CI: find.sh, tested by find.test.sh.
+inputs:
+  commit:
+    description: The commit about to ship
+    required: true
+
+outputs:
+  run:
+    description: URL of the pull request run that passed this tree; empty when CI must run
+    value: ${{ steps.find.outputs.run }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find a passing pull request run of this tree
+      id: find
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        COMMIT: ${{ inputs.commit }}
+      run: bash "$GITHUB_ACTION_PATH/find.sh"

@@ -19,13 +19,41 @@ staging or production without the checks and tests a pull request runs.
 `cleanup-pr-caches.yml` deletes a pull request's Actions caches when it closes.
 
 **Releasing:** Actions → **Release** → Run workflow (from `master`) →
-`action: create` and a bump level. It runs CI, then tags `master` and
-generates release notes, deploys both Workers and verifies production. A CI
-failure leaves no tag behind. Each Worker version is labelled with the release
-tag (`wrangler versions upload --tag`), so the dashboard's **Deployments** list
-says which release every version is. **Re-run all jobs** on a release that
-already tagged its commit deploys that same release again instead of bumping a
-second tag onto the commit.
+`action: create` and a bump level. It resolves the `master` commit the run
+started on, runs CI on it, then tags that commit and generates release notes,
+deploys both Workers and verifies production. A CI failure leaves no tag
+behind. Each Worker version is labelled with the release tag
+(`wrangler versions upload --tag`), so the dashboard's **Deployments** list
+says which release every version is.
+
+### CI before every deploy
+
+- Staging and a new release both run `ci.yml` (`workflow_call`) on the exact
+  commit they ship, unless CI already passed that code:
+  - staging skips it when a pull request run already passed the same tree
+    (step 1 of "Upload, then promote" below);
+  - a release skips it when a successful staging push run of the commit
+    passed every `ci / ` job, or failing that, when a pull request run passed
+    its tree. The run summary links the run it relied on.
+
+  Any failed or empty lookup runs CI; no lookup failure fails a deploy.
+
+- A redeploy (`action: redeploy`) skips CI: that tag passed CI when it was
+  released, and a rollback mid-incident must not wait on a flaky test, a newer
+  `ci.yml` the old tree cannot satisfy, or an advisory published since against
+  its `bun.lock`.
+- **Re-run all jobs** on a release ships the commit the run started on (GitHub
+  keeps `GITHUB_SHA` on a re-run), not today's `master`, and reuses the
+  `vX.Y.Z` tag the first attempt already put on it instead of bumping a second
+  one. On a `create` it runs CI again first, unless the lookups above find it
+  passed.
+- Every hand-started deploy, release or rollback runs only from `master`. The
+  `staging` and `production` environments admit only `master`, and GitHub
+  enforces deployment-branch rules on this public repository (on a private one
+  they need a paid plan). The release's `target` job also checks the ref, so a
+  branch dispatch tags nothing. This stops an accidental dispatch, not someone
+  with write access: a branch dispatch runs that branch's copy of the
+  workflow.
 
 ### Deploy policy
 
@@ -64,7 +92,10 @@ phases with Cloudflare's
    staging it also skips CI when a pull request run already passed on exactly
    the same tree: `ci.yml`'s lint job uploads a `tested-tree-<tree hash>`
    artifact on every pull request run, and a merge commit with that tree has the
-   same files. The run summary links the pull request run it relied on. Only a
+   same files. The run summary links the pull request run it relied on. The
+   lookup is `.github/actions/find-tested-tree` (tested by `find.test.sh` in
+   `bun run check`), shared with the release; the marker is kept 30 days, after
+   which the deploy runs CI. Only a
    run from one of this repository's branches counts: a pull request from a
    fork runs the fork's `ci.yml`, which could upload a marker for any tree. In a
    stack of pull requests only the top one runs the browser tests and leaves a
