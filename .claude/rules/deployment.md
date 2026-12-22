@@ -37,11 +37,13 @@ rules and MCP hook refuse local deploys (docs/deployment.md, "Deploy policy").
 - `rollback.yml` — manual dispatch → puts a Worker of either environment back
   on a version Cloudflare already holds (no rebuild); it shares the `go-live`
   job's concurrency group, so it waits for at most one go-live, never for CI.
-- Both run `preflight → ci → build → upload → go-live` (release adds `release` after
-  `ci`). `preflight` checks the environment's config before CI; in staging it
-  also skips CI when a pull request run already passed on the same tree (a
-  `tested-tree-*` artifact from `ci.yml`'s lint job, from a same-repo branch
-  only: a fork's PR runs its own `ci.yml`). `build` builds www and hands
+- Both run `preflight → ci → build → upload → go-live` (release adds `target`
+  beside `preflight`, which resolves the commit to ship from `github.sha`, and
+  `release` after `ci`, which tags that SHA). `preflight` checks the
+  environment's config before CI; in staging it also skips CI when a pull
+  request run already passed on the same tree (a `tested-tree-*` artifact from
+  `ci.yml`'s lint job, from a same-repo branch only: a fork's PR runs its own
+  `ci.yml`). `build` builds www and hands
   `services/www/public` over as an artifact; `upload` puts that site and the api
   up with `wrangler versions upload`; `go-live` reads what is live, stages both
   new versions at 0% (`triggers deploy` first, api first), verifies them
@@ -61,8 +63,12 @@ rules and MCP hook refuse local deploys (docs/deployment.md, "Deploy policy").
   `if: ${{ !cancelled() && needs.<job>.result == 'success' }}`: the default
   `success()` covers the whole `needs` chain, so a skipped `ci` would skip the
   deploy.
-- Both run the whole of `ci.yml` (`workflow_call`) before deploying, unless
-  staging's `preflight` finds a passing run of the same tree.
+- Both run the whole of `ci.yml` (`workflow_call`, `ref` input) on the shipped
+  commit before deploying, unless staging's `preflight` finds a passing pull
+  request run of the same tree, or release's `target` finds a staging run that
+  passed every `ci / ` job on the commit (else a tested tree). Both lookups
+  share `.github/actions/find-tested-tree` (`find.sh`, tested by
+  `find.test.sh`); a failed lookup runs CI. A redeploy skips CI.
 - Shared steps live in composite actions under `.github/actions/` (`setup`,
   `check-deploy-config`, `go-live`), referenced as `uses: $/...` — GitHub's
   self-repository syntax, which loads them from the workflow's own commit even

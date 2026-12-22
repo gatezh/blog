@@ -10,6 +10,11 @@ on:
   # they are about to ship, so nothing deploys without the checks and tests a
   # pull request runs.
   workflow_call:
+    inputs:
+      ref:
+        description: "Commit to check (default: the commit the caller runs on)"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -35,6 +40,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty on a pull request (its merge commit) and in staging (the pushed
+          # commit); release.yml names the commit it is about to tag.
+          ref: ${{ inputs.ref }}
           persist-credentials: false
           # `check` builds the site, and enableGitInfo reads each page's
           # <lastmod> from git: a shallow clone stamps one date on every page.
@@ -116,6 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
           # The suite's hugo server reads <lastmod> from git (enableGitInfo),
           # and seo.spec.ts fails when a shallow clone collapses them to one

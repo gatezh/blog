@@ -105,22 +105,128 @@ jobs:
             [ "${level}" = warning ]
           fi
 
+  # Resolves the commit to ship, read-only, beside preflight. Off master it
+  # skips, and so does everything after it: the production environment would
+  # refuse the deploy, so nothing may tag a commit it then cannot ship.
+  target:
+    if: github.ref == 'refs/heads/master'
+    # git and gh only: as for preflight, the single-CPU runner is enough.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    # actions: read for the CI-already-passed lookups below.
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      # Redeploy only; a create computes its version in the release job.
+      version: ${{ steps.validate.outputs.version }}
+      # True only on proof that CI already passed this commit or its tree.
+      ci_passed: ${{ steps.staging.outputs.passed == 'true' || steps.tested.outputs.run != '' }}
+    steps:
+      - name: Validate the inputs
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ inputs.action }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          [ "${ACTION}" = "redeploy" ] || exit 0
+          version="${INPUT_VERSION#v}"
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            || { echo "::error::version must look like 1.4.2, got '${INPUT_VERSION}'"; exit 1; }
+          # A tag, not a release: one pushed by hand redeploys too.
+          gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${version}" --silent \
+            || { echo "::error::tag v${version} does not exist"; exit 1; }
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # github.sha, never master by name: "Re-run all jobs" keeps the commit the
+      # run started on (GitHub keeps GITHUB_SHA), while master may have moved.
+      # Full history for the ancestry check below.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.action == 'redeploy' && format('v{0}', steps.validate.outputs.version) || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Resolve the commit to ship
+        id: resolve
+        env:
+          ACTION: ${{ inputs.action }}
+          VERSION: ${{ steps.validate.outputs.version }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [ "${ACTION}" = "redeploy" ]; then
+            # A tag can point anywhere; production only ships commits on master.
+            git merge-base --is-ancestor "${sha}" refs/remotes/origin/master \
+              || { echo "::error::v${VERSION} (${sha}) is not on master"; exit 1; }
+            # Older tags deploy production from the top-level config, which this
+            # workflow no longer targets: their upload would go to a Worker that
+            # does not exist. Stop before anything runs.
+            grep -q '"production"[[:space:]]*:' services/api/wrangler.jsonc \
+              || { echo "::error::v${VERSION} predates the production env in wrangler.jsonc; roll back to it with rollback.yml (docs/deployment.md, Rolling back)"; exit 1; }
+          fi
+          echo "::notice::Commit to ship: ${sha::7}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+      # A successful staging push run of this commit already ran all of CI on
+      # it, from this commit's ci.yml. Every `ci / ` job must be green and there
+      # must be one: a run that skipped CI for a tested tree has none, and the
+      # tree lookup after this covers it. Matching the prefix, not the job
+      # names, keeps a renamed job from forcing CI on every release. A failed
+      # lookup means CI runs.
+      - name: Look for a staging run that passed CI on this commit
+        id: staging
+        if: inputs.action == 'create'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.resolve.outputs.sha }}
+        run: |
+          run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-staging.yml/runs?head_sha=${SHA}&event=push&branch=master&status=success&per_page=1" \
+            --jq '.workflow_runs[0].id // empty') || run_id=""
+          [ -n "${run_id}" ] || { echo "No successful staging run of ${SHA::7}."; exit 0; }
+
+          # "<ci jobs> <passing ci jobs>"
+          counts=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name | startswith("ci / "))] | "\(length) \(map(select(.conclusion == "success")) | length)"') || counts=""
+          read -r total ok <<< "${counts}" || true
+          if ! [[ "${total:-}" =~ ^[1-9][0-9]*$ ]] || [ "${ok:-}" != "${total}" ]; then
+            echo "Staging run ${run_id} did not pass every CI job (${ok:-?} of ${total:-?})."
+            exit 0
+          fi
+          echo "::notice::Skipping CI: staging run ${run_id} passed it on ${SHA::7}"
+          echo "CI skipped: [staging run ${run_id}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run_id}) already passed it on \`${SHA::7}\`." >> "$GITHUB_STEP_SUMMARY"
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Find a pull request run that already passed this tree
+        id: tested
+        if: inputs.action == 'create' && steps.staging.outputs.passed != 'true'
+        uses: $/.github/actions/find-tested-tree
+        with:
+          commit: ${{ steps.resolve.outputs.sha }}
+
   # The whole of CI on the commit about to be tagged, before anything is
-  # tagged — a failure leaves no release behind. Not on a redeploy: that tag
-  # passed CI when it was released, and a rollback mid-incident must not wait on
-  # a flaky test, a newer ci.yml the old tree cannot satisfy, or an advisory
-  # published since against its bun.lock.
+  # tagged: a failure leaves no release behind. Skipped when target proved CI
+  # already passed it (a staging run of this commit, or a pull request run of
+  # its tree). Not on a redeploy either: that tag passed CI when it was
+  # released, and a rollback mid-incident must not wait on a flaky test, a newer
+  # ci.yml the old tree cannot satisfy, or an advisory published since against
+  # its bun.lock.
   ci:
-    needs: preflight
-    if: inputs.action == 'create'
-    uses: $/.github/workflows/ci.yml
+    needs: [preflight, target]
+    if: inputs.action == 'create' && needs.target.outputs.ci_passed != 'true'
+    # ./ rather than $/ here: actionlint checks a ./ call's inputs against
+    # ci.yml, and a reusable workflow, unlike an action, needs no checkout.
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.target.outputs.sha }}
 
   release:
-    needs: [preflight, ci]
-    # Only a run from master may tag: the production environment refuses the
-    # deploy jobs on any other ref, which would leave a release that was never
-    # deployed. `!failure() && !cancelled()` lets it run when ci was skipped (a
-    # redeploy) but not when it or preflight failed.
+    needs: [preflight, target, ci]
+    # Runs when ci was skipped (a redeploy, or CI already passed), never when
+    # it, target or preflight failed. The ref check is not a duplicate of
+    # target's: a skipped target does not make failure() true, so without it a
+    # branch dispatch would reach this job and publish a release nothing deploys.
     if: ${{ !failure() && !cancelled() && github.ref == 'refs/heads/master' }}
     # git and gh only: as for preflight, the single-CPU runner is enough.
     runs-on: ubuntu-slim
@@ -131,68 +237,75 @@ jobs:
       version: ${{ steps.resolve.outputs.version }}
       commit_sha: ${{ steps.resolve.outputs.commit_sha }}
     steps:
+      # master here only for the ancestry check and the tag list; the release
+      # is created at target's SHA, never a fresh tip, since master may have
+      # moved during CI.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: master
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Resolve version
+      - name: Resolve version and create release
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
           ACTION: ${{ inputs.action }}
           BUMP: ${{ inputs.bump }}
-          INPUT_VERSION: ${{ inputs.version }}
+          REDEPLOY_VERSION: ${{ needs.target.outputs.version }}
+          SHA: ${{ needs.target.outputs.sha }}
         run: |
           if [ "${ACTION}" = "redeploy" ]; then
-            version="${INPUT_VERSION#v}"
-            [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-              || { echo "::error::version must look like 1.4.2, got '${INPUT_VERSION}'"; exit 1; }
-            sha=$(git rev-parse -q --verify "refs/tags/v${version}^{commit}") \
-              || { echo "::error::tag v${version} does not exist"; exit 1; }
-            # A tag can point anywhere; production only ships commits on master.
-            git merge-base --is-ancestor "${sha}" HEAD \
-              || { echo "::error::v${version} (${sha}) is not on master"; exit 1; }
-            # Older tags deploy production from the top-level config, which this
-            # workflow no longer targets: their upload would go to a Worker that
-            # does not exist. Stop before anything runs.
-            grep -q '"production"[[:space:]]*:' <(git show "${sha}:services/api/wrangler.jsonc") \
-              || { echo "::error::v${version} predates the production env in wrangler.jsonc; roll back to it with rollback.yml (docs/deployment.md, Rolling back)"; exit 1; }
-            echo "Redeploying v${version} (${sha})"
-            echo "version=${version}" >> "$GITHUB_OUTPUT"
-            echo "commit_sha=${sha}" >> "$GITHUB_OUTPUT"
+            # target validated the tag and checked it out.
+            echo "Redeploying v${REDEPLOY_VERSION} (${SHA})"
+            echo "version=${REDEPLOY_VERSION}" >> "$GITHUB_OUTPUT"
+            echo "commit_sha=${SHA}" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
+          git merge-base --is-ancestor "${SHA}" HEAD \
+            || { echo "::error::commit ${SHA} is not on master"; exit 1; }
+
           # "Re-run all jobs" runs this again on the same commit. If the first
           # attempt already tagged it, deploy that release rather than bumping
-          # and tagging the commit a second time. Release tags only; anything
-          # else starting with "v" is ignored.
+          # and tagging the commit a second time. Only on a re-run: a fresh
+          # create on an already-released commit still gets the bump it asked
+          # for. Release tags only; anything else starting with "v" is ignored.
+          existing=""
           if [ "${GITHUB_RUN_ATTEMPT}" -gt 1 ]; then
-            existing=$(git tag --points-at "${GITHUB_SHA}" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
-            if [ -n "${existing}" ]; then
-              echo "Re-run: ${existing} already points at ${GITHUB_SHA}; deploying it again"
-              echo "version=${existing#v}" >> "$GITHUB_OUTPUT"
-              echo "commit_sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
+            existing=$(git tag --points-at "${SHA}" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
           fi
 
-          latest=$(git tag -l --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
-          latest=${latest:-v0.0.0}
-          IFS=. read -r major minor patch <<< "${latest#v}"
+          if [ -n "${existing}" ]; then
+            next="${existing#v}"
+            echo "::notice::Re-run: ${existing} already points at ${SHA::7}; deploying it again"
+          else
+            latest=$(git tag -l --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+            latest=${latest:-v0.0.0}
+            IFS=. read -r major minor patch <<< "${latest#v}"
 
-          case "${BUMP}" in
-            major) major=$((major + 1)); minor=0; patch=0 ;;
-            minor) minor=$((minor + 1)); patch=0 ;;
-            patch) patch=$((patch + 1)) ;;
-          esac
+            case "${BUMP}" in
+              major) major=$((major + 1)); minor=0; patch=0 ;;
+              minor) minor=$((minor + 1)); patch=0 ;;
+              patch) patch=$((patch + 1)) ;;
+            esac
+            next="${major}.${minor}.${patch}"
+            echo "Releasing v${next} at ${SHA} (previous: ${latest})"
+          fi
 
-          next="${major}.${minor}.${patch}"
-          echo "Releasing v${next} at ${GITHUB_SHA} (previous: ${latest})"
-          gh release create "v${next}" --generate-notes --target "${GITHUB_SHA}"
+          if gh release view "v${next}" > /dev/null 2>&1; then
+            echo "Release v${next} already exists, skipping creation"
+          else
+            gh release create "v${next}" --generate-notes --target "${SHA}"
+          fi
+
+          # Never deploy a commit the tag does not name.
+          tagged=$(gh api "repos/${GITHUB_REPOSITORY}/commits/v${next}" --jq .sha)
+          [ "${tagged}" = "${SHA}" ] \
+            || { echo "::error::v${next} points at ${tagged}, not ${SHA}"; exit 1; }
+
           echo "version=${next}" >> "$GITHUB_OUTPUT"
-          echo "commit_sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${SHA}" >> "$GITHUB_OUTPUT"
 
   # Production changes in two phases. `upload` uploads the built site and the
   # api each as a new Worker version that serves no traffic. Only when both
