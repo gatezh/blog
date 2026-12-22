@@ -553,6 +553,27 @@ test.describe("Accessibility", () => {
     }
   });
 
+  test("navigation marks the current page and its section with aria-current", async ({ page }) => {
+    const current = (state: string, href = "") =>
+      page.locator(`nav a[aria-current="${state}"]${href && `:not([href="${href}"])`}`);
+
+    await page.goto("/posts/");
+    // The desktop and mobile header navs and the footer's site map each mark Posts, and nothing else.
+    await expect(current("page")).toHaveCount(3);
+    await expect(current("page", "/posts/")).toHaveCount(0);
+
+    await page.locator(".post-list .post-list-item a").first().click();
+    await expect(page.locator("article")).toBeVisible();
+    await expect(current("page")).toHaveCount(0);
+    await expect(current("true")).toHaveCount(2);
+    await expect(current("true", "/posts/")).toHaveCount(0);
+
+    await page.goto("/talks/");
+    // The header's Talks twice, the footer's "All talks" once; never a talk's #fragment.
+    await expect(current("page")).toHaveCount(3);
+    await expect(current("page", "/talks/")).toHaveCount(0);
+  });
+
   test("image alt text is escaped once, not twice", async ({ request }) => {
     // html/template already escapes attribute values. Escaping again in the
     // template turns an apostrophe into a literal "&#39;" that screen readers

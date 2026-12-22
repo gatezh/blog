@@ -25,6 +25,7 @@
 						<a
 							href="{{ .URL | relURL }}"
 							class="text-sm text-terminal-muted hover:text-terminal-accent transition-colors no-underline{{ if $.IsMenuCurrent "main" . }} text-terminal-accent{{ end }}"
+							{{- if $.IsMenuCurrent "main" . }} aria-current="page"{{ else if $.HasMenuCurrent "main" . }} aria-current="true"{{ end }}
 						>
 							{{ .Name }}
 						</a>
@@ -56,6 +57,7 @@
 						<a
 							href="{{ .URL | relURL }}"
 							class="py-2 text-terminal-muted hover:text-terminal-accent transition-colors no-underline{{ if $.IsMenuCurrent "main" . }} text-terminal-accent{{ end }}"
+							{{- if $.IsMenuCurrent "main" . }} aria-current="page"{{ else if $.HasMenuCurrent "main" . }} aria-current="true"{{ end }}
 						>
 							<span class="text-terminal-accent mr-2">></span>{{ .Name }}
 						</a>

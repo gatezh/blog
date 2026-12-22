@@ -346,6 +346,15 @@ CI) reports what is missing:
   which pass or fail every visitor whatever they do. The check sees only
   whether the secret is set and whether it ends like a test key, never its
   value.
+- Right after it, `.github/actions/check-turnstile-secret` (tested by
+  `probe.test.sh` in CI) sends `TURNSTILE_SECRET_KEY` to siteverify with a
+  made-up token and stops the deploy unless Cloudflare answers exactly
+  `invalid-input-response`, the answer of a live secret: a dead or mistyped
+  secret, a test key or no answer fails it, and a re-run settles a transient
+  error. It cannot tell another widget's live secret from this one. The secret
+  reaches it only through that step's `env:`, never as an argument. After
+  rotating the secret in the Turnstile dashboard, set the new value in the
+  GitHub environment within two hours, while the old one still works.
 
 The rate limit is not configuration: `services/api/wrangler.jsonc` declares it
 (5 `POST`s a minute per client IP, then 429), in both environments, and it is

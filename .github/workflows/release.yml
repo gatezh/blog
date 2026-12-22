@@ -52,7 +52,7 @@ jobs:
   # Before CI and before anything is tagged: a production environment that is
   # missing a value stops the release here.
   preflight:
-    # bash only: the single-CPU runner is enough (15-minute cap).
+    # bash, curl and jq only: the single-CPU runner is enough (15-minute cap).
     runs-on: ubuntu-slim
     timeout-minutes: 5
     # Variables and secrets only; the Deployments record belongs to go-live.
@@ -73,6 +73,17 @@ jobs:
           HAS_TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY != '' }}
           # A flag, never the value: Cloudflare's test secrets end like this.
           TURNSTILE_SECRET_IS_TEST_KEY: ${{ endsWith(secrets.TURNSTILE_SECRET_KEY, 'x0000000000000000000000000000000AA') }}
+
+      # siteverify refuses a dead or mistyped secret, which the check above
+      # (booleans only) cannot see. The secret lives only in this step's env.
+      # A redeploy (a rollback) only warns: a siteverify outage must not block it.
+      - name: Check the Turnstile secret is live
+        uses: $/.github/actions/check-turnstile-secret
+        continue-on-error: ${{ inputs.action == 'redeploy' }}
+        env:
+          DEPLOY_ENV: production
+          SECRET_NAMES: TURNSTILE_SECRET_KEY
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
 
       # A dead reverse proxy drops every event, so a release stops here. A
       # redeploy (a rollback) only warns.
