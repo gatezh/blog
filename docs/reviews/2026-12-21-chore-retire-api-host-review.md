@@ -160,3 +160,15 @@ one of those instantly, below.
 | 3   | Redeploy note gives the real reasons: the old www does not forward `/api/health`, and no `ALLOWED_ORIGIN` is uploaded. | Read against `go-live.sh` and the upload  |
 
 Nits left as they are.
+
+## Review Round 2
+
+Only the round 1 fix commit.
+
+| #   | Status                                                                                                                 |
+| --- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1   | Resolved. `fetch` is still used by the other checks in both steps; the wait stays the one health and version check.    |
+| 2   | Resolved. A hardcoded hostname fails the new test: the staging request passes only if the host comes from the request. |
+| 3   | Resolved. Both reasons hold: the old www has no `/api/health` in `run_worker_first`, and the upload passes no `--var`. |
+
+No Important or Minor findings.
