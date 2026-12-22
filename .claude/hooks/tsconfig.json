@@ -1,0 +1,10 @@
+{
+  // Types the Claude Code hooks and their tests (`bun run typecheck`), which no
+  // workspace covers. Bun runs them, so its own lib (ESNext), not the DOM.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": ["bun", "node"]
+  },
+  "include": ["**/*.ts"]
+}

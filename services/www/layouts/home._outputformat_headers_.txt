@@ -82,7 +82,9 @@
 {{- $report := "" -}}
 {{- if site.Params.comments -}}
 	{{- with site.Params.remark42Host -}}
+		{{- $raw := . -}}
 		{{- with urls.Parse . -}}
+			{{- if or (not .Scheme) (not .Host) (not (in (slice "" "/") .Path)) .RawQuery .Fragment }}{{ errorf "_headers: params.remark42Host %q must be a bare origin, such as https://comments.example.com" $raw }}{{ end -}}
 			{{- $remark42 := printf "%s://%s" .Scheme .Host -}}
 			{{- $script = $script | append $remark42 -}}
 			{{- $connect = $connect | append $remark42 -}}
