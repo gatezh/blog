@@ -206,23 +206,23 @@ menu:
   main:
     - identifier: posts
       name: Posts
-      url: /posts/
+      pageRef: /posts
       weight: 10
     - identifier: projects
       name: Projects
-      url: /projects/
+      pageRef: /projects
       weight: 26
     - identifier: talks
       name: Talks
-      url: /talks/
+      pageRef: /talks
       weight: 28
     - identifier: about
       name: About
-      url: /about/
+      pageRef: /about
       weight: 30
     - identifier: contact
       name: Contact
-      url: /contact/
+      pageRef: /contact
       weight: 40
   # The footer's site map (footer.html): top-level entries are columns, their
   # children the links. Talks lists its page's talks; `profiles: true`

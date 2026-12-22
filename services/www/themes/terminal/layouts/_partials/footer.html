@@ -33,7 +33,7 @@
 							{{ range .Params.talks }}
 								<li><a href="{{ $talks.RelPermalink }}#{{ .id }}" class="site-footer-link">{{ .short }}</a></li>
 							{{ end }}
-							<li><a href="{{ .RelPermalink }}" class="site-footer-link">All talks</a></li>
+							<li><a href="{{ .RelPermalink }}" class="site-footer-link{{ if .Eq $ }} is-current{{ end }}"{{ if .Eq $ }} aria-current="page"{{ end }}>All talks</a></li>
 						{{ else }}
 							{{ range .Children }}
 								<li>
