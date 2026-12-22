@@ -372,10 +372,8 @@ jobs:
               || { echo "::error::${WWW_URL}${path} is missing X-Robots-Tag: noindex"; fail=1; }
           done
 
-          # The api has no host of its own: its health answers through www's
-          # binding (the wait above already matched its version).
-          grep -q '"status":"ok"' <<< "$(fetch "${WWW_URL}/api/health")" \
-            || { echo "::error::GET ${WWW_URL}/api/health is not ok"; fail=1; }
+          # The api's health, through www's binding, is checked by the wait
+          # above (its Worker-Version must name the staged version).
 
           [ "${fail}" = "0" ] || exit 1
           echo "The staged versions passed every check."

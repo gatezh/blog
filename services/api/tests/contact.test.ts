@@ -320,6 +320,14 @@ describe("turnstile", () => {
     expect((await submit(VALID)).status).toBe(200);
   });
 
+  test("the expected hostname is the request's own host", async () => {
+    turnstileResponse = { success: true, hostname: "staging-www.gatezh.com" };
+    const staging = "https://staging-www.gatezh.com/api/contact";
+    expect((await app.request(staging, request(VALID), ENV)).status).toBe(200);
+    // The same token presented on production is refused.
+    expect((await submit(VALID)).status).toBe(400);
+  });
+
   test("rejects a token with no hostname", async () => {
     turnstileResponse = { success: true };
     expect((await submit(VALID)).status).toBe(400);

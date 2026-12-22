@@ -198,9 +198,10 @@ above). To go back from a version that passed its checks:
   `env.production` existed in `wrangler.jsonc`, which deployed from the top
   level: roll back to one of those instantly, below. To see
   which release is live: `git tag --points-at <build-commit of https://gatezh.com/>`.
-  A tag from before the api lost its hostname (`/api/health`) fails `go-live`'s
-  wait, before anything is promoted: its api answers health only at the
-  retired host. Roll back to one of those instantly, below.
+  A tag from before the api lost its hostname fails `go-live`'s wait, before
+  anything is promoted: its www does not forward `/api/health`, and this
+  workflow no longer passes the `ALLOWED_ORIGIN` its api requires. Roll back to
+  one of those instantly, below.
 - **Instantly, either environment:** the Rollback workflow re-points a Worker
   at a version Cloudflare already holds, with no rebuild and no checks:
 

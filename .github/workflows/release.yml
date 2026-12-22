@@ -461,10 +461,8 @@ jobs:
             fail=1
           fi
 
-          # The api has no host of its own: its health answers through www's
-          # binding (the wait above already matched its version).
-          grep -q '"status":"ok"' <<< "$(fetch "${WWW_URL}/api/health")" \
-            || { echo "::error::GET ${WWW_URL}/api/health is not ok"; fail=1; }
+          # The api's health, through www's binding, is checked by the wait
+          # above (its Worker-Version must name the staged version).
 
           # Unknown paths must return a real 404 (not_found_handling: 404-page),
           # never a 200 that Google files as a soft 404. /404 itself answers
