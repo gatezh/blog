@@ -72,7 +72,7 @@ async function stubGoogleAnalytics(page: Page): Promise<void> {
 
 test.describe("error pages", () => {
   // /404 itself answers 200 (it is the asset 404.html). That page carries
-  // robots noindex, which tests/seo.spec.ts pins.
+  // robots noindex, which tests/e2e/seo.spec.ts pins.
   test("an unknown path returns a real 404", async ({ request }) => {
     expect((await request.get("/no-such-page/")).status()).toBe(404);
   });
@@ -475,7 +475,7 @@ test.describe("request path handling", () => {
  *
  * The pairs are spelled out rather than parsed out of public/_redirects on
  * purpose. Deriving the fixture from the generated artefact is precisely how
- * four published posts disappeared unnoticed in f683a0f: tests/seo.spec.ts swept
+ * four published posts disappeared unnoticed in f683a0f: tests/e2e/seo.spec.ts swept
  * whatever the sitemap advertised, so when the sitemap shrank the sweep shrank
  * with it and stayed green. A list that cannot shrink by itself is the point.
  */

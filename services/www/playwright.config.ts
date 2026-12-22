@@ -22,7 +22,7 @@ const REGISTRY = join(tmpdir(), `www-e2e-registry-${ASSETS_PORT}`);
  * @see https://playwright.dev/docs/test-configuration
  */
 export default defineConfig({
-  testDir: "./tests",
+  testDir: "./tests/e2e",
   outputDir: "./test-results",
 
   /* Run tests in parallel */

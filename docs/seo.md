@@ -121,29 +121,35 @@ Only a human with property access can do these.
 
 Recorded so a future reader does not "discover" and undo any of it.
 
-| Rule                                                      | Where                                                                        | Guarded by             |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------- |
-| Taxonomy/term listings are `noindex, follow`              | `themes/terminal/layouts/_partials/head.html`                                | `tests/seo.spec.ts`    |
-| Indexable pages allow large image previews                | same (`max-image-preview:large`, which Discover needs)                       | `tests/seo.spec.ts`    |
-| The 404 page is `noindex`                                 | same                                                                         | `tests/seo.spec.ts`    |
-| Every page has a self-referencing canonical               | same                                                                         | `tests/seo.spec.ts`    |
-| Taxonomy/term listings are excluded from the sitemap      | `hugo.yaml` → `cascade` (`sitemap.disable` on kinds taxonomy, term)          | `tests/seo.spec.ts`    |
-| Every sitemap URL is reachable and indexable              | —                                                                            | `tests/seo.spec.ts`    |
-| No `/page/1/` pagination alias stubs are emitted          | `hugo.yaml` → `pagination.disableAliases`                                    | `tests/seo.spec.ts`    |
-| Internal page links all carry a trailing slash            | —                                                                            | `tests/seo.spec.ts`    |
-| Legacy URLs 301 in one hop, with no meta-refresh stub     | `hugo.yaml` → `disableAliases` + `layouts/home._outputformat_redirects_.txt` | `tests/assets.spec.ts` |
-| Every post links out to related posts                     | `hugo.yaml` → `related`                                                      | `tests/seo.spec.ts`    |
-| `<lastmod>` tracks the last commit, not the authored date | `hugo.yaml` → `enableGitInfo`                                                | `tests/seo.spec.ts`    |
-| …but `updated:` overrides it, frozen until bumped         | `hugo.yaml` → `frontmatter.lastmod`, theme `page.html`                       | `tests/seo.spec.ts`    |
-| The deployed artifact is the build CI expects             | `<meta name="build-commit">`, `<meta name="build-id">`                       | `go-live` wait step    |
-| Stale build output is never deployed                      | `--cleanDestinationDir`                                                      | —                      |
-| Every page has a 1200 × 630 share image with alt text     | `_partials/share-image.html` (theme) + `params.images`                       | `tests/seo.spec.ts`    |
-| `seoTitle:` changes `<title>` only, not og:title          | `themes/terminal/layouts/_partials/head.html`                                | `tests/seo.spec.ts`    |
-| Article `image`: own image fitted to 16:9, 4:3, 1:1       | `_partials/share-image.html` + `share-image-fit.html` (theme)                | `tests/seo.spec.ts`    |
-| Favicons, root `/favicon.ico` and `/apple-touch-icon*`    | `head.html` + `assets/brand/`, `static/favicon.ico`                          | both specs             |
-| Every top-level page is in both llms indexes              | `site.Home.RegularPages` in `layouts/llms*._outputformat_llmtext_.txt`       | `tests/agents.spec.ts` |
+| Rule                                                      | Where                                                                        | Guarded by                 |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------- |
+| Taxonomy/term listings are `noindex, follow`              | `themes/terminal/layouts/_partials/head.html`                                | `tests/e2e/seo.spec.ts`    |
+| Indexable pages allow large image previews                | same (`max-image-preview:large`, which Discover needs)                       | `tests/e2e/seo.spec.ts`    |
+| The 404 page is `noindex`                                 | same                                                                         | `tests/e2e/seo.spec.ts`    |
+| Every page has a self-referencing canonical               | same                                                                         | `tests/e2e/seo.spec.ts`    |
+| Taxonomy/term listings are excluded from the sitemap      | `hugo.yaml` → `cascade` (`sitemap.disable` on kinds taxonomy, term)          | `tests/e2e/seo.spec.ts`    |
+| Every sitemap URL is reachable and indexable              | —                                                                            | `tests/e2e/seo.spec.ts`    |
+| No `/page/1/` pagination alias stubs are emitted          | `hugo.yaml` → `pagination.disableAliases`                                    | `tests/e2e/seo.spec.ts`    |
+| Internal page links all carry a trailing slash            | —                                                                            | `tests/e2e/seo.spec.ts`    |
+| Legacy URLs 301 in one hop, with no meta-refresh stub     | `hugo.yaml` → `disableAliases` + `layouts/home._outputformat_redirects_.txt` | `tests/e2e/assets.spec.ts` |
+| Every post links out to related posts                     | `hugo.yaml` → `related`                                                      | `tests/e2e/seo.spec.ts`    |
+| `<lastmod>` tracks the last commit, not the authored date | `hugo.yaml` → `enableGitInfo`                                                | `tests/e2e/seo.spec.ts`    |
+| …but `updated:` overrides it, frozen until bumped         | `hugo.yaml` → `frontmatter.lastmod`, theme `page.html`                       | `tests/e2e/seo.spec.ts`    |
+| The deployed artifact is the build CI expects             | `<meta name="build-commit">`, `<meta name="build-id">`                       | `go-live` wait step        |
+| Stale build output is never deployed                      | `--cleanDestinationDir`                                                      | —                          |
+| Every page has a 1200 × 630 share image with alt text     | `_partials/share-image.html` (theme) + `params.images`                       | `tests/e2e/seo.spec.ts`    |
+| `seoTitle:` changes `<title>` only, not og:title          | `themes/terminal/layouts/_partials/head.html`                                | `tests/e2e/seo.spec.ts`    |
+| Article `image`: own image fitted to 16:9, 4:3, 1:1       | `_partials/share-image.html` + `share-image-fit.html` (theme)                | `tests/e2e/seo.spec.ts`    |
+| Favicons, root `/favicon.ico` and `/apple-touch-icon*`    | `head.html` + `assets/brand/`, `static/favicon.ico`                          | both specs                 |
+| Every top-level page is in both llms indexes              | `site.Home.RegularPages` in `layouts/llms*._outputformat_llmtext_.txt`       | `tests/e2e/agents.spec.ts` |
 
-Five things that look redundant but are not:
+Six things that look redundant or incidental but are not:
+
+- **Every file under `/js/`, `/brand/` and (in production) `/css/` must be
+  fingerprinted.** `_headers` caches those paths as `immutable` for a year, so an
+  unhashed file there would be pinned in browsers. `scripts/check-immutable-assets.ts`
+  runs after `bun run build` (so in `check` and in both deploys) and fails the
+  build on one; `tests/unit/static-files.test.ts` covers it in both environments.
 
 - **`fetch-depth: 0` on every checkout that builds or serves the site** (the
   deploys' uploads, and `ci.yml`'s lint and browser-test jobs). `enableGitInfo`
@@ -151,7 +157,7 @@ Five things that look redundant but are not:
   the boundary commit as touching every file, so Hugo silently stamps one date
   on every page. `playwright.config.ts` also sets `captureGitInfo: { diff: false }`:
   on CI, Playwright before 1.63 fetches the PR base with `--depth=1` and makes
-  a full clone shallow again. `tests/seo.spec.ts` fails when every `<lastmod>`
+  a full clone shallow again. `tests/e2e/seo.spec.ts` fails when every `<lastmod>`
   is the same.
 - **`--renderToMemory` on the Playwright web server.** `hugo server` otherwise
   writes into `./public`, and Hugo never prunes files the current build no longer
@@ -168,7 +174,7 @@ Five things that look redundant but are not:
   answers the slash-less spelling of a path with its own 307 _before_ any
   redirect rule is consulted, so emitting only the canonical slash form turns
   every legacy URL into a 307 → 301 chain. Verified against
-  `wrangler dev --local`; `tests/assets.spec.ts` asserts both spellings.
+  `wrangler dev --local`; `tests/e2e/assets.spec.ts` asserts both spellings.
 - **`disableAliases` and `pagination.disableAliases` are different settings.**
   Both are set and both are load-bearing. The top-level one stops Hugo writing a
   meta-refresh stub per `aliases:` entry — without it the stub is served `200` at
@@ -292,8 +298,8 @@ stack, or a decision only the owner can make.
       site-wide card does not.
 - [ ] **Post-deploy redirect check.** Assert in the verify step that one known
       legacy URL (e.g. a `.html` path) answers `301`. Today only
-      `tests/assets.spec.ts` covers `_redirects`, locally.
-- [x] **Sitemap `lastmod` tripwire.** Done. `tests/seo.spec.ts` checks that
+      `tests/e2e/assets.spec.ts` covers `_redirects`, locally.
+- [x] **Sitemap `lastmod` tripwire.** Done. `tests/e2e/seo.spec.ts` checks that
       every `<loc>` has a parseable `<lastmod>` and that more than one
       distinct value exists: a shallow CI checkout collapses them to one date.
 

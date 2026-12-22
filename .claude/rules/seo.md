@@ -29,7 +29,7 @@ globs: services/www/**
   by `services/www/layouts/llms*._outputformat_llmtext_.txt`. Adding a post
   updates both automatically, and so does adding a page directly under
   `content/` (About, Projects, Talks): both templates list `site.Home.RegularPages`.
-  `tests/agents.spec.ts` checks every top-level sitemap page is in both.
+  `tests/e2e/agents.spec.ts` checks every top-level sitemap page is in both.
 - Home, section listings and regular pages each emit an `index.md` Markdown
   mirror (`outputs` in `hugo.yaml` lists all three kinds — a kind that is not
   listed gets no mirror). Each HTML page advertises its mirror with
@@ -50,8 +50,8 @@ globs: services/www/**
   Top-level `disableAliases: true` in `hugo.yaml` stops Hugo emitting the
   meta-refresh stubs that would otherwise shadow those rules — it is a different
   setting from `pagination.disableAliases`, and both are needed.
-- Indexability rules are pinned by `services/www/tests/seo.spec.ts`,
-  `services/www/tests/assets.spec.ts` and the deploys' pre-promote verify step. See
+- Indexability rules are pinned by `services/www/tests/e2e/seo.spec.ts`,
+  `services/www/tests/e2e/assets.spec.ts` and the deploys' pre-promote verify step. See
   `docs/seo.md` before changing any of them.
 - Share image and favicons are **generated**: edit `services/www/brand/share-image.html`
   or `services/www/assets/brand/favicon.svg`, then run `bun run brand` from

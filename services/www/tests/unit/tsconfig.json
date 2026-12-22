@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  // bun test files: Bun's runtime and test APIs, no DOM.
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["bun"]
+  },
+  "include": ["./**/*.ts"]
+}
