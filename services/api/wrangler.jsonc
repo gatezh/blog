@@ -5,9 +5,11 @@
   // `--env` cannot reach production or staging.
   "name": "gatezh-com-email-worker-local",
   "main": "src/index.ts",
-  // Kept equal to services/www's and bumped together with it: see the note there.
-  "compatibility_date": "2026-07-29",
-  "compatibility_flags": ["nodejs_compat"],
+  // The locked workerd's date (bun.lock: workerd@1.20261216.1). A later one can make
+  // `wrangler dev` refuse to start. Move it with every wrangler bump, in both
+  // services, and review the compatibility flags dated in between. Node.js
+  // compatibility is on by default from 2026-08-04, so no flag names it.
+  "compatibility_date": "2026-12-16",
   "observability": {
     "enabled": false,
     // Workers Logs stores the full request URL; a token in a query string
