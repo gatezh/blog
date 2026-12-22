@@ -68,7 +68,10 @@ rules and MCP hook refuse local deploys (docs/deployment.md, "Deploy policy").
   isolation boundary, see docs/deployment.md). CI
   cannot create a Worker — create it in the dashboard first (docs/deployment.md, "Upload, then
   promote").
-- Every job below one that can be skipped needs an explicit
+- A called workflow's root job (`deploy / build`) has no `needs` and uses
+  `if: ${{ !failure() && !cancelled() }}`: a skipped `ci` in the caller would
+  skip it otherwise, and the caller's `deploy` job decides whether it runs.
+- Every other job below one that can be skipped needs an explicit
   `if: ${{ !cancelled() && needs.<job>.result == 'success' }}`: the default
   `success()` covers the whole `needs` chain, so a skipped `ci` would skip the
   deploy.

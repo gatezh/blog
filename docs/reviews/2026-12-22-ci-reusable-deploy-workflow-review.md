@@ -61,14 +61,14 @@ Fix: add that a called workflow's root job, having no `needs`, uses
 
 ### Native-first audit
 
-| Custom piece | Built-in checked (where) | Verdict |
-| --- | --- | --- |
-| `deploy-workers.yml` | GitHub reusable workflow (`workflow_call`), which it is | **Keep** |
-| Secrets passed by name, each `required` | `secrets: inherit` (GitHub reuse docs) | **Keep**: `inherit` hides which secrets the deploy reads and makes a missing one arrive empty with no error |
-| `bounded` (`timeout 15`) and `retry` in `go-live.sh` | wrangler request timeout (none in 4.176.0's CLI options); step `timeout-minutes` (per step, not per call) | **Keep**: nothing bounds one wrangler call |
-| Exact-pair state machine in `unstage_one` | `wrangler rollback` (rolls back the whole deployment, no pair check) | **Keep**: must not undo a later deploy or rollback |
-| Worker names from wrangler's output file | hand-typed names | **Replaced** in this PR (wrangler's own `worker_name`) |
-| `promote_one` confirm read | `versions deploy` exit status only | **Keep**: a 0% leftover or a concurrent change is invisible to the exit status |
+| Custom piece                                         | Built-in checked (where)                                                                                  | Verdict                                                                                                     |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `deploy-workers.yml`                                 | GitHub reusable workflow (`workflow_call`), which it is                                                   | **Keep**                                                                                                    |
+| Secrets passed by name, each `required`              | `secrets: inherit` (GitHub reuse docs)                                                                    | **Keep**: `inherit` hides which secrets the deploy reads and makes a missing one arrive empty with no error |
+| `bounded` (`timeout 15`) and `retry` in `go-live.sh` | wrangler request timeout (none in 4.176.0's CLI options); step `timeout-minutes` (per step, not per call) | **Keep**: nothing bounds one wrangler call                                                                  |
+| Exact-pair state machine in `unstage_one`            | `wrangler rollback` (rolls back the whole deployment, no pair check)                                      | **Keep**: must not undo a later deploy or rollback                                                          |
+| Worker names from wrangler's output file             | hand-typed names                                                                                          | **Replaced** in this PR (wrangler's own `worker_name`)                                                      |
+| `promote_one` confirm read                           | `versions deploy` exit status only                                                                        | **Keep**: a 0% leftover or a concurrent change is invisible to the exit status                              |
 
 ### Upgrade opportunities
 
@@ -95,3 +95,11 @@ None beyond what the PR adopts (`triggers deploy --show-diff`, available in the 
 - Re-running a single called job: GitHub re-runs the chosen job and its dependants and keeps
   the others' outputs (re-run docs), so `deploy / go-live` re-runs reuse `build_id` and the
   upload's versions as before.
+
+## Round 1 resolution
+
+| #    | Done                                                                                                                                                                   | Verified                                                                                                          |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1    | New test compares `deploy-workers.yml`'s `go-live.env` keys with `GO_LIVE_ENV`, the variables `go-live.sh` reads; the harness asserts it fills each of them.           | Removing `WWW_URL:` from the job fails the new test (positive control, restored); `bun run test:deploy`: 53 pass. |
+| 2    | `.claude/rules/deployment.md` and `docs/deployment.md` now state the root-job exception (`!failure() && !cancelled()`, no `needs`, the caller's `deploy` job decides). | Read both against `deploy-workers.yml`'s `build` job.                                                             |
+| Nits | Not changed, for the reasons given with each.                                                                                                                          |                                                                                                                   |

@@ -210,7 +210,9 @@ install`), so a step that marks no new stage stays a step: `preflight` decides w
 from the Cloudflare token, `upload` changes nothing live, and `go-live` is the
 one job that does. Every job below `ci` states its condition on
 its direct `needs`: with the default `success()`, a skipped `ci` would skip
-every job after it.
+every job after it. `deploy / build` has no `needs` inside the called workflow,
+so it states `!failure() && !cancelled()` instead (a skipped `ci` in the caller
+would skip it too), and the caller's `deploy` job decides whether it runs.
 
 Two consequences:
 

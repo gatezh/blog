@@ -49,6 +49,29 @@ function callerInputs(file: string): { environment: string; url: string } {
   return deploy.with;
 }
 
+// What the go-live job's env must set for go-live.sh (its header lists them).
+// The harness below fills each one in, so this keeps the job honest.
+const GO_LIVE_ENV = [
+  "WRANGLER_ENV",
+  "API_WORKER",
+  "WWW_WORKER",
+  "API_VERSION_ID",
+  "WWW_VERSION_ID",
+  "WWW_URL",
+  "EXPECT_BUILD",
+  "DEPLOY_LABEL",
+  "DEPLOY_MESSAGE",
+  "CLOUDFLARE_ZERO_CLIENT_ID",
+  "CLOUDFLARE_ZERO_CLIENT_SECRET",
+];
+
+test("deploy-workers.yml's go-live job sets every variable go-live.sh reads", () => {
+  const yaml = Bun.YAML.parse(
+    readFileSync(join(ROOT, ".github/workflows/deploy-workers.yml"), "utf8"),
+  ) as { jobs: Record<string, { env?: Record<string, string> }> };
+  expect(Object.keys(yaml.jobs["go-live"].env ?? {}).toSorted()).toEqual(GO_LIVE_ENV.toSorted());
+});
+
 // Stubs. `bunx wrangler` keeps each Worker's deployment in $STATE/<worker>.json;
 // `curl` serves the version at 100%, or the one an override names if it is in
 // the deployment, after $STATE/misses requests that the override has not
@@ -206,6 +229,10 @@ function harness(workflow: string, overrides: Record<string, string> = {}): Harn
     CLOUDFLARE_ZERO_CLIENT_ID: "",
     CLOUDFLARE_ZERO_CLIENT_SECRET: "",
     ...overrides,
+  };
+  // Catches a harness that drifts from GO_LIVE_ENV, and so from the job.
+  expect(GO_LIVE_ENV.filter((key) => !(key in env))).toEqual([]);
+  Object.assign(env, {
     PATH: `${bin}:${process.env.PATH}`,
     STATE: state,
     STUB_API_NAME: deployedName("api", wranglerEnv),
@@ -213,7 +240,7 @@ function harness(workflow: string, overrides: Record<string, string> = {}): Harn
     RUNNER_TEMP: temp,
     GITHUB_OUTPUT: join(dir, "output"),
     GITHUB_STEP_SUMMARY: join(dir, "summary"),
-  };
+  });
   writeFileSync(env.GITHUB_OUTPUT, "");
   writeFileSync(env.GITHUB_STEP_SUMMARY, "");
 
