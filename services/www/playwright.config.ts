@@ -5,11 +5,15 @@ import { defineConfig, devices } from "@playwright/test";
 /** Specs that exercise Cloudflare's asset server rather than the Hugo output. */
 const ASSETS_SPEC = /assets\.spec\.ts/;
 
-/** Port `wrangler dev` binds for the assets project. */
-const ASSETS_PORT = 8788;
-
-/** Port of the api Worker the site Worker's binding forwards /api/contact to. */
-const API_PORT = 8789;
+/* The suite's own ports: `hugo server`, the assets project's `wrangler dev`,
+   and the api Worker the site Worker's binding forwards /api/contact to. Never
+   the dev stack's 1313 and 8787, and no server is reused (Playwright's
+   default), so a port already held by a dev server or another tree's run
+   fails with "already used" instead of being tested in this tree's place
+   (gatezh/blog#168). Set them to run two suites side by side. */
+const HUGO_PORT = Number(process.env.TEST_HUGO_PORT ?? 1414);
+const ASSETS_PORT = Number(process.env.TEST_ASSETS_PORT ?? 8788);
+const API_PORT = Number(process.env.TEST_API_PORT ?? 8789);
 
 /* The two `wrangler dev` processes find each other through this registry: one
    per run, emptied first, because Playwright may SIGKILL a server and a stale
@@ -59,7 +63,7 @@ export default defineConfig({
   /* Shared settings for all projects */
   use: {
     /* Base URL for navigation */
-    baseURL: "http://localhost:1313",
+    baseURL: `http://localhost:${HUGO_PORT}`,
 
     /* Run in headless mode (required for containers) */
     headless: true,
@@ -108,16 +112,13 @@ export default defineConfig({
       // longer produces, so a test asserting a URL is *gone* would pass or fail
       // on leftovers from an earlier build rather than on the config under test.
       // --disableLiveReload keeps the injected livereload.js script and its
-      // websocket out of the pages under test; production never has them. That
-      // holds on CI only: locally a running `bun run dev` server, livereload
-      // and drafts included, is reused instead.
-      command: "hugo server --renderToMemory --disableLiveReload --bind 127.0.0.1",
+      // websocket out of the pages under test; production never has them.
+      command: `hugo server --renderToMemory --disableLiveReload --bind 127.0.0.1 --port ${HUGO_PORT}`,
       // Playwright discards a web server's stdout by default, and Hugo prints
       // its build summary and WARN lines there: without this they never reach
       // the CI log.
       stdout: "pipe",
-      url: "http://localhost:1313",
-      reuseExistingServer: !process.env.CI,
+      url: `http://localhost:${HUGO_PORT}`,
       timeout: 120000,
     },
     {
@@ -127,7 +128,6 @@ export default defineConfig({
         `rm -rf ${REGISTRY} && bunx wrangler dev -c ../api/wrangler.jsonc --local --ip 127.0.0.1 ` +
         `--port ${API_PORT}`,
       url: `http://127.0.0.1:${API_PORT}/api/health`,
-      reuseExistingServer: !process.env.CI,
       timeout: 60000,
       env: { WRANGLER_REGISTRY_PATH: REGISTRY },
     },
@@ -150,7 +150,6 @@ export default defineConfig({
         WRANGLER_REGISTRY_PATH: REGISTRY,
       },
       url: `http://127.0.0.1:${ASSETS_PORT}/`,
-      reuseExistingServer: !process.env.CI,
       timeout: 180000,
     },
   ],
