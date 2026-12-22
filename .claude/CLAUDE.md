@@ -46,11 +46,66 @@
   dry run).
 - **Never create or use a deploy-capable Cloudflare credential locally**: no
   `wrangler login`, no `CLOUDFLARE_API_TOKEN` in `.env*`.
+- A commit hook (`.claude/hooks/run-gate.ts`) runs `bun run lint`, `format:check`,
+  `format:hugo:check` and `typecheck` before `git commit`, in the repo the commit targets;
+  do not run them again first. The build and tests stay CI's job.
 - A Stop hook (`.claude/hooks/require-green-pr.sh`) will not let a session end while
   a PR it pushed has merge conflicts or failing CI, or CI is running unwatched.
 - A `PreToolUse` hook (`.claude/hooks/guard-attribution.sh`) refuses a commit or a PR,
   issue or release message that credits Claude: `attribution` covers only what Claude
   Code adds itself.
+
+## Working style
+- Do not ask before committing, pushing a feature branch or opening the PR. Commit each
+  logical group as it is done and never end a turn with your own work uncommitted;
+  `git add` explicit paths.
+- Push to `github` and open the PR yourself (`gh` is logged in); stack dependent
+  branches with the `stacked-prs` skill. Pushing to `master`, merging and deploying stay
+  as "Git Guards" rules them.
+- When `gh`, `wrangler` or the `cf` CLI can do it, do it instead of handing over manual
+  steps, within the rules above. Only key or secret creation, and dashboards no tool
+  reaches, go to the owner.
+- Cloudflare reads run freely; live writes (DNS records, the MCP's `execute`, `--force`)
+  need the owner's go-ahead in the conversation, with the exact command shown first
+  (`--dry-run` where `cf` offers it).
+- Never report something blocked, missing or unavailable without a probe (the CLI's list
+  command, `curl -sI`, a retry).
+
+## Comments and docs earn their lines
+Applies to every commentable file (TypeScript, Hugo templates `{{/* */}}`, CSS, shell,
+workflow YAML) and to docs.
+- Write the **why**, never the what. If deleting a comment loses nothing the code already
+  says, delete it.
+- One or two lines; three only when the behaviour is genuinely subtle. A paragraph of
+  rationale belongs in `docs/` (linked) or the commit message.
+- Cut: restated code and section labels, change history, the measurement narrative behind
+  a number (keep the number), approaches already rejected, ceremonial JSDoc,
+  commented-out code, and references to plan, task or report files.
+- Keep, compressed: security constraints, platform limits and budgets, upstream bugs and
+  spec quirks, load-bearing numbers, deliberate trade-offs, issue references. A comment
+  saying "deliberate" or "do not" exists because someone got it wrong once: compress it,
+  never drop it.
+- Write shared rationale once, where it is enforced, and point to it elsewhere. When you
+  change code a comment describes, grep the old term before you finish.
+- Docs are succinct too: say a thing once, in the doc that owns it.
+
+## Tests earn their place
+- A test earns its place by guarding something a visitor or a deploy depends on. Test
+  behaviour through what the code exposes (a response, a rendered page), never its source:
+  no test reads a source, style or template file to assert a string is in it.
+- Before adding a test, find the one that already loads that page or calls that route and
+  add an assertion there. A new page load or setup must guard something no existing test
+  can.
+- Test at the cheapest layer that can catch the failure: unit, then end to end. End to end
+  only for what needs the real stack.
+- Variants of one behaviour are one table (`test.each`, or a loop with `expect.soft`), not
+  a test each.
+- No extra browser projects, viewports, colour schemes or screenshot pages without a
+  stated reason; set them inside the few tests that need them.
+- Keep tests fast: fill fields instead of typing key by key, fake timers instead of real
+  waits, the smallest seed that shows the behaviour.
+- A pruning commit lists every cut under Deleted (covered by <test>), Merged (into
+  <test>), Moved down (to <file>) and Made cheaper.
 
 ## Pull Requests
 - Title: a Conventional Commit summary. The description follows
