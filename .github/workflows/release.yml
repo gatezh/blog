@@ -76,8 +76,10 @@ jobs:
 
       # siteverify refuses a dead or mistyped secret, which the check above
       # (booleans only) cannot see. The secret lives only in this step's env.
+      # A redeploy (a rollback) only warns: a siteverify outage must not block it.
       - name: Check the Turnstile secret is live
         uses: $/.github/actions/check-turnstile-secret
+        continue-on-error: ${{ inputs.action == 'redeploy' }}
         env:
           DEPLOY_ENV: production
           SECRET_NAMES: TURNSTILE_SECRET_KEY
