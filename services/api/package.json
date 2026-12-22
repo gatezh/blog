@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "hono": "5.0.3",
-    "resend": "6.18.0"
+    "resend": "6.45.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",
