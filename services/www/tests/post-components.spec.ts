@@ -215,11 +215,7 @@ test.describe("Reader-friendly post", () => {
     for (const url of urls) expect(url, String(url)).toMatch(hashed);
   });
 
-  test("marks the section being read in the rail, even after a jump", async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile, "The rail shows only where the window has room beside the text");
+  test("marks the section being read in the rail, even after a jump", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(POST);
     await expect(page.locator(".rail")).toBeVisible();
@@ -255,7 +251,6 @@ test.describe("Reader-friendly post", () => {
 
   test("leaves the rules styling to rules posts, and lists code in headings as text", async ({
     page,
-    isMobile,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(OLDER);
@@ -265,7 +260,6 @@ test.describe("Reader-friendly post", () => {
     ).toBeVisible();
     await expect(page.locator(".rule-num, h2.part")).toHaveCount(0);
 
-    test.skip(isMobile, "The rail shows only where the window has room beside the text");
     const rail = page.locator(".rail");
     await expect(rail).toContainText("Problem 1: df Doesn’t Mean What You Think on APFS");
     await expect(rail).not.toContainText("<code>");

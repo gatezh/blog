@@ -15,11 +15,6 @@ test.use({
   },
 });
 
-test.skip(
-  ({ browserName, isMobile }) => browserName !== "chromium" || isMobile,
-  "Mobile emulation uses overlay scrollbars, and --hide-scrollbars is a Chromium switch",
-);
-
 // A sweep takes up to about 20 s locally; the default 30 s leaves a slow runner no room.
 test.describe.configure({ mode: "parallel", timeout: 90_000 });
 

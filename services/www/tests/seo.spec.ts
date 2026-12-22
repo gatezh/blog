@@ -33,11 +33,6 @@ const INDEXABLE_PAGES = [
 // Term pages exist only as long as a post carries the term.
 const NOINDEX_PAGES = ["/tags/", "/categories/"];
 
-// The sweeps below read markup and the sitemap, which no viewport or colour
-// scheme changes, so one project runs them instead of all four.
-const SWEEP_PROJECT = "desktop-light";
-const SWEEP_SKIP = "viewport-independent sweep; runs in desktop-light only";
-
 test.describe("robots meta", () => {
   for (const path of INDEXABLE_PAGES) {
     test(`${path} is indexable`, async ({ page }) => {
@@ -91,8 +86,7 @@ test.describe("sitemap", () => {
     expect(paths.filter((p) => p.startsWith("/tags") || p.startsWith("/categories"))).toEqual([]);
   });
 
-  test("every URL has a lastmod from its own history", async ({ request }, testInfo) => {
-    test.skip(testInfo.project.name !== SWEEP_PROJECT, SWEEP_SKIP);
+  test("every URL has a lastmod from its own history", async ({ request }) => {
     const xml = await (await request.get("/sitemap.xml")).text();
     const locs = sitemapPaths(xml);
     const lastmods = [...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
@@ -109,8 +103,7 @@ test.describe("sitemap", () => {
     ).toBeGreaterThan(1);
   });
 
-  test("every listed URL is reachable and indexable", async ({ page, request }, testInfo) => {
-    test.skip(testInfo.project.name !== SWEEP_PROJECT, SWEEP_SKIP);
+  test("every listed URL is reachable and indexable", async ({ page, request }) => {
     const paths = sitemapPaths(await (await request.get("/sitemap.xml")).text());
     expect(paths.length).toBeGreaterThan(0);
 
@@ -167,8 +160,7 @@ test.describe("titles and descriptions", () => {
   test("every listed page has a meta description under 160 characters", async ({
     page,
     request,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== SWEEP_PROJECT, SWEEP_SKIP);
+  }) => {
     const paths = sitemapPaths(await (await request.get("/sitemap.xml")).text());
     expect(paths.length).toBeGreaterThan(0);
 

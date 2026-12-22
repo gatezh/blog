@@ -16,6 +16,7 @@ staging; production only ever runs a tagged release.
 Both deploy workflows run the whole of CI (`ci.yml`: `bun run check`,
 `bun run test` and `bun run test:e2e`) on the commit they ship before deploying it, so nothing reaches
 staging or production without the checks and tests a pull request runs.
+`cleanup-pr-caches.yml` deletes a pull request's Actions caches when it closes.
 
 **Releasing:** Actions → **Release** → Run workflow (from `master`) →
 `action: create` and a bump level. It runs CI, then tags `master` and

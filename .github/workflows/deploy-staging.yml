@@ -11,6 +11,7 @@ on:
       - "LICENSE"
       - ".github/release.yml"
       - ".github/dependabot.yml"
+      - ".github/workflows/cleanup-pr-caches.yml"
       - ".devcontainer/**"
   workflow_dispatch:
 
