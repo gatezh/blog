@@ -26,8 +26,9 @@
 #                           empty, the top level is a local-only placeholder
 #   API_WORKER, WWW_WORKER  deployed Worker names, the override's keys
 #   API_VERSION_ID, WWW_VERSION_ID  the versions `upload` made
-#   WWW_URL                 the site, without a trailing slash
-#   API_URL                 the api; empty skips the api's identity check
+#   WWW_URL                 the site, without a trailing slash; the api has no
+#                           host and answers at ${WWW_URL}/api/health through
+#                           www's binding
 #   EXPECT_BUILD            the build www's build-id must name: `build`'s
 #                           build_id. Not the commit: a redeploy of the live
 #                           commit would match the live version too.
@@ -113,23 +114,21 @@ cmd_stage() {
 # curl, no error until the last attempt.
 wait_for() {
   local headers www api attempt
-  local want_api="${API_URL:+${API_VERSION_ID}}"
   local what="${DEPLOY_LABEL} serves"
   [ "$1" = override ] && what="the override reaches"
   headers=$(headers_file "$1")
   for attempt in $(seq 1 12); do
     www=$(curl -sf --max-time 20 -H @"${headers}" "${WWW_URL}/" | grep -o 'build-id[^>]*' | grep -oE '[0-9]+-[0-9]+' | head -1 || true)
-    api=""
-    [ -z "${API_URL}" ] || api=$(curl -sf -o /dev/null -D - --max-time 20 -H @"${headers}" "${API_URL}" | tr -d '\r' | grep -i '^worker-version:' | cut -d' ' -f2 || true)
-    if [ "${www}" = "${EXPECT_BUILD}" ] && [ "${api}" = "${want_api}" ]; then
+    api=$(curl -sf -o /dev/null -D - --max-time 20 -H @"${headers}" "${WWW_URL}/api/health" | tr -d '\r' | grep -i '^worker-version:' | cut -d' ' -f2 || true)
+    if [ "${www}" = "${EXPECT_BUILD}" ] && [ "${api}" = "${API_VERSION_ID}" ]; then
       echo "headers=${headers}" >> "$GITHUB_OUTPUT"
-      echo "Now ${what} www build ${www} and api ${api:-(not checked)}."
+      echo "Now ${what} www build ${www} and api ${api}."
       return 0
     fi
-    echo "Attempt ${attempt}: ${what} www build '${www}' and api '${api}'; waiting for ${EXPECT_BUILD} and '${want_api}'."
+    echo "Attempt ${attempt}: ${what} www build '${www}' and api '${api}'; waiting for ${EXPECT_BUILD} and '${API_VERSION_ID}'."
     sleep 5
   done
-  echo "::error::${what} www build-id '${www}' and api version '${api}', expected ${EXPECT_BUILD} and '${want_api}'"
+  echo "::error::${what} www build-id '${www}' and api version '${api}', expected ${EXPECT_BUILD} and '${API_VERSION_ID}'"
   return 1
 }
 

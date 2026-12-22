@@ -64,9 +64,7 @@ jobs:
         with:
           environment: staging
         env:
-          ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
           HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
-          HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
           HAS_TO_EMAIL: ${{ secrets.TO_EMAIL != '' }}
@@ -214,11 +212,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-api.json
-          ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
         run: |
           bunx wrangler versions upload --env staging \
             --secrets-file "${RUNNER_TEMP}/secrets.json" \
-            --var "ALLOWED_ORIGIN:${ALLOWED_ORIGIN}" \
             --message "${GITHUB_SHA}"
           id=$(jq -r 'select(.type == "version-upload") | .version_id // empty' "${WRANGLER_OUTPUT_FILE_PATH}")
           [ -n "${id}" ] || { echo "::error::wrangler reported no version id"; exit 1; }
@@ -274,7 +270,6 @@ jobs:
       API_VERSION_ID: ${{ needs.upload.outputs.api_version }}
       WWW_VERSION_ID: ${{ needs.upload.outputs.www_version }}
       WWW_URL: https://staging-www.gatezh.com
-      API_URL: https://staging-api.gatezh.com
       EXPECT_BUILD: ${{ needs.build.outputs.build_id }}
       DEPLOY_LABEL: staging
       DEPLOY_MESSAGE: ${{ github.sha }}
@@ -377,17 +372,10 @@ jobs:
               || { echo "::error::${WWW_URL}${path} is missing X-Robots-Tag: noindex"; fail=1; }
           done
 
-          # CORS preflight from the staging origin must be allowed, and echo it.
-          preflight=$(fetch -i -X OPTIONS -H "Origin: ${WWW_URL}" -H "Access-Control-Request-Method: POST" "${API_URL}/" | tr -d '\r')
-          grep -qi "^access-control-allow-origin: ${WWW_URL}$" <<< "${preflight}" \
-            || { echo "::error::API CORS preflight did not allow ${WWW_URL}"; fail=1; }
-
-          # Googlebot crawls the API host too: GET / must be 200 + noindex.
-          api_headers=$(fetch -i "${API_URL}/" | tr -d '\r')
-          head -1 <<< "${api_headers}" | grep -q ' 200' \
-            || { echo "::error::GET ${API_URL}/ did not return 200"; fail=1; }
-          grep -qi '^x-robots-tag: noindex' <<< "${api_headers}" \
-            || { echo "::error::GET ${API_URL}/ is missing X-Robots-Tag: noindex"; fail=1; }
+          # The api has no host of its own: its health answers through www's
+          # binding (the wait above already matched its version).
+          grep -q '"status":"ok"' <<< "$(fetch "${WWW_URL}/api/health")" \
+            || { echo "::error::GET ${WWW_URL}/api/health is not ok"; fail=1; }
 
           [ "${fail}" = "0" ] || exit 1
           echo "The staged versions passed every check."

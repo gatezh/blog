@@ -65,9 +65,7 @@ jobs:
         with:
           environment: production
         env:
-          ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
           HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
-          HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           HAS_RESEND_API_KEY: ${{ secrets.RESEND_API_KEY != '' }}
           HAS_TO_EMAIL: ${{ secrets.TO_EMAIL != '' }}
@@ -230,9 +228,6 @@ jobs:
       - name: Build Hugo site
         env:
           HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
-          # Read only by a redeploy of a tag from before the form posted
-          # same-origin to /api/contact; newer builds ignore it.
-          HUGO_PARAMS_APIURL: ${{ vars.HUGO_PARAMS_APIURL }}
           HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
           # Production only. deploy-staging.yml deliberately has no equivalent
           # line, so a key set on staging by mistake still never reaches a build.
@@ -313,11 +308,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-api.json
-          ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
         run: |
           bunx wrangler versions upload --env production \
             --secrets-file "${RUNNER_TEMP}/secrets.json" \
-            --var "ALLOWED_ORIGIN:${ALLOWED_ORIGIN}" \
             --tag "v${VERSION}" --message "${COMMIT_SHA}"
           id=$(jq -r 'select(.type == "version-upload") | .version_id // empty' "${WRANGLER_OUTPUT_FILE_PATH}")
           [ -n "${id}" ] || { echo "::error::wrangler reported no version id"; exit 1; }
@@ -372,9 +365,6 @@ jobs:
       API_VERSION_ID: ${{ needs.upload.outputs.api_version }}
       WWW_VERSION_ID: ${{ needs.upload.outputs.www_version }}
       WWW_URL: https://gatezh.com
-      # The api's public URL, for its version, CORS and noindex checks. Optional
-      # (preflight only warns): unset, the api's version is not checked.
-      API_URL: ${{ vars.HUGO_PARAMS_APIURL }}
       EXPECT_BUILD: ${{ needs.build.outputs.build_id }}
       DEPLOY_LABEL: production
       DEPLOY_MESSAGE: Release v${{ needs.release.outputs.version }}
@@ -414,7 +404,6 @@ jobs:
       - name: Verify the staged versions
         env:
           HEADERS: ${{ steps.reach.outputs.headers }}
-          ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
         run: |
           # A failed fetch fails the step (`-eo pipefail`), so no assertion
           # below can pass on an empty response. Assertions read with `<<<`,
@@ -454,42 +443,28 @@ jobs:
           # The form's path must reach the api through www's binding (the
           # override header carries the api's entry along): its own validation
           # answers an empty body. A 405 or the site's 404 page means
-          # run_worker_first or the binding is wrong. A redeployed tag from
-          # before the binding has no worker/ and posts to API_URL instead.
-          # Retried like the wait: the override does not spread evenly, so a
-          # request right after the wait can still land on the live site, whose
-          # 405 is the same answer.
-          if [ -f services/www/worker/index.ts ]; then
-            form_ok=0
-            for attempt in $(seq 1 12); do
-              form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
-                -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
-              if [ "${form##*$'\n'}" = "400" ] && grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
-                form_ok=1
-                break
-              fi
-              [ "${attempt}" = 12 ] || sleep 5
-            done
-            if [ "${form_ok}" = 0 ]; then
-              echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'} on the last of ${attempt} attempts, expected the api's 400 Missing required fields"
-              fail=1
+          # run_worker_first or the binding is wrong. Retried like the wait: the
+          # override does not spread evenly, so a request right after the wait
+          # can still land on the live site, whose 405 is the same answer.
+          form_ok=0
+          for attempt in $(seq 1 12); do
+            form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
+              -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
+            if [ "${form##*$'\n'}" = "400" ] && grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
+              form_ok=1
+              break
             fi
+            [ "${attempt}" = 12 ] || sleep 5
+          done
+          if [ "${form_ok}" = 0 ]; then
+            echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'} on the last of ${attempt} attempts, expected the api's 400 Missing required fields"
+            fail=1
           fi
 
-          if [ -n "${API_URL}" ]; then
-            preflight=$(fetch -i -X OPTIONS -H "Origin: ${ALLOWED_ORIGIN}" -H "Access-Control-Request-Method: POST" "${API_URL}" | tr -d '\r')
-            grep -qi "^access-control-allow-origin: ${ALLOWED_ORIGIN}$" <<< "${preflight}" \
-              || { echo "::error::API CORS preflight did not allow ${ALLOWED_ORIGIN}"; fail=1; }
-
-            # Googlebot crawls the API host too (the domain property covers
-            # it): GET / must be 200 + noindex, as staging checks. Not a
-            # robots.txt Disallow, which would hide the header from Google.
-            api_headers=$(fetch -i "${API_URL%/}/" | tr -d '\r')
-            head -1 <<< "${api_headers}" | grep -q ' 200' \
-              || { echo "::error::GET ${API_URL%/}/ did not return 200"; fail=1; }
-            grep -qi '^x-robots-tag: noindex' <<< "${api_headers}" \
-              || { echo "::error::GET ${API_URL%/}/ is missing X-Robots-Tag: noindex"; fail=1; }
-          fi
+          # The api has no host of its own: its health answers through www's
+          # binding (the wait above already matched its version).
+          grep -q '"status":"ok"' <<< "$(fetch "${WWW_URL}/api/health")" \
+            || { echo "::error::GET ${WWW_URL}/api/health is not ok"; fail=1; }
 
           # Unknown paths must return a real 404 (not_found_handling: 404-page),
           # never a 200 that Google files as a soft 404. /404 itself answers

@@ -6,9 +6,7 @@
 set -uo pipefail
 
 ENVIRONMENT="${ENVIRONMENT:-deploy}"
-ALLOWED_ORIGIN="${ALLOWED_ORIGIN:-}"
 HUGO_BASEURL="${HUGO_BASEURL:-}"
-HUGO_PARAMS_APIURL="${HUGO_PARAMS_APIURL:-}"
 HUGO_PARAMS_TURNSTILESITEKEY="${HUGO_PARAMS_TURNSTILESITEKEY:-}"
 HAS_RESEND_API_KEY="${HAS_RESEND_API_KEY:-false}"
 HAS_TO_EMAIL="${HAS_TO_EMAIL:-false}"
@@ -23,31 +21,9 @@ fail() {
 }
 where="on the ${ENVIRONMENT} environment"
 
-# Without it the Worker answers every request with 503 CONFIG_ERROR.
-[ -n "${ALLOWED_ORIGIN}" ] || fail "ALLOWED_ORIGIN not set" "Set ALLOWED_ORIGIN ${where}."
-
-# CORS compares it to the Origin header byte for byte: a path or a trailing
-# slash never matches, and every form POST fails.
-if [ -n "${ALLOWED_ORIGIN}" ] && ! [[ "${ALLOWED_ORIGIN}" =~ ^https?://[^/]+$ ]]; then
-  fail "ALLOWED_ORIGIN is not an origin" "ALLOWED_ORIGIN ${where} must be a bare origin like https://gatezh.com (no path, no trailing slash)."
-fi
-
 # hugo.yaml's baseURL is localhost: every canonical, sitemap and JSON-LD URL
 # would point there.
 [ -n "${HUGO_BASEURL}" ] || fail "HUGO_BASEURL not set" "Set HUGO_BASEURL ${where}."
-
-# The api's public URL: the deploy checks' target, and the form's POST target
-# in a redeployed tag from before the form posted same-origin to /api/contact.
-if [ -z "${HUGO_PARAMS_APIURL}" ]; then
-  echo "::warning title=HUGO_PARAMS_APIURL not set::A release skips the api's checks, and a redeployed older tag's form has nowhere to POST. Set HUGO_PARAMS_APIURL ${where}."
-elif [[ "${HUGO_PARAMS_APIURL}" == *.workers.dev* ]]; then
-  # No Worker serves workers.dev (wrangler.jsonc), so such a URL ships a dead form.
-  fail "HUGO_PARAMS_APIURL is a workers.dev URL" "workers.dev is off for every Worker. Point HUGO_PARAMS_APIURL ${where} at the api's custom domain."
-elif ! [[ "${HUGO_PARAMS_APIURL}" =~ ^https?://[^/]+$ ]]; then
-  # An older form POSTs to it as is and the deploy checks append "/": a path
-  # or a trailing slash misses the api's route.
-  fail "HUGO_PARAMS_APIURL is not an origin" "HUGO_PARAMS_APIURL ${where} must be a bare origin like https://api.gatezh.com (no path, no trailing slash)."
-fi
 
 # Secrets only ever accumulate on a Worker: a deploy uploads the ones GitHub
 # holds and never deletes the rest. So "not in GitHub" means "whatever the
