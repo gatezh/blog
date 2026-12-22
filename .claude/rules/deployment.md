@@ -5,6 +5,7 @@ description: Build commands, deployment workflow, and required GitHub secrets/va
 # Build Commands
 
 ## Root Level (Monorepo)
+
 - `bun install` - Install all workspace dependencies
 - `bun run dev` - Run Hugo dev server
 - `bun run dev:api` - Run the API Worker locally
@@ -12,10 +13,12 @@ description: Build commands, deployment workflow, and required GitHub secrets/va
 - `bun run build:api` - Build the API Worker (dry-run)
 
 ## Web App (services/www)
+
 - `bun run dev` - Development server with drafts
 - `bun run build` - Production build
 
 ## API Worker (services/api)
+
 - `bun run dev` - Run worker locally (reads the repo-root `.env.local`)
 
 # Deployment
@@ -28,7 +31,7 @@ No deploy-capable Cloudflare credential is kept locally, and Claude Code's deny
 rules and MCP hook refuse local deploys (docs/deployment.md, "Deploy policy").
 
 - `deploy-staging.yml` — push to `master` (or dispatch) → staging
-  (`staging-www.gatezh.com`, `staging-api.gatezh.com`).
+  (`staging-www.gatezh.com`).
 - `release.yml` — manual dispatch → `v*` tag → production. **The only
   production path**; `action: redeploy` rolls back to an earlier tag.
 - `rollback.yml` — manual dispatch → puts a Worker of either environment back
@@ -76,7 +79,7 @@ match the directory names. Renaming them (to `gatezh-www-*` / `gatezh-api-*`)
 is planned in docs/deployment.md ("Remaining") — a cutover, not an edit. Each
 `wrangler.jsonc` names them in `env.staging` / `env.production`; its top-level
 `name` (`*-local`) is a placeholder only `wrangler dev` uses, so every wrangler
-command that should reach a deployed Worker passes `--env`. Production's api is on `api.gatezh.com`. Every Worker sets `workers_dev` and
+command that should reach a deployed Worker passes `--env`. The api has no hostname: only www's `API` binding reaches it. Every Worker sets `workers_dev` and
 `preview_urls` to false in `wrangler.jsonc`; a dashboard toggle does not
 survive a deploy.
 
@@ -95,6 +98,7 @@ there; secret values are masked. Anything not meant to be public — email
 addresses included — is a secret, never a variable.
 
 Cloudflare credentials:
+
 - `CLOUDFLARE_API_TOKEN` (secret) - Workers Admin + gatezh.com Workers Routes Edit; see docs/deployment.md.
   Meant to be an environment secret in `staging` and `production`; it is still a
   repository secret until the owner moves it (docs/deployment.md, "Cloudflare API token").
