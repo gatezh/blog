@@ -9,7 +9,7 @@ Product analytics for `gatezh.com`, alongside Google Analytics. Production only.
 | Snippet  | `services/www/themes/terminal/assets/js/posthog.ts`, loaded by `_partials/posthog.html` from `_partials/head.html`                                                                                                  |
 | Key      | `HUGO_PARAMS_POSTHOGKEY`, a variable on the **production** GitHub Environment                                                                                                                                       |
 | Proxy    | `HUGO_PARAMS_POSTHOGAPIHOST`, a **secret** on the production GitHub Environment; overrides `params.posthogApiHost` (`https://us.i.posthog.com`) in `hugo.yaml`                                                      |
-| Plumbing | `release.yml` passes both to the Hugo build. `deploy-staging.yml` has no equivalent line.                                                                                                                           |
+| Plumbing | `deploy-workers.yml` passes both to the Hugo build on production only; a staging build gets neither.                                                                                                                |
 | CSP      | `services/www/layouts/home._outputformat_headers_.txt` — the proxy (or, without one, `https://*.posthog.com`) in `script-src` and `connect-src`, `worker-src 'self' blob: data:`, and the violation report endpoint |
 
 The snippet is PostHog's [Option 1, "Recommended"](https://posthog.com/docs/libraries/js):

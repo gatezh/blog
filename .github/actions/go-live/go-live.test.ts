@@ -1,8 +1,9 @@
 // Runs go-live.sh against stubbed `bunx` (wrangler), `curl` and `sleep`, with
-// each workflow's own go-live environment read from its YAML. The stubbed
-// Cloudflare applies a version override only when it names the Worker by its
-// deployed name, derived from wrangler.jsonc as wrangler derives it (an env's
-// own `name`, else "-<env>" appended), so a wrong name in a workflow fails here.
+// the environment and URL each caller passes deploy-workers.yml read from its
+// YAML. The stubbed Cloudflare applies a version override only when it names
+// the Worker by its deployed name, derived from wrangler.jsonc as wrangler
+// derives it (an env's own `name`, else "-<env>" appended); deploy-workers.yml
+// takes the names from wrangler's own upload output.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -36,18 +37,24 @@ function deployedName(service: "api" | "www", wranglerEnv: string): string {
   return config.env?.[wranglerEnv]?.name ?? `${config.name}-${wranglerEnv}`;
 }
 
-// The static part of a workflow's go-live env; expressions are replaced per test.
-function workflowEnv(file: string): Record<string, string> {
+// What a caller passes deploy-workers.yml: the environment and the site's URL.
+function callerInputs(file: string): { environment: string; url: string } {
   const yaml = Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows", file), "utf8")) as {
-    jobs: Record<string, { env: Record<string, string> }>;
+    jobs: Record<string, { uses?: string; with?: { environment: string; url: string } }>;
   };
-  return yaml.jobs["go-live"].env;
+  const deploy = Object.values(yaml.jobs).find((job) =>
+    job.uses?.endsWith("/.github/workflows/deploy-workers.yml"),
+  );
+  if (!deploy?.with) throw new Error(`${file} does not call deploy-workers.yml`);
+  return deploy.with;
 }
 
 // Stubs. `bunx wrangler` keeps each Worker's deployment in $STATE/<worker>.json;
 // `curl` serves the version at 100%, or the one an override names if it is in
 // the deployment, after $STATE/misses requests that the override has not
-// reached yet.
+// reached yet. $STATE/hang-<call>-<worker> holds how many of those calls hang
+// (`status` or `deploy`, the latter a deploy of one version at 100%), and
+// $STATE/garbled-status-<worker> makes every status read print non-JSON.
 const BUNX = `#!/usr/bin/env bash
 echo "$*" >> "$STATE/calls.log"
 shift
@@ -56,14 +63,25 @@ while [ $# -gt 0 ]; do
   case "$1" in --cwd) cwd="$2"; shift 2 ;; *) args+=("$1"); shift ;; esac
 done
 w=\${cwd#services/}
+hang() {
+  local f="$STATE/hang-$1-$w" n
+  n=$(cat "$f" 2>/dev/null || echo 0)
+  [ "$n" -gt 0 ] || return 0
+  echo $((n - 1)) > "$f"
+  exec tail -f /dev/null
+}
 case "\${args[0]} \${args[1]}" in
   "deployments status")
+    hang status
+    [ ! -f "$STATE/garbled-status-$w" ] || { echo "Error: <html>"; exit 0; }
     [ -f "$STATE/$w.json" ] || { echo "The Worker has no deployments." >&2; exit 1; }
     jq '{versions: .}' "$STATE/$w.json" ;;
-  "triggers deploy") ;;
+  "triggers deploy")
+    [ ! -f "$STATE/fail-triggers-$w" ] || { echo "API error" >&2; exit 1; } ;;
   "versions deploy")
     specs=()
     for a in "\${args[@]:2}"; do case "$a" in *@*%) specs+=("$a") ;; esac; done
+    [ \${#specs[@]} != 1 ] || hang deploy
     [ \${#specs[@]} = 1 ] && [ -f "$STATE/fail-promote-$w" ] && { echo "API error" >&2; exit 1; }
     printf '%s\\n' "\${specs[@]}" \\
       | jq -R 'capture("(?<version_id>.*)@(?<p>[0-9]+)%") | {version_id, percentage: (.p | tonumber)}' \\
@@ -147,6 +165,8 @@ function harness(workflow: string, overrides: Record<string, string> = {}): Harn
   const bin = join(dir, "bin");
   const workspace = join(dir, "workspace");
   const temp = join(dir, "runner-temp");
+  // A fresh Cloudflare for each harness, also within one test.
+  rmSync(state, { recursive: true, force: true });
   for (const d of [state, bin, workspace, temp]) mkdirSync(d, { recursive: true });
   for (const [name, body] of [
     ["bunx", BUNX],
@@ -167,10 +187,15 @@ function harness(workflow: string, overrides: Record<string, string> = {}): Harn
     JSON.stringify([{ version_id: "api-old", percentage: 100 }]),
   );
 
-  const yamlEnv = workflowEnv(workflow);
-  const wranglerEnv = yamlEnv.WRANGLER_ENV;
+  const { environment: wranglerEnv, url } = callerInputs(workflow);
+  // deploy-workers.yml's go-live env, with the caller's inputs and the names
+  // and versions the upload reports.
   const env: Record<string, string> = {
-    ...yamlEnv,
+    WRANGLER_ENV: wranglerEnv,
+    WWW_URL: url,
+    DEPLOY_LABEL: wranglerEnv,
+    API_WORKER: deployedName("api", wranglerEnv),
+    WWW_WORKER: deployedName("www", wranglerEnv),
     API_VERSION_ID: "api-new",
     WWW_VERSION_ID: "www-new",
     EXPECT_BUILD: NEW_BUILD,
@@ -226,7 +251,7 @@ for (const [workflow, envArg] of [
   ["release.yml", "--env=production"],
 ] as const) {
   describe(workflow, () => {
-    test("stage deploys each new version at 0% beside the live one, triggers and api first", () => {
+    test("stage deploys each new version at 0% beside the live one, api first, with no triggers", () => {
       const h = harness(workflow);
       const { code } = h.run("stage");
 
@@ -242,8 +267,6 @@ for (const [workflow, envArg] of [
       ]);
       const calls = wranglerCalls(h).filter((c) => !c.includes("deployments status"));
       expect(calls.map((c) => c.split(" ").slice(1, 5).join(" "))).toEqual([
-        `triggers deploy --cwd services/api`,
-        `triggers deploy --cwd services/www`,
         `versions deploy --cwd services/api`,
         `versions deploy --cwd services/www`,
       ]);
@@ -367,18 +390,29 @@ for (const [workflow, envArg] of [
       );
     });
 
-    test("promote moves api, then www, to 100%, then confirms plain requests reach them", () => {
+    test("promote applies each Worker's triggers, then its version at 100%, api first, then confirms plain requests reach them", () => {
       const h = harness(workflow);
       h.run("stage");
       h.run("wait");
       writeFileSync(join(h.state, "served.log"), "");
+      writeFileSync(join(h.state, "calls.log"), "");
 
       expect(h.run("promote").code).toBe(0);
-      const deploys = wranglerCalls(h).filter((c) => c.includes("@100%") && !c.includes("@0%"));
-      expect(deploys.map((c) => /--cwd (\S+)/.exec(c)?.[1])).toEqual([
-        "services/api",
-        "services/www",
+      const changes = wranglerCalls(h).filter((c) => !c.includes("deployments status"));
+      expect(changes.map((c) => c.split(" ").slice(1, 5).join(" "))).toEqual([
+        "triggers deploy --cwd services/api",
+        "versions deploy --cwd services/api",
+        "triggers deploy --cwd services/www",
+        "versions deploy --cwd services/www",
       ]);
+      expect(
+        changes
+          .filter((c) => c.includes("triggers deploy"))
+          .every((c) => c.includes(" --show-diff")),
+      ).toBe(true);
+      expect(changes.every((c) => c.includes(` ${envArg} `) || c.endsWith(` ${envArg}`))).toBe(
+        true,
+      );
       expect(h.deployment("api")).toEqual([{ version_id: "api-new", percentage: 100 }]);
       expect(h.deployment("www")).toEqual([{ version_id: "www-new", percentage: 100 }]);
       expect(h.read("served.log")).toBe("www www-new \napi api-new \n");
@@ -393,21 +427,123 @@ for (const [workflow, envArg] of [
       expect(h.deployment("api")).toEqual([{ version_id: "api-new", percentage: 100 }]);
     });
 
-    test("restore after a failed promote prints the restore commands, www first", () => {
+    test("promote stops before a Worker's version when its triggers fail", () => {
       const h = harness(workflow);
+      h.run("stage");
+      writeFileSync(join(h.state, "fail-triggers-www"), "");
 
-      h.run("restore", { PROMOTE: "failure", WWW_LIVE: "www-old", API_LIVE: "api-old" });
+      expect(h.run("promote").code).not.toBe(0);
+      expect(h.deployment("api")).toEqual([{ version_id: "api-new", percentage: 100 }]);
+      expect(h.deployment("www")).toEqual([
+        { version_id: "www-new", percentage: 0 },
+        { version_id: "www-old", percentage: 100 },
+      ]);
+    });
 
+    test("promote fails when a Worker is not its new version alone at 100% afterwards", () => {
+      const h = harness(workflow);
+      h.run("stage");
+      writeFileSync(join(h.state, "garbled-status-api"), "");
+      writeFileSync(join(h.state, "calls.log"), "");
+
+      const { code, out } = h.run("promote");
+
+      expect(code).not.toBe(0);
+      expect(out).toContain("could not read api's deployment after its promote");
+      expect(
+        wranglerCalls(h).some((c) => c.includes("--cwd services/www") && c.includes("@100%")),
+      ).toBe(false);
+    });
+
+    test("restore after a failed promote takes out what was not promoted and keeps what was", () => {
+      const h = harness(workflow);
+      h.run("stage");
+      writeFileSync(join(h.state, "fail-promote-www"), "");
+      expect(h.run("promote").code).not.toBe(0);
+      rmSync(join(h.state, "fail-promote-www"));
+
+      const restore = h.run("restore", {
+        PROMOTE: "failure",
+        WWW_LIVE: "www-old",
+        API_LIVE: "api-old",
+      });
+
+      expect(restore.code).toBe(0);
+      expect(h.deployment("api")).toEqual([{ version_id: "api-new", percentage: 100 }]);
+      expect(h.deployment("www")).toEqual([{ version_id: "www-old", percentage: 100 }]);
       const summary = h.summary();
       expect(summary).toContain("## promote failed");
-      const www = summary.indexOf(
-        `${envArg.replace("--env", "-f environment")} -f worker=www -f version_id=www-old `,
-      );
-      const api = summary.indexOf(
+      expect(summary).toContain("- www: the version this run staged was taken out again");
+      expect(summary).toContain("- api: api-new is live");
+      expect(summary).toContain(
         `${envArg.replace("--env", "-f environment")} -f worker=api -f version_id=api-old `,
       );
-      expect(www).toBeGreaterThan(-1);
-      expect(api).toBeGreaterThan(www);
+      expect(summary).not.toContain("worker=www");
+    });
+
+    test("restore after a cancelled promote takes out both when neither landed", () => {
+      const h = harness(workflow);
+      h.run("stage");
+
+      expect(
+        h.run("restore", { PROMOTE: "cancelled", WWW_LIVE: "www-old", API_LIVE: "api-old" }).code,
+      ).toBe(0);
+      expect(h.deployment("www")).toEqual([{ version_id: "www-old", percentage: 100 }]);
+      expect(h.deployment("api")).toEqual([{ version_id: "api-old", percentage: 100 }]);
+      expect(h.summary()).toContain("## promote cancelled");
+    });
+
+    test("restore cuts a hung wrangler call and tries it once more", () => {
+      const h = harness(workflow);
+      h.run("stage");
+      writeFileSync(join(h.state, "hang-status-www"), "1");
+      writeFileSync(join(h.state, "hang-deploy-api"), "1");
+      writeFileSync(join(h.state, "calls.log"), "");
+
+      const started = Date.now();
+      const restore = h.run("restore", {
+        PROMOTE: "",
+        WWW_LIVE: "www-old",
+        API_LIVE: "api-old",
+        CALL_TIMEOUT: "1",
+      });
+
+      expect(restore.code).toBe(0);
+      expect(Date.now() - started).toBeLessThan(10_000);
+      expect(restore.out).toContain("::warning::wrangler deployments status timed out after 1 s");
+      expect(restore.out).toContain("::warning::wrangler versions deploy timed out after 1 s");
+      expect(h.deployment("www")).toEqual([{ version_id: "www-old", percentage: 100 }]);
+      expect(h.deployment("api")).toEqual([{ version_id: "api-old", percentage: 100 }]);
+      expect(sleeps(h)).toBe(2);
+    });
+
+    test("restore fails, restoring nothing, when a Worker's reads fail twice", () => {
+      for (const file of ["hang-status-www", "garbled-status-www"]) {
+        const h = harness(workflow);
+        h.run("stage");
+        writeFileSync(join(h.state, file), "2");
+
+        const restore = h.run("restore", {
+          PROMOTE: "",
+          WWW_LIVE: "www-old",
+          API_LIVE: "api-old",
+          CALL_TIMEOUT: "1",
+        });
+
+        expect(restore.code).not.toBe(0);
+        expect(restore.out).toContain("::error::could not take the staged versions out of: www");
+        expect(
+          wranglerCalls(h).filter(
+            (c) => c.includes("--cwd services/www") && c.includes("deployments status"),
+          ),
+        ).toHaveLength(3);
+        expect(h.deployment("www")).toEqual([
+          { version_id: "www-new", percentage: 0 },
+          { version_id: "www-old", percentage: 100 },
+        ]);
+        // api is still taken out.
+        expect(h.deployment("api")).toEqual([{ version_id: "api-old", percentage: 100 }]);
+      }
     });
 
     test("restore after a failed check takes the staged versions out, www first", () => {

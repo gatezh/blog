@@ -1,0 +1,580 @@
+name: Deploy Workers
+
+# Builds www, uploads both Workers and takes them live, for one environment.
+# Called by deploy-staging.yml (staging) and release.yml (production), after
+# their CI and, for a release, the tag. A local call runs this file from the
+# caller's own commit, and its jobs show in the caller's run as
+# `deploy / <job>`. docs/deployment.md, "How a deploy goes live".
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "staging | production: the GitHub environment and the wrangler env"
+        type: string
+        required: true
+      commit:
+        description: "Full SHA that every job checks out, builds and names on each version"
+        type: string
+        required: true
+      version:
+        description: "Release version without the v (production); empty for staging"
+        type: string
+        required: false
+        default: ""
+      url:
+        description: "The site, without a trailing slash; the api answers under /api through www's binding"
+        type: string
+        required: true
+      audit:
+        description: "Run bun audit before building: CI's audit may be a reused pull request run's, weeks old"
+        type: boolean
+        required: false
+        default: true
+    # Environment secrets too are passed by name: the calling job cannot name an
+    # environment, so each resolves inside the jobs below, which do. `required`
+    # only checks that the caller passes the name, not that it holds a value
+    # (HUGO_PARAMS_POSTHOGAPIHOST is production's, CLOUDFLARE_ZERO_CLIENT_SECRET
+    # staging's); a name the caller left out would arrive as an empty string
+    # with no error.
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      RESEND_API_KEY:
+        required: true
+      TURNSTILE_SECRET_KEY:
+        required: true
+      TO_EMAIL:
+        required: true
+      FROM_EMAIL:
+        required: true
+      HUGO_PARAMS_POSTHOGAPIHOST:
+        required: true
+      CLOUDFLARE_ZERO_CLIENT_SECRET:
+        required: true
+
+permissions:
+  contents: read
+
+# No workflow-level group here: the caller's (deploy-staging-<ref>,
+# deploy-production) holds the whole run, these jobs included. Inside a called
+# workflow github.workflow is the caller's name, so a group here could equal the
+# caller's and cancel it, or wait on its own caller forever. The one job-level
+# group, go-live's, is named so it never can.
+
+# Not inherited from the caller. An explicit `bash` runs `bash -eo pipefail`;
+# the implicit default is `bash -e` alone, which lets a failed curl hide behind
+# a later pipe stage.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Builds www in a job that never references the Cloudflare token, so the
+  # build's npm code (Tailwind, Hugo's Node tooling) and anything it leaves in
+  # node_modules never share a runner with it. A step-scoped token is only
+  # hygiene, not isolation (docs/deployment.md, "Cloudflare API token").
+  build:
+    # Stated outright: a job is skipped when one further up was skipped (the
+    # caller's ci, on a redeploy or a tested tree) unless its `if` uses a status
+    # function. The caller's job decides whether the deploy runs at all.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # For the build variables and the PostHog proxy secret only.
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    outputs:
+      # Names this build of www; go-live waits for it. A redeploy of the live
+      # tag builds the same commit, so the commit cannot tell the staged
+      # version from the live one; this can. Set here, where the build stamps
+      # it, so a re-run of upload or go-live alone still names it.
+      build_id: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+          # enableGitInfo reads git history for each page's <lastmod>. On a
+          # shallow clone every lastmod collapses to the shallow HEAD's commit
+          # date, so the whole site claims to have been modified today.
+          fetch-depth: 0
+      - uses: $/.github/actions/setup
+
+      # CI's audit command. A deploy that reused a passing run (a tested tree,
+      # or a staging run of the commit) skipped CI's audit, and advisories
+      # appear without the tree changing. A release redeploy passes false.
+      - name: Audit dependencies
+        if: inputs.audit
+        run: bun audit --audit-level=high
+
+      - name: Build Hugo site
+        env:
+          DEPLOY_ENV: ${{ inputs.environment }}
+          # staging adds X-Robots-Tag: noindex to the generated _headers, which
+          # is what keeps staging out of search results
+          # (services/www/layouts/home._outputformat_headers_.txt). production
+          # is Hugo's own default.
+          HUGO_ENVIRONMENT: ${{ inputs.environment }}
+          HUGO_BASEURL: ${{ vars.HUGO_BASEURL }}
+          HUGO_PARAMS_TURNSTILESITEKEY: ${{ vars.HUGO_PARAMS_TURNSTILESITEKEY }}
+          # Production only, so a key set on staging by mistake still never
+          # reaches a build. Optional: unset means the site ships without PostHog.
+          HUGO_PARAMS_POSTHOGKEY: ${{ inputs.environment == 'production' && vars.HUGO_PARAMS_POSTHOGKEY || '' }}
+          # The reverse proxy. A secret, so its hostname stays out of the logs.
+          HUGO_PARAMS_POSTHOGAPIHOST: ${{ inputs.environment == 'production' && secrets.HUGO_PARAMS_POSTHOGAPIHOST || '' }}
+          # The commit shipped, not github.sha: on a release redeploy those
+          # differ, and go-live's checks must confirm the tag is what is live.
+          HUGO_PARAMS_BUILDCOMMIT: ${{ inputs.commit }}
+          HUGO_PARAMS_BUILDID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          # hugo.yaml's baseURL is localhost on purpose; a deploy without the
+          # override would ship every canonical, sitemap and JSON-LD URL wrong.
+          : "${HUGO_BASEURL:?Set HUGO_BASEURL on the ${DEPLOY_ENV} environment}"
+          # Unset, not empty, so hugo.yaml's defaults apply.
+          [ -n "${HUGO_PARAMS_POSTHOGKEY}" ] || unset HUGO_PARAMS_POSTHOGKEY
+          [ -n "${HUGO_PARAMS_POSTHOGAPIHOST}" ] || unset HUGO_PARAMS_POSTHOGAPIHOST
+          bun run --cwd services/www build
+
+      - name: Hand the site to upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: www-public
+          path: services/www/public
+          if-no-files-found: error
+          # "Re-run all jobs" builds and uploads it again.
+          overwrite: true
+          # Long enough to re-run a failed upload; go-live never needs it.
+          retention-days: 3
+          # Off by default: a future static/.well-known/ would ship without it.
+          include-hidden-files: true
+
+  # Production and staging change in two phases. `upload` uploads the built
+  # site and the api each as a new Worker version that serves no traffic; only
+  # when both uploads succeed does `go-live` take them live. A failed upload
+  # leaves the environment exactly as it was.
+  # https://developers.cloudflare.com/workers/configuration/versions-and-deployments/
+  #
+  # Wrangler runs directly, not through cloudflare/wrangler-action: the action
+  # only adds `--var` to commands that start with `deploy`, and the version id
+  # comes from Wrangler's own machine-readable output (WRANGLER_OUTPUT_FILE_PATH).
+  upload:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
+    outputs:
+      api_version: ${{ steps.api.outputs.version_id }}
+      api_worker: ${{ steps.api.outputs.worker_name }}
+      www_version: ${{ steps.www.outputs.version_id }}
+      www_worker: ${{ steps.www.outputs.worker_name }}
+    # The Cloudflare token is on the two upload steps only, not the job:
+    # setup (bun ci) runs third-party npm code, which has no reason to see it.
+    env:
+      WRANGLER_ENV: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+      COMMIT_SHA: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+
+      # Exactly what `build` produced; never rebuilt here.
+      - name: Fetch the built site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: www-public
+          path: services/www/public
+
+      # The secrets go up in the same Worker version as the code (`versions
+      # upload --secrets-file`), not as a separate `wrangler secret bulk`
+      # deployment of the old code first. Every credential is a secret, so its
+      # value is masked in this public repo's logs. Unset ones are left out
+      # rather than shipped as an empty string that reads as "configured". The
+      # file lives in RUNNER_TEMP and is deleted after the upload.
+      - name: Write the secrets file
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          TO_EMAIL: ${{ secrets.TO_EMAIL }}
+          FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
+        run: |
+          umask 077
+          jq -n 'env | {RESEND_API_KEY, TURNSTILE_SECRET_KEY, TO_EMAIL, FROM_EMAIL}
+            | with_entries(select(.value != null and .value != ""))' > "${RUNNER_TEMP}/secrets.json"
+
+      # The version id and the Worker name come from the last version-upload
+      # entry of wrangler's output file, checked before they reach
+      # $GITHUB_OUTPUT and go-live's override header. A release's tag on the
+      # version maps it to its release in the dashboard (docs/deployment.md,
+      # "Rolling back"); the commit is the message.
+      - name: Upload api as a new version
+        id: api
+        working-directory: services/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-api.json
+        run: |
+          # Written by the step above, so it must be exactly one JSON object:
+          # a missing or broken file would otherwise upload a version without
+          # its secrets. -s: a stream of several objects passes a plain check.
+          jq -se 'length == 1 and (.[0] | type == "object")' "${RUNNER_TEMP}/secrets.json" > /dev/null \
+            || { echo "::error::the secrets file is missing or not one JSON object"; exit 1; }
+          tag=()
+          [ -z "${VERSION}" ] || tag=(--tag "v${VERSION}")
+          bunx wrangler versions upload "--env=${WRANGLER_ENV}" \
+            --secrets-file "${RUNNER_TEMP}/secrets.json" \
+            "${tag[@]}" --message "${COMMIT_SHA}"
+          entry=$(jq -sc 'map(select(.type == "version-upload")) | last // {}' "${WRANGLER_OUTPUT_FILE_PATH}")
+          id=$(jq -r '.version_id // empty' <<< "${entry}")
+          name=$(jq -r '.worker_name // empty' <<< "${entry}")
+          [[ "${id}" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::wrangler reported no valid version id: '${id}'"; exit 1; }
+          [[ "${name}" =~ ^[a-z0-9_-]+$ ]] || { echo "::error::wrangler reported no valid Worker name: '${name}'"; exit 1; }
+          echo "version_id=${id}" >> "$GITHUB_OUTPUT"
+          echo "worker_name=${name}" >> "$GITHUB_OUTPUT"
+
+      - name: Delete the secrets file
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/secrets.json"
+
+      - name: Upload www as a new version
+        id: www
+        working-directory: services/www
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-www.json
+        run: |
+          tag=()
+          [ -z "${VERSION}" ] || tag=(--tag "v${VERSION}")
+          bunx wrangler versions upload "--env=${WRANGLER_ENV}" "${tag[@]}" --message "${COMMIT_SHA}"
+          entry=$(jq -sc 'map(select(.type == "version-upload")) | last // {}' "${WRANGLER_OUTPUT_FILE_PATH}")
+          id=$(jq -r '.version_id // empty' <<< "${entry}")
+          name=$(jq -r '.worker_name // empty' <<< "${entry}")
+          [[ "${id}" =~ ^[0-9a-f-]{36}$ ]] || { echo "::error::wrangler reported no valid version id: '${id}'"; exit 1; }
+          [[ "${name}" =~ ^[a-z0-9_-]+$ ]] || { echo "::error::wrangler reported no valid Worker name: '${name}'"; exit 1; }
+          echo "version_id=${id}" >> "$GITHUB_OUTPUT"
+          echo "worker_name=${name}" >> "$GITHUB_OUTPUT"
+
+  # Stages both new versions at 0% beside the live ones, checks them through a
+  # version override on the real hostnames, then promotes them (api first),
+  # each promote applying its Worker's triggers (routes, custom domains) first.
+  # The only job that changes what the environment serves, and visitors see no
+  # change before the promote. The shared steps are the go-live action
+  # (.github/actions/go-live/go-live.sh).
+  # https://developers.cloudflare.com/workers/versions-and-deployments/version-overrides/
+  go-live:
+    needs: [build, upload]
+    # Stated outright: a skipped ci in the caller would otherwise skip this job too.
+    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.url }}
+    # rollback.yml shares this group, so a rollback waits for at most one
+    # go-live, never for CI. `queue: max` keeps a waiting go-live or rollback
+    # from being replaced. github.ref is the caller's.
+    concurrency:
+      group: ${{ inputs.environment == 'staging' && format('go-live-staging-{0}', github.ref) || 'go-live-production' }}
+      cancel-in-progress: false
+      queue: max
+    # What the go-live action reads (go-live.sh lists it).
+    env:
+      WRANGLER_ENV: ${{ inputs.environment }}
+      # The names wrangler deployed to, so the override's keys cannot drift
+      # from wrangler.jsonc.
+      API_WORKER: ${{ needs.upload.outputs.api_worker }}
+      WWW_WORKER: ${{ needs.upload.outputs.www_worker }}
+      API_VERSION_ID: ${{ needs.upload.outputs.api_version }}
+      WWW_VERSION_ID: ${{ needs.upload.outputs.www_version }}
+      WWW_URL: ${{ inputs.url }}
+      EXPECT_BUILD: ${{ needs.build.outputs.build_id }}
+      DEPLOY_LABEL: ${{ inputs.environment }}
+      DEPLOY_MESSAGE: ${{ inputs.version != '' && format('Release v{0}', inputs.version) || inputs.commit }}
+      # Optional, staging only: needed once staging-www sits behind Cloudflare Access.
+      CLOUDFLARE_ZERO_CLIENT_ID: ${{ inputs.environment == 'staging' && vars.CLOUDFLARE_ZERO_CLIENT_ID || '' }}
+      CLOUDFLARE_ZERO_CLIENT_SECRET: ${{ inputs.environment == 'staging' && secrets.CLOUDFLARE_ZERO_CLIENT_SECRET || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+
+      # Reads what is live here, not in upload: re-running go-live on an older
+      # run (a rollback) must stage beside today's versions. The action comes
+      # from this workflow's commit, not the commit checked out above.
+      - name: Stage both versions at 0% of traffic
+        id: stage
+        uses: $/.github/actions/go-live
+        with:
+          command: stage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+      # A missed override reaches the live versions without an error, so
+      # nothing is checked until both staged versions answer. That is no
+      # guarantee for later requests: the override spreads unevenly.
+      - name: Wait until the override reaches both staged versions
+        id: reach
+        uses: $/.github/actions/go-live
+        with:
+          command: wait
+
+      # Every request carries the headers that reached the staged versions.
+      - name: Verify the staged versions (staging)
+        if: inputs.environment == 'staging'
+        env:
+          HEADERS: ${{ steps.reach.outputs.headers }}
+        run: |
+          # A failed fetch fails the step (`-eo pipefail`), so no assertion
+          # below can pass on an empty response. Assertions read with `<<<`,
+          # not a pipe: under pipefail, `printf | grep -q` can fail on SIGPIPE
+          # when grep matches early. Both helpers retry a dropped connection
+          # or a 5xx a few times, so one network blip after a good deploy
+          # does not fail the run; status() never retries a 4xx it reports.
+          fetch() {
+            curl -sf --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -H @"${HEADERS}" "$@" || { echo "::error::fetch failed: $*"; return 1; }
+          }
+          status() {
+            curl -s -o /dev/null --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '%{http_code}' -H @"${HEADERS}" "$1" || true
+          }
+
+          fail=0
+
+          headers=$(fetch -I "${WWW_URL}/" | tr -d '\r')
+
+          # Staging must never be indexed: its pages are self-canonical copies
+          # of production. The staging build adds it to the generated _headers.
+          grep -qi '^x-robots-tag: noindex' <<< "${headers}" \
+            || { echo "::error::${WWW_URL}/ is missing X-Robots-Tag: noindex"; fail=1; }
+
+          grep -qi '^x-content-type-options: nosniff' <<< "${headers}" \
+            || { echo "::error::${WWW_URL}/ is missing X-Content-Type-Options: nosniff"; fail=1; }
+
+          # The CSP comes from the generated _headers. A Transform Rule matching
+          # this host would silently replace it — that is what this checks.
+          csp=$(grep -i '^content-security-policy:' <<< "${headers}" || true)
+          if ! grep -q "frame-ancestors 'none'" <<< "${csp}"; then
+            echo "::error::${WWW_URL}/ is not serving the site's CSP (services/www/layouts/home._outputformat_headers_.txt)"
+            fail=1
+          fi
+
+          code=$(status "${WWW_URL}/no-such-page-${GITHUB_RUN_ID}/")
+          [ "${code}" = "404" ] || { echo "::error::an unknown path returned ${code}, expected 404"; fail=1; }
+
+          # The form's path must reach the api through www's binding (the
+          # override header carries the api's entry along): its own validation
+          # answers an empty body. A 405 or the site's 404 page means
+          # run_worker_first or the binding is wrong. Retried like the wait: the
+          # override does not spread evenly, so a request right after the wait
+          # can still land on the live site, whose 405 is the same answer.
+          form_ok=0
+          for attempt in $(seq 1 12); do
+            form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
+              -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
+            if [ "${form##*$'\n'}" = "400" ] && grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
+              form_ok=1
+              break
+            fi
+            [ "${attempt}" = 12 ] || sleep 5
+          done
+          if [ "${form_ok}" = 0 ]; then
+            echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'} on the last of ${attempt} attempts, expected the api's 400 Missing required fields"
+            fail=1
+          fi
+
+          # Agent-facing text must be noindex. On staging the site-wide rule
+          # also covers it; the production step checks its own rules.
+          for path in /llms.txt /about/index.md; do
+            agent_headers=$(fetch -I "${WWW_URL}${path}" | tr -d '\r')
+            grep -qi '^x-robots-tag: noindex' <<< "${agent_headers}" \
+              || { echo "::error::${WWW_URL}${path} is missing X-Robots-Tag: noindex"; fail=1; }
+          done
+
+          # The api's health, through www's binding, is checked by the wait
+          # above (its Worker-Version must name the staged version).
+
+          [ "${fail}" = "0" ] || exit 1
+          echo "The staged versions passed every check."
+
+      # Every request carries the headers that reached the staged versions,
+      # the bot User-Agent checks included. While the checks run, anyone who
+      # sends the override reaches the staged versions: their ids are in this
+      # public run's log. They are what is about to be promoted
+      # (docs/deployment.md). Any environment but staging gets these checks.
+      - name: Verify the staged versions (production)
+        if: inputs.environment != 'staging'
+        env:
+          HEADERS: ${{ steps.reach.outputs.headers }}
+        run: |
+          # A failed fetch fails the step (`-eo pipefail`), so no assertion
+          # below can pass on an empty response. Assertions read with `<<<`,
+          # not a pipe: under pipefail, `printf | grep -q` can fail on SIGPIPE
+          # when grep matches early. Both helpers retry a dropped connection
+          # or a 5xx a few times, so one network blip after a good deploy
+          # does not fail the run; status() never retries a 4xx it reports.
+          fetch() {
+            curl -sf --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -H @"${HEADERS}" "$@" || { echo "::error::fetch failed: $*"; return 1; }
+          }
+          status() {
+            curl -s -o /dev/null --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '%{http_code}' -H @"${HEADERS}" "$1" || true
+          }
+
+          fail=0
+
+          headers=$(fetch -I "${WWW_URL}/" | tr -d '\r')
+
+          # Production must be indexable — the inverse of staging.
+          if grep -qi '^x-robots-tag:' <<< "${headers}"; then
+            echo "::error::${WWW_URL}/ sends X-Robots-Tag — production would drop out of search"
+            fail=1
+          fi
+
+          grep -qi '^x-content-type-options: nosniff' <<< "${headers}" \
+            || { echo "::error::${WWW_URL}/ is missing X-Content-Type-Options: nosniff"; fail=1; }
+
+          # The CSP comes from the generated _headers. A Transform Rule on the
+          # zone that sets the same header would replace it wholesale — see
+          # docs/CSP.md.
+          csp=$(grep -i '^content-security-policy:' <<< "${headers}" || true)
+          if ! grep -q "frame-ancestors 'none'" <<< "${csp}"; then
+            echo "::error::${WWW_URL}/ is not serving the site's CSP — a zone Transform Rule may be overriding it (docs/CSP.md)"
+            fail=1
+          fi
+
+          # The form's path must reach the api through www's binding (the
+          # override header carries the api's entry along): its own validation
+          # answers an empty body. A 405 or the site's 404 page means
+          # run_worker_first or the binding is wrong. Retried like the wait: the
+          # override does not spread evenly, so a request right after the wait
+          # can still land on the live site, whose 405 is the same answer.
+          form_ok=0
+          for attempt in $(seq 1 12); do
+            form=$(curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '\n%{http_code}' -H @"${HEADERS}" \
+              -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
+            if [ "${form##*$'\n'}" = "400" ] && grep -q '"Missing required fields"' <<< "${form%$'\n'*}"; then
+              form_ok=1
+              break
+            fi
+            [ "${attempt}" = 12 ] || sleep 5
+          done
+          if [ "${form_ok}" = 0 ]; then
+            echo "::error::POST ${WWW_URL}/api/contact answered ${form##*$'\n'} on the last of ${attempt} attempts, expected the api's 400 Missing required fields"
+            fail=1
+          fi
+
+          # The api's health, through www's binding, is checked by the wait
+          # above (its Worker-Version must name the staged version).
+
+          # Unknown paths must return a real 404 (not_found_handling: 404-page),
+          # never a 200 that Google files as a soft 404. /404 itself answers
+          # 200; that page carries robots noindex (tests/seo.spec.ts).
+          code=$(status "${WWW_URL}/no-such-page-${GITHUB_RUN_ID}/")
+          [ "${code}" = "404" ] || { echo "::error::an unknown path returned ${code}, expected 404"; fail=1; }
+
+          # Taxonomy listings must stay out of the index.
+          for path in /tags/ /categories/; do
+            body=$(fetch "${WWW_URL}${path}")
+            grep -qE 'name="?robots"?[^>]*noindex' <<< "${body}" \
+              || { echo "::error::${path} is missing its noindex robots meta"; fail=1; }
+          done
+
+          # A sitemap that advertises a taxonomy URL contradicts the above.
+          sitemap=$(fetch "${WWW_URL}/sitemap.xml")
+          if grep -qE '<loc>[^<]*/(tags|categories)/' <<< "${sitemap}"; then
+            echo "::error::sitemap.xml advertises taxonomy URLs"
+            fail=1
+          fi
+
+          # Agent-facing text stays crawlable but must never be indexed —
+          # otherwise every page ships a full-text duplicate at a second URL.
+          # Set by their own rules in the generated _headers.
+          for path in /llms.txt /llms-full.txt /index.md /about/index.md; do
+            agent_headers=$(fetch -I "${WWW_URL}${path}")
+            grep -qi 'x-robots-tag: *noindex' <<< "${agent_headers}" \
+              || { echo "::error::${path} is missing X-Robots-Tag: noindex"; fail=1; }
+          done
+
+          # AI crawlers must get the site — it publishes llms.txt and Markdown
+          # mirrors for them. A 403 here is the zone's "Block AI bots" rule
+          # (docs/seo.md, "AI crawlers: allowed").
+          for bot in ClaudeBot/1.0 GPTBot/1.2 PerplexityBot/1.0 Google-Extended; do
+            code=$(curl -s -o /dev/null --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -w '%{http_code}' -H @"${HEADERS}" -A "Mozilla/5.0 (compatible; ${bot})" "${WWW_URL}/" || true)
+            [ "${code}" = "200" ] || { echo "::error::${WWW_URL}/ returned ${code} to ${bot} — the zone is blocking AI crawlers (docs/seo.md)"; fail=1; }
+          done
+
+          # robots.txt is Hugo's, granting every content signal. Cloudflare's
+          # managed robots.txt would prepend Disallow rules for AI bots.
+          robots=$(fetch "${WWW_URL}/robots.txt")
+          grep -q '^Content-Signal: search=yes, ai-input=yes, ai-train=yes$' <<< "${robots}" \
+            || { echo "::error::robots.txt does not grant every content signal (docs/seo.md)"; fail=1; }
+          if grep -qi '^Disallow:' <<< "${robots}"; then
+            echo "::error::robots.txt disallows something — is Cloudflare's managed robots.txt on? (docs/seo.md)"
+            fail=1
+          fi
+
+          # Zone settings that no deploy can enforce. Report, never fail.
+          code=$(status http://gatezh.com/)
+          [ "${code}" = "301" ] || echo "::warning::http://gatezh.com/ returned ${code}, expected 301 — turn on Always Use HTTPS"
+          grep -qi '^strict-transport-security:' <<< "${headers}" \
+            || echo "::warning::no Strict-Transport-Security header — enable HSTS under SSL/TLS -> Edge Certificates"
+
+          [ "${fail}" = "0" ] || exit 1
+          echo "The staged versions passed every check."
+
+      # Each Worker's triggers, then its version at 100%, api first: the
+      # triggers change the live hostnames at once and nothing undoes them, so
+      # only after the checks.
+      - name: Promote both versions to all traffic
+        id: promote
+        uses: $/.github/actions/go-live
+        with:
+          command: promote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Summarize the deploy
+        env:
+          VERSION: ${{ inputs.version }}
+          COMMIT_SHA: ${{ inputs.commit }}
+        run: |
+          {
+            if [ -n "${VERSION}" ]; then
+              echo "## Release v${VERSION}"
+            else
+              echo "## ${DEPLOY_LABEL^} deploy"
+            fi
+            echo ""
+            echo "Deployed \`${COMMIT_SHA}\` to ${WWW_URL}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # After a failure before or during the promote: takes out every version
+      # this run staged and did not promote, Worker by Worker, so the override
+      # no longer reaches them (their ids are in this public log). Runs on any
+      # failure, not on stage's output: a cancel after Cloudflare applied the
+      # split leaves no output, and stage records what was live before it
+      # calls `versions deploy`. go-live.sh changes only this run's exact pair.
+      # A cancelled run gives this step 285 s (5 minutes less the runner's
+      # reserve); its bounded wrangler calls take at most 64 s per Worker, 128 s
+      # for both. A step added to the cancel path takes its time from the rest.
+      - name: Take the staged versions out, or say what is live
+        if: failure() || cancelled()
+        uses: $/.github/actions/go-live
+        with:
+          command: restore
+        env:
+          PROMOTE: ${{ steps.promote.outcome }}
+          WWW_LIVE: ${{ steps.stage.outputs.www-live }}
+          API_LIVE: ${{ steps.stage.outputs.api-live }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

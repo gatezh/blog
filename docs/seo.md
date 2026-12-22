@@ -56,7 +56,7 @@ them under "Alternate page with proper canonical tag".
   > window. `Include subdomains` extends that to `comments.gatezh.com`. Leave
   > **Preload** off — the browser preload list is effectively a one-way door.
 
-  `release.yml` warns on every run if the header is gone:
+  A release warns on every run if the header is gone (`deploy-workers.yml`'s production checks):
 
   ```console
   $ curl -sI https://gatezh.com/ | grep -i strict-transport

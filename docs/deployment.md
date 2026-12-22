@@ -11,7 +11,18 @@ How gatezh.com is configured and deployed.
 | `rollback.yml`       | manual dispatch            | either, back to an uploaded version (no build) |
 
 Same model as the other projects on this stack: merging to `master` deploys
-staging; production only ever runs a tagged release.
+staging; production only ever runs a tagged release. Both deploy workflows
+build, upload and go live through one reusable workflow, `deploy-workers.yml`
+(`workflow_call`): each keeps only its trigger, `preflight`, CI call,
+concurrency group and (the release) its `target` and tagging jobs, and calls it
+as a job named `deploy`. Its inputs are `environment` (`staging` or
+`production`, the GitHub environment and the wrangler env), `commit` (the SHA
+every job checks out and builds), `version` (the release, empty for staging),
+`url` (the site) and `audit` (below). Each secret goes in by name and is
+declared `required`, so a caller that forgets one fails actionlint; an
+unpassed secret would otherwise arrive empty with no error. Its jobs show in
+runs and in **Re-run failed jobs** as `deploy / build`, `deploy / upload` and
+`deploy / go-live`.
 
 Both deploy workflows run the whole of CI (`ci.yml`: `bun run check`,
 `bun run test` and `bun run test:e2e`) on the commit they ship before deploying it, so nothing reaches
@@ -42,6 +53,12 @@ says which release every version is.
   released, and a rollback mid-incident must not wait on a flaky test, a newer
   `ci.yml` the old tree cannot satisfy, or an advisory published since against
   its `bun.lock`.
+- A deploy of a new commit runs CI's `bun audit --audit-level=high` itself,
+  before `deploy / build` builds: a reused CI pass can be weeks old, and
+  advisories appear without the tree changing. A redeploy skips it (the
+  release passes `audit: false`), for the reason above. The release tags
+  before it deploys, so a `create` whose only failure is this audit leaves a
+  tag that shipped nothing: fix `bun.lock` and create a new release.
 - **Re-run all jobs** on a release ships the commit the run started on (GitHub
   keeps `GITHUB_SHA` on a re-run), not today's `master`, and reuses the
   `vX.Y.Z` tag the first attempt already put on it instead of bumping a second
@@ -102,19 +119,19 @@ phases with Cloudflare's
    marker
    ([stacked pull requests](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests)),
    so merging part of a stack runs CI in full.
-2. `build` builds www, in a job that never references the Cloudflare token,
-   and hands `services/www/public` to `upload` as an artifact. `upload`
-   uploads that site and the api with `wrangler versions upload`: new versions
-   that serve no traffic.
-3. `go-live` runs only when the upload succeeded. It reads which version each
-   Worker serves at 100% (`wrangler deployments status --json`), then deploys
-   each new version at **0%** beside it, api first
-   (`wrangler versions deploy <new>@0% <live>@100%`). A version upload does not
-   apply routes, custom domains or workers.dev, so it first runs
-   `wrangler triggers deploy` (still labelled experimental) for each Worker, as
-   `wrangler deploy` did. That uploads no assets (`versions upload` did), but it
-   fails unless www's `assets.directory` exists, so `go-live` creates an empty
-   `public/` first.
+2. `deploy / build` builds www, in a job that never references the Cloudflare
+   token, and hands `services/www/public` to `upload` as an artifact.
+   `deploy / upload` uploads that site and the api with
+   `wrangler versions upload`: new versions that serve no traffic. It takes
+   each version id and Worker name from wrangler's own output file, so the
+   override below names the Workers wrangler deployed to.
+3. `deploy / go-live` runs only when the upload succeeded. It reads which
+   version each Worker serves at 100% (`wrangler deployments status --json`),
+   then deploys each new version at **0%** beside it, api first
+   (`wrangler versions deploy <new>@0% <live>@100%`). That also syncs the
+   non-versioned settings (logpush, observability, tail consumers) from the
+   commit's config, which nothing below undoes. No routes or custom domains
+   change here: see step 4.
 4. It then checks the staged versions on the real hostnames. Every request
    carries a
    [`Cloudflare-Workers-Version-Overrides`](https://developers.cloudflare.com/workers/versions-and-deployments/version-overrides/)
@@ -127,25 +144,48 @@ phases with Cloudflare's
    spreads unevenly, so a later request can still land on the live version:
    the form check, whose live answer (405) looks like a failure, retries the
    same way. Only
-   when every check passes does it promote both to 100%, api first, and confirm
-   that plain requests reach them.
-5. A failed check promotes nothing: visitors stay on what they had, and a
-   last step takes the staged versions out again (each Worker's live version
-   redeployed alone at 100%), so the override stops reaching them. Only a
-   failed or cancelled promote can leave something to restore, and then that
-   step prints the exact `rollback.yml` dispatches that put back what
-   was live instead of running them (re-running `go-live` may be the better fix). A
-   part-way promote leaves at most the api newer than the site, which the
-   api-first order already requires to work, and re-running `go-live` finishes
-   it.
+   when every check passes does it promote, api first. Each Worker's promote
+   first runs `wrangler triggers deploy --show-diff` (still labelled
+   experimental): a version upload applies no routes, custom domains or
+   workers.dev, and `triggers deploy` replaces the Worker's whole set with the
+   commit's at once, with nothing to undo it, so it runs only here, after the
+   checks. `--show-diff` logs what it replaced, the record for putting it back
+   by hand. It uploads no assets but fails unless www's `assets.directory`
+   exists, so `go-live` creates an empty `public/` first. Then the version goes
+   to 100%, `deployments status` must show it alone there, and once both are
+   promoted the job confirms that plain requests reach them. Routes and custom
+   domains therefore change at the promote: the checks run on the hostnames
+   that already exist, so a new one is checked only after it is live.
+5. After any failure, a last step looks at each Worker (www first) and takes
+   out a version this run staged and did not promote: when the deployment is
+   still exactly this run's pair, it redeploys the live version alone at 100%,
+   so the override stops reaching the staged one. A Worker whose promote landed
+   stays live, and the summary prints the `rollback.yml` dispatch that puts
+   back what it served before (re-running `go-live` may be the better fix). A
+   deployment that changed since the stage (a later deploy, a rollback) is
+   left alone. It runs on the failure itself, not on the stage's output: a
+   cancel after Cloudflare applied the split leaves no output, and the stage
+   records what was live before it changes anything. A part-way promote leaves
+   at most the api newer than the site, which the api-first order already
+   requires to work, and re-running `go-live` finishes it.
 
-Both workflows run steps 3 to 5 through one composite action,
-`.github/actions/go-live`. Only the checks themselves stay in each workflow,
-because they differ (staging must be noindex, production indexable). The
-action's script, `go-live.sh`, is tested by `go-live.test.ts`
-(`bun run test:deploy`) against stubbed wrangler and curl. The stubbed
-Cloudflare applies an override only for the Worker names that
-`wrangler.jsonc` deploys, so a wrong name in a workflow fails the test.
+   The clean-up is bounded: a cancelled run gives it 285 s (GitHub's 5-minute
+   cancellation window less the runner's reserve), and wrangler sets no
+   request timeout of its own. Each wrangler call on that path is cut at 15 s
+   and tried once more 2 s later: at most 64 s per Worker, 128 s for both.
+
+   What a failed run does not restore: the triggers of a Worker whose promote
+   ran, and the non-versioned settings the 0% stage synced (step 3). There is
+   no D1 database, so no migration to undo.
+
+`deploy-workers.yml` runs steps 3 to 5 through one composite action,
+`.github/actions/go-live`. Only the checks themselves are written out, one
+step per environment, because they differ (staging must be noindex,
+production indexable). The action's script, `go-live.sh`, is tested by
+`go-live.test.ts` (`bun run test:deploy`) against stubbed wrangler and curl.
+The stubbed Cloudflare applies an override only for the Worker names that
+`wrangler.jsonc` deploys, and the test reads the environment and URL each
+caller passes.
 
 `go-live` reads what is live itself, so re-running it on any run (including an
 older one, to roll back) stages beside what is live now.
@@ -185,11 +225,13 @@ Two consequences:
 
 ### Rolling back
 
-A failed check promotes nothing, so it needs no rollback. A failed promote
-prints the `rollback.yml` commands that restore it in the run summary (see
-above). To go back from a version that passed its checks:
+A failed check promotes nothing, so it needs no rollback. After a failed
+promote, the run summary prints the `rollback.yml` command for each Worker
+whose promote landed (see above). To go back from a version that passed its
+checks:
 
-- **Staging, by re-run:** re-run `go-live` on the newest successful run that
+- **Staging, by re-run:** re-run `deploy / go-live` (`go-live` in runs from
+  before `deploy-workers.yml`) on the newest successful run that
   is older than the run of the commit staging serves now. It stages that run's
   versions at 0% beside today's, checks them and promotes them; no Cloudflare
   token is needed. Read the live commit from the site itself: runs are listed
@@ -423,13 +465,13 @@ the bare `www`/`api` a dedicated account can use.
 
 CI cannot create a Worker (see "Upload, then promote"). Before each step, create
 the new Worker in the dashboard under its exact name (**Workers & Pages →
-Create**, any starter). The release then uploads into it, and `go-live`'s
+Create**, any starter). The release then uploads into it, and the promote's
 `triggers deploy` attaches the custom domain from `wrangler.jsonc`.
 
 - **Each Worker — about a minute of downtime.** Change `env.production`'s
-  `name` to `gatezh-api-production` (or `gatezh-www-production`), and the
-  `API_WORKER` / `WWW_WORKER` names in `release.yml` with it, and www's
-  `services` binding for the api. A custom domain belongs to one Worker at a
+  `name` to `gatezh-api-production` (or `gatezh-www-production`), and www's
+  `services` binding for the api with it (the deploy takes the override's
+  Worker names from wrangler's upload output). A custom domain belongs to one Worker at a
   time, so for www detach `gatezh.com` from the old Worker immediately before
   the release, then delete the old Worker. Skip it if the names do not bother
   you.
@@ -439,7 +481,8 @@ Create**, any starter). The release then uploads into it, and `go-live`'s
 
 ## Zone settings
 
-Two settings no deploy can enforce. `release.yml` reports both on every run.
+Two settings no deploy can enforce. A release reports both on every run
+(`deploy-workers.yml`'s production checks).
 
 - **Always Use HTTPS** (SSL/TLS → Edge Certificates): on.
 - **HSTS** (same page): on, 12 months, `includeSubDomains`, no preload.
