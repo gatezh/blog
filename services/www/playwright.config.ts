@@ -146,8 +146,8 @@ export default defineConfig({
          and no Turnstile secret, so nothing it answers can send an email. */
       command:
         `rm -rf ${REGISTRY} && bunx wrangler dev -c ../api/wrangler.jsonc --local --ip 127.0.0.1 ` +
-        `--port ${API_PORT} --var ALLOWED_ORIGIN:http://127.0.0.1:${ASSETS_PORT}`,
-      url: `http://127.0.0.1:${API_PORT}/`,
+        `--port ${API_PORT}`,
+      url: `http://127.0.0.1:${API_PORT}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 60000,
       env: { WRANGLER_REGISTRY_PATH: REGISTRY },

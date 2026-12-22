@@ -84,9 +84,10 @@ while [ $# -gt 0 ]; do
     *) url="$1"; shift ;;
   esac
 done
+# The api has no host: www's binding forwards /api/health to it.
 case "$url" in
+  "$WWW_URL/api/health") w=api; name="$STUB_API_NAME" ;;
   "$WWW_URL"*) w=www; name="$STUB_WWW_NAME" ;;
-  "$API_URL"*) w=api; name="$STUB_API_NAME" ;;
   *) echo "unexpected url: $url" >&2; exit 6 ;;
 esac
 override=""
@@ -172,7 +173,6 @@ function harness(workflow: string, overrides: Record<string, string> = {}): Harn
     ...yamlEnv,
     API_VERSION_ID: "api-new",
     WWW_VERSION_ID: "www-new",
-    API_URL: "https://api.example.test",
     EXPECT_BUILD: NEW_BUILD,
     // Both versions come from one commit (a redeploy of the live one): only
     // the build id tells them apart.
@@ -352,14 +352,6 @@ for (const [workflow, envArg] of [
       h.run("stage");
 
       expect(h.run("wait").code).not.toBe(0);
-    });
-
-    test("wait checks only www when there is no API_URL", () => {
-      const h = harness(workflow, { API_URL: "" });
-      h.run("stage");
-
-      expect(h.run("wait").code).toBe(0);
-      expect(h.read("served.log")).toBe("www www-new override\n");
     });
 
     test("wait sends the Access service token when one is set", () => {

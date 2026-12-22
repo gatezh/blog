@@ -8,9 +8,7 @@ S="$(cd "$(dirname "$0")" && pwd)/check.sh"
 # A configuration that passes. Made-up values, no real keys.
 good=(
   ENVIRONMENT=test
-  ALLOWED_ORIGIN=https://www.example.test
   HUGO_BASEURL=https://www.example.test/
-  HUGO_PARAMS_APIURL=https://api.example.test
   HUGO_PARAMS_TURNSTILESITEKEY=0x4AAAAAAAExampleSiteKey
   HAS_RESEND_API_KEY=true
   HAS_TO_EMAIL=true
@@ -43,21 +41,9 @@ t "all good" pass ""
 t "contact form off (warns)" pass "Contact form not fully configured" \
   HAS_RESEND_API_KEY=false HAS_TO_EMAIL=false HAS_FROM_EMAIL=false
 t "bot gate off" pass "" HUGO_PARAMS_TURNSTILESITEKEY= HAS_TURNSTILE_SECRET_KEY=false
-t "no api url (warns)" pass "HUGO_PARAMS_APIURL not set" HUGO_PARAMS_APIURL=
-t "http origin" pass "" ALLOWED_ORIGIN=http://localhost:1313
 
 echo "== missing"
-t "no ALLOWED_ORIGIN" fail "ALLOWED_ORIGIN not set" ALLOWED_ORIGIN=
 t "no HUGO_BASEURL" fail "HUGO_BASEURL not set" HUGO_BASEURL=
-t "everything unset" fail "HUGO_BASEURL not set" ALLOWED_ORIGIN= HUGO_BASEURL=
-
-echo "== unsafe values"
-t "ALLOWED_ORIGIN with trailing slash" fail "ALLOWED_ORIGIN is not an origin" \
-  ALLOWED_ORIGIN=https://www.example.test/
-t "api url with a path" fail "HUGO_PARAMS_APIURL is not an origin" \
-  HUGO_PARAMS_APIURL=https://api.example.test/contact
-t "api url on workers.dev" fail "workers.dev" \
-  HUGO_PARAMS_APIURL=https://api.example.workers.dev
 
 echo "== half a bot gate"
 t "secret without site key" fail "Bot gate half-configured" HUGO_PARAMS_TURNSTILESITEKEY=

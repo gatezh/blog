@@ -21,7 +21,9 @@
     // carries robots noindex.
     "not_found_handling": "404-page",
     // Exact paths, never `true` or `/api/*`: each match is a billed invocation.
-    "run_worker_first": ["/api/contact"],
+    // The api has no hostname of its own; /api/health is read only by the
+    // deploy checks.
+    "run_worker_first": ["/api/contact", "/api/health"],
   },
   // Bindings are not inherited: each env binds its own api Worker.
   "services": [{ "binding": "API", "service": "gatezh-com-email-worker-local" }],

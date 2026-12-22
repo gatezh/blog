@@ -18,7 +18,6 @@ const ENV = {
   CONTACT_RATE_LIMIT: rateLimiter(),
   RESEND_API_KEY: "re_test",
   TURNSTILE_SECRET_KEY: "0x-test-secret",
-  ALLOWED_ORIGIN: "https://gatezh.com",
   TO_EMAIL: "to@example.com",
   FROM_EMAIL: "from@example.com",
 };
@@ -76,8 +75,13 @@ function request(body: Record<string, unknown>) {
   };
 }
 
+// As the site's binding forwards them: the site's own URL, which Turnstile's
+// expected hostname is read from.
+const FORM = "https://gatezh.com/api/contact";
+const HEALTH = "https://gatezh.com/api/health";
+
 function submit(body: Record<string, unknown>) {
-  return app.request("/", request(body), ENV);
+  return app.request(FORM, request(body), ENV);
 }
 
 const VALID = {
@@ -148,7 +152,7 @@ describe("input limits", () => {
 describe("request body", () => {
   function post(body: string, contentType: string) {
     return app.request(
-      "/",
+      FORM,
       {
         method: "POST",
         headers: { "Content-Type": contentType, Origin: "https://gatezh.com" },
@@ -261,7 +265,7 @@ describe("upstream failures", () => {
       },
     };
 
-    const res = await app.request("/", request(VALID), env);
+    const res = await app.request(FORM, request(VALID), env);
     expect(res.status).toBe(503);
     expect(JSON.stringify(await res.json())).not.toContain("secret detail");
   });
@@ -274,7 +278,7 @@ describe("upstream failures", () => {
       },
     };
 
-    const res = await app.request("/", request(VALID), env);
+    const res = await app.request(FORM, request(VALID), env);
     expect(res.status).toBe(500);
     expect<unknown>(await res.json()).toEqual({
       error: "An unexpected error occurred. Please try again.",
@@ -316,6 +320,14 @@ describe("turnstile", () => {
     expect((await submit(VALID)).status).toBe(200);
   });
 
+  test("the expected hostname is the request's own host", async () => {
+    turnstileResponse = { success: true, hostname: "staging-www.gatezh.com" };
+    const staging = "https://staging-www.gatezh.com/api/contact";
+    expect((await app.request(staging, request(VALID), ENV)).status).toBe(200);
+    // The same token presented on production is refused.
+    expect((await submit(VALID)).status).toBe(400);
+  });
+
   test("rejects a token with no hostname", async () => {
     turnstileResponse = { success: true };
     expect((await submit(VALID)).status).toBe(400);
@@ -326,7 +338,7 @@ describe("turnstile", () => {
     // What siteverify really answers for the always-pass test secret.
     turnstileResponse = { success: true, hostname: "example.com" };
     const env = { ...ENV, TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA" };
-    expect((await app.request("/", request(VALID), env)).status).toBe(200);
+    expect((await app.request(FORM, request(VALID), env)).status).toBe(200);
   });
 
   test("a real secret still rejects example.com", async () => {
@@ -351,26 +363,9 @@ describe("turnstile", () => {
   });
 });
 
-// The browser keeps other sites out; see the cors comment in src/index.ts.
+// The browser keeps other sites out; see the comment above methodNotAllowed in
+// src/index.ts.
 describe("origin", () => {
-  for (const origin of ["https://attacker.example", "http://localhost:1313"]) {
-    test(`a JSON preflight from ${origin} gets ALLOWED_ORIGIN back, so the POST never runs`, async () => {
-      const res = await app.request(
-        "/",
-        {
-          method: "OPTIONS",
-          headers: {
-            Origin: origin,
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type",
-          },
-        },
-        ENV,
-      );
-      expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://gatezh.com");
-    });
-  }
-
   test("a body sent without a preflight is never parsed, so nothing is verified or sent", async () => {
     let verified = false;
     intercept("challenges.cloudflare.com", (next) => {
@@ -380,7 +375,7 @@ describe("origin", () => {
 
     // All another site can send without a preflight.
     const res = await app.request(
-      "/",
+      FORM,
       {
         method: "POST",
         headers: { "Content-Type": "text/plain", Origin: "https://attacker.example" },
@@ -403,11 +398,11 @@ describe("rate limit", () => {
   test("the sixth message in a minute from one IP is a 429, and is not sent", async () => {
     const env = { ...ENV, CONTACT_RATE_LIMIT: rateLimiter(5) };
     for (let i = 0; i < 5; i++) {
-      expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(200);
+      expect((await app.request(FORM, from("203.0.113.7"), env)).status).toBe(200);
     }
     sentEmail = null;
 
-    const res = await app.request("/", from("203.0.113.7"), env);
+    const res = await app.request(FORM, from("203.0.113.7"), env);
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("60");
     expect(await res.json()).toEqual({
@@ -418,8 +413,8 @@ describe("rate limit", () => {
 
   test("the limit is per IP", async () => {
     const env = { ...ENV, CONTACT_RATE_LIMIT: rateLimiter(1) };
-    expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(200);
-    expect((await app.request("/", from("198.51.100.2"), env)).status).toBe(200);
+    expect((await app.request(FORM, from("203.0.113.7"), env)).status).toBe(200);
+    expect((await app.request(FORM, from("198.51.100.2"), env)).status).toBe(200);
   });
 
   test("a limited request spends no Turnstile verification", async () => {
@@ -430,7 +425,7 @@ describe("rate limit", () => {
       return next();
     });
 
-    expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(429);
+    expect((await app.request(FORM, from("203.0.113.7"), env)).status).toBe(429);
     expect(verified).toBe(false);
   });
 
@@ -439,7 +434,7 @@ describe("rate limit", () => {
       limit: () => Promise.reject(new Error("limiter down")),
     };
     const env = { ...ENV, CONTACT_RATE_LIMIT: limiter };
-    expect((await app.request("/", from("203.0.113.7"), env)).status).toBe(200);
+    expect((await app.request(FORM, from("203.0.113.7"), env)).status).toBe(200);
   });
 
   test("no client IP or no binding skips the limit", async () => {
@@ -448,12 +443,12 @@ describe("rate limit", () => {
       limit: async () => (calls++, { success: false }),
     };
     expect(
-      (await app.request("/", request(VALID), { ...ENV, CONTACT_RATE_LIMIT: limiter })).status,
+      (await app.request(FORM, request(VALID), { ...ENV, CONTACT_RATE_LIMIT: limiter })).status,
     ).toBe(200);
     expect(calls).toBe(0);
 
     const { CONTACT_RATE_LIMIT: _omitted, ...noBinding } = ENV;
-    expect((await app.request("/", from("203.0.113.7"), noBinding)).status).toBe(200);
+    expect((await app.request(FORM, from("203.0.113.7"), noBinding)).status).toBe(200);
   });
 });
 
@@ -501,7 +496,7 @@ describe("email body", () => {
 describe("optional feature credentials", () => {
   /** Same request shape as `submit`, but against a caller-supplied environment. */
   function submitWith(env: Record<string, unknown>, body: Record<string, unknown>) {
-    return app.request("/", request(body), env);
+    return app.request(FORM, request(body), env);
   }
 
   const VALID = {
@@ -511,10 +506,10 @@ describe("optional feature credentials", () => {
     turnstileToken: "token",
   };
 
-  // A bare deploy — only ALLOWED_ORIGIN set — must come up and degrade one
-  // feature, not fail the whole Worker.
+  // A bare deploy must come up and degrade one feature, not fail the whole
+  // Worker.
   for (const missing of ["RESEND_API_KEY", "TO_EMAIL", "FROM_EMAIL"] as const) {
-    test(`POST / returns 503 when ${missing} is unset`, async () => {
+    test(`the form returns 503 when ${missing} is unset`, async () => {
       const env: Record<string, unknown> = { ...ENV };
       delete env[missing];
 
@@ -548,80 +543,75 @@ describe("optional feature credentials", () => {
   });
 });
 
-describe("required config", () => {
-  test("a complete environment reaches the route", async () => {
-    const res = await app.request("/", { method: "GET" }, ENV);
-
-    expect(res.status).toBe(200);
-  });
-
-  for (const value of [undefined, ""]) {
-    test(`ALLOWED_ORIGIN ${value === undefined ? "unset" : "empty"} is a generic 503 on every route`, async () => {
-      const env: Record<string, unknown> = { ...ENV, ALLOWED_ORIGIN: value };
-
-      for (const res of [
-        await app.request("/", { method: "GET" }, env),
-        await app.request("/", request(VALID), env),
-      ]) {
-        expect(res.status).toBe(503);
-        // The body never names the missing variable.
-        expect((await res.json()) as unknown).toEqual({
-          error: "Service unavailable",
-          code: "CONFIG_ERROR",
-        });
-      }
-      expect(sentEmail).toBeNull();
-    });
-  }
-
-  // `cors` answers a preflight before the gate runs. It cannot name an origin
-  // it does not have, but the preflight is still the 204 it always was.
-  test("a preflight is still answered by cors, not the gate", async () => {
+describe("health", () => {
+  // No variable is required: a bare deploy still answers, so the deploy
+  // checks can name its version.
+  test("GET /api/health is ok with no secrets set", async () => {
     const res = await app.request(
-      "/",
+      HEALTH,
+      { method: "GET" },
       {
-        method: "OPTIONS",
-        headers: { Origin: "https://gatezh.com", "Access-Control-Request-Method": "POST" },
+        CONTACT_RATE_LIMIT: rateLimiter(),
       },
-      { ...ENV, ALLOWED_ORIGIN: undefined },
     );
 
-    expect(res.status).toBe(204);
-    expect(res.headers.get("Access-Control-Allow-Methods")).toBe("POST,OPTIONS");
-  });
-});
-
-describe("crawlability", () => {
-  // Googlebot crawls this host with GET. A 405 landed the origin in Search
-  // Console's "Blocked due to other 4xx issue" bucket.
-  test("GET / is 200 and asks not to be indexed", async () => {
-    const res = await app.request("/", { method: "GET" }, ENV);
-
     expect(res.status).toBe(200);
+    expect<unknown>(await res.json()).toEqual({ status: "ok" });
     expect(res.headers.get("X-Robots-Tag")).toBe("noindex");
   });
 
   // The deploy checks a version staged at 0% through a version override; a
   // missed override silently reaches the live version, so it must be visible.
-  test("GET / names the Worker version that answered", async () => {
+  test("GET /api/health names the Worker version that answered", async () => {
     const CF_VERSION_METADATA = { id: "0b5c2e3a-version", tag: "v1.2.3", timestamp: "" };
-    const res = await app.request("/", { method: "GET" }, { ...ENV, CF_VERSION_METADATA });
+    const res = await app.request(HEALTH, { method: "GET" }, { ...ENV, CF_VERSION_METADATA });
 
     expect(res.headers.get("Worker-Version")).toBe("0b5c2e3a-version");
+    expect<unknown>(await res.json()).toEqual({ status: "ok", version: "0b5c2e3a-version" });
   });
 
-  test("GET / without version metadata sends no Worker-Version", async () => {
-    const res = await app.request("/", { method: "GET" }, ENV);
+  test("GET /api/health without version metadata sends no Worker-Version", async () => {
+    const res = await app.request(HEALTH, { method: "GET" }, ENV);
 
     expect(res.headers.has("Worker-Version")).toBe(false);
   });
+});
 
-  test("other methods on / are still rejected", async () => {
-    const res = await app.request("/", { method: "DELETE" }, ENV);
+describe("routes", () => {
+  // The api has no hostname of its own any more; the old form path is gone.
+  test("POST / is a 404, and nothing is sent", async () => {
+    const res = await app.request("https://gatezh.com/", request(VALID), ENV);
+
+    expect(res.status).toBe(404);
+    expect(sentEmail).toBeNull();
+  });
+
+  // The preflight another site's JSON POST needs gets no Access-Control-*
+  // header, so the browser never sends the POST.
+  test("a cross-site preflight gets a 405 with no CORS headers", async () => {
+    const res = await app.request(
+      FORM,
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://attacker.example",
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "content-type",
+        },
+      },
+      ENV,
+    );
+
+    expect(res.status).toBe(405);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+
+  test("other methods on the form path are rejected", async () => {
+    const res = await app.request(FORM, { method: "DELETE" }, ENV);
 
     expect(res.status).toBe(405);
     // RFC 9110 §15.5.6: a 405 must list the methods the resource supports.
-    expect(res.headers.get("Allow")?.split(", ").sort()).toEqual(["GET", "HEAD", "POST"]);
+    expect(res.headers.get("Allow")).toBe("POST");
     expect(await res.json()).toEqual({ error: "Method not allowed" });
   });
 

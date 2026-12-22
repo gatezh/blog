@@ -89,8 +89,8 @@ phases with Cloudflare's
    header naming both Workers, which reaches a version at 0%. An override that
    is not applied falls back to the live version without any error, so the
    checks first wait until www's `build-id` meta (the run id and attempt that
-   built it) and the api's `Worker-Version` header (its `version_metadata`
-   binding) both name the new versions. Not the commit: a redeploy of the live
+   built it) and the api's `Worker-Version` header at `<site>/api/health` (its
+   `version_metadata` binding, reached through www's binding) both name the new versions. Not the commit: a redeploy of the live
    commit would let the live version pass for the new one. The override
    spreads unevenly, so a later request can still land on the live version:
    the form check, whose live answer (405) looks like a failure, retries the
@@ -198,6 +198,10 @@ above). To go back from a version that passed its checks:
   `env.production` existed in `wrangler.jsonc`, which deployed from the top
   level: roll back to one of those instantly, below. To see
   which release is live: `git tag --points-at <build-commit of https://gatezh.com/>`.
+  A tag from before the api lost its hostname fails `go-live`'s wait, before
+  anything is promoted: its www does not forward `/api/health`, and this
+  workflow no longer passes the `ALLOWED_ORIGIN` its api requires. Roll back to
+  one of those instantly, below.
 - **Instantly, either environment:** the Rollback workflow re-points a Worker
   at a version Cloudflare already holds, with no rebuild and no checks:
 
@@ -211,7 +215,9 @@ above). To go back from a version that passed its checks:
   a run that stopped with a version staged at 0% is the live one again.
   `worker=all` (no version ID) rolls back www, then api, so a new site never
   meets an old api. Across the release that moved the contact form to
-  `/api/contact`, roll back both, www first: an older api lacks that path. A version keeps the vars and secrets it was uploaded with,
+  `/api/contact`, roll back both, www first: an older api lacks that path. A
+  www from before that release posts to the retired `api.gatezh.com`, so its
+  form fails. A version keeps the vars and secrets it was uploaded with,
   and bound resources are not rolled back. Cloudflare keeps
   the last 100 versions and may delete those older than 30 days. It runs only
   from `master` and waits for at most one `go-live` of that environment, never
@@ -260,10 +266,19 @@ placeholder (`gatezh-com-local`, `gatezh-com-email-worker-local`) that only
 put`, a `rollback`, a `tail`) reaches no deployed Worker: always pass
 `--env staging` or `--env production`.
 
-| Surface | staging                                                      | production                                   |
-| ------- | ------------------------------------------------------------ | -------------------------------------------- |
-| www     | `gatezh-com-staging` → `staging-www.gatezh.com`              | `gatezh-com` → `gatezh.com`                  |
-| api     | `gatezh-com-email-worker-staging` → `staging-api.gatezh.com` | `gatezh-com-email-worker` → `api.gatezh.com` |
+| Surface | staging                                         | production                             |
+| ------- | ----------------------------------------------- | -------------------------------------- |
+| www     | `gatezh-com-staging` → `staging-www.gatezh.com` | `gatezh-com` → `gatezh.com`            |
+| api     | `gatezh-com-email-worker-staging`, no hostname  | `gatezh-com-email-worker`, no hostname |
+
+The api has no hostname of its own: www's `API` service binding forwards
+`/api/contact` and `/api/health` to it (`assets.run_worker_first`), and the
+deploy checks read its version at `<site>/api/health`. Its old hosts
+(`api.gatezh.com`, `staging-api.gatezh.com`) were retired in 2026-12. Removing
+a custom domain from `wrangler.jsonc` does not detach it (a deploy with no
+routes never calls the domains API), so each is detached by hand once its
+environment serves the change: Workers & Pages → the api Worker → **Settings**
+→ **Domains & Routes** → remove.
 
 No Worker answers on workers.dev or on per-version preview URLs.
 `workers_dev` and `preview_urls` are set in each `wrangler.jsonc`, so every
@@ -295,24 +310,16 @@ the repo-root `.env.local` (copy `.env.example`).
 | ------------------------------ | ------------------------------------------------- | --------------------------------- | -------------------------------- |
 | `CLOUDFLARE_ACCOUNT_ID`        | every deploy (repository-level)                   | inherited                         | inherited                        |
 | `HUGO_BASEURL`                 | Hugo build — canonical, sitemap, JSON-LD          | `https://staging-www.gatezh.com/` | `https://gatezh.com/`            |
-| `HUGO_PARAMS_APIURL`           | release's api checks; form target of older tags   | `https://staging-api.gatezh.com`  | `https://api.gatezh.com`         |
 | `HUGO_PARAMS_TURNSTILESITEKEY` | contact form widget                               | the staging widget's site key     | the production widget's site key |
 | `HUGO_PARAMS_POSTHOGKEY`       | PostHog analytics — optional, see docs/posthog.md | — (never plumbed into staging)    | the PostHog project token        |
-| `ALLOWED_ORIGIN`               | api Worker CORS — **required**                    | `https://staging-www.gatezh.com`  | `https://gatezh.com`             |
 | `CLOUDFLARE_ZERO_CLIENT_ID`    | staging verify, only behind Access                | optional                          | —                                |
 
 A deploy **fails** in `preflight`, before CI or anything else runs, without
-`HUGO_BASEURL` (every URL would be localhost) or `ALLOWED_ORIGIN` (every
-request would fail CORS), and when `ALLOWED_ORIGIN` or `HUGO_PARAMS_APIURL` is
-not a bare origin (a path or a trailing slash breaks CORS or the form's POST).
-Everything else is optional.
+`HUGO_BASEURL` (every URL would be localhost). Everything else is optional.
 Without the repository variable `CLOUDFLARE_ACCOUNT_ID` (a fork, a fresh copy),
 the staging workflow skips every job instead of failing; it must stay a
 repository variable, because a job-level `if` cannot read an environment's.
 The manual Release workflow has no such guard: it fails loudly.
-Should a Worker ever run without `ALLOWED_ORIGIN` anyway, it answers every
-request with `503 {"code": "CONFIG_ERROR"}` (the missing name goes to its log),
-so `go-live`'s check of `GET /` fails instead of the contact form failing later.
 
 ### Secrets
 
@@ -331,7 +338,7 @@ The Worker degrades one feature at a time, and each deploy's `preflight`
 CI) reports what is missing:
 
 - Contact form needs `RESEND_API_KEY` + `TO_EMAIL` + `FROM_EMAIL`. Without all
-  three, `POST /` returns 503. A warning, not a failure.
+  three, `POST /api/contact` returns 503. A warning, not a failure.
 - Bot gate needs `TURNSTILE_SECRET_KEY` + `HUGO_PARAMS_TURNSTILESITEKEY`. **Set
   both or neither**: half a bot gate either accepts submissions unverified or
   rejects every one, so the deploy fails. It also fails on one of Cloudflare's
@@ -369,7 +376,7 @@ deleted; its post-deploy indexability checks moved into `release.yml`.
 ## Remaining: rename the Workers
 
 **Rename the Workers** — the layout the other projects on this stack use.
-Purely cosmetic now that the api has its `api.gatezh.com` hostname. This Cloudflare account is
+Purely cosmetic: the api has no hostname, so only www's name shows. This Cloudflare account is
 shared with other projects, so the names carry a `gatezh-` prefix rather than
 the bare `www`/`api` a dedicated account can use.
 
@@ -380,10 +387,11 @@ Create**, any starter). The release then uploads into it, and `go-live`'s
 
 - **Each Worker — about a minute of downtime.** Change `env.production`'s
   `name` to `gatezh-api-production` (or `gatezh-www-production`), and the
-  `API_WORKER` / `WWW_WORKER` names in `release.yml` with it. A custom domain belongs to one Worker at a
-  time, so detach `api.gatezh.com` (or `gatezh.com`) from the old Worker
-  immediately before the release, then delete the old Worker. Skip it if the
-  names do not bother you.
+  `API_WORKER` / `WWW_WORKER` names in `release.yml` with it, and www's
+  `services` binding for the api. A custom domain belongs to one Worker at a
+  time, so for www detach `gatezh.com` from the old Worker immediately before
+  the release, then delete the old Worker. Skip it if the names do not bother
+  you.
 - Give staging the matching names (`gatezh-api-staging`,
   `gatezh-www-staging`) in the same change, and delete the old staging
   Workers.

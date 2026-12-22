@@ -1,32 +1,24 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
-import { cors } from "hono/cors";
 import { defineMiddleware } from "hono/handler";
 import { html } from "hono/html";
 import { methodNotAllowed } from "hono/method-not-allowed";
 import { validator } from "hono/validator";
 import { Resend } from "resend";
 
-// What every route needs: the gate after `cors` answers 503 CONFIG_ERROR
-// without it. Feature credentials are deliberately left out: a bare deploy
-// degrades one feature at a time (the form alone answers 503 without Resend, and
-// runs without a captcha when Turnstile is unset), so they must never 503 the
-// GET / the deploy checks. Local dev sets ALLOWED_ORIGIN in package.json's dev script.
-const REQUIRED_ENV_VARS = ["ALLOWED_ORIGIN"] as const;
-
 // Bindings come from wrangler.jsonc via `wrangler types` (cf-typegen); the rest
-// are per-deploy vars and optional secrets, which wrangler cannot know.
+// are optional secrets, which wrangler cannot know. None is required: a bare
+// deploy degrades one feature at a time, and the health route always answers.
 type Env = {
-  Bindings: Cloudflare.ProductionEnv &
-    Record<(typeof REQUIRED_ENV_VARS)[number], string> & {
-      // Contact form (all three needed together, or POST / returns 503)
-      RESEND_API_KEY?: string;
-      TO_EMAIL?: string;
-      FROM_EMAIL?: string;
-      // Bot gate (optional: unset means submissions are accepted uncaptcha'd)
-      TURNSTILE_SECRET_KEY?: string;
-    };
+  Bindings: Cloudflare.ProductionEnv & {
+    // Contact form (all three needed together, or the form returns 503)
+    RESEND_API_KEY?: string;
+    TO_EMAIL?: string;
+    FROM_EMAIL?: string;
+    // Bot gate (optional: unset means submissions are accepted uncaptcha'd)
+    TURNSTILE_SECRET_KEY?: string;
+  };
 };
 
 interface ContactFormData {
@@ -253,35 +245,15 @@ This message was sent via the contact form on gatezh.com`;
 
 const app = new Hono<Env>();
 
-// Answers ALLOWED_ORIGIN only (local dev sets it to the www dev server). That
-// also keeps other sites out: their JSON POST needs a preflight, which fails,
-// and a body sent without one is never parsed. No Origin check: scripts forge it.
-app.use(
-  "*",
-  cors({
-    origin: (_origin, c) => c.env.ALLOWED_ORIGIN,
-    allowMethods: ["POST", "OPTIONS"],
-    allowHeaders: ["Content-Type"],
-    maxAge: 86400,
-  }),
-);
-
-// Missing config fails every request loudly instead of deep inside a handler.
-// After `cors`, which answers preflights itself and sets its headers before
-// calling next(), so a preflight never reaches this. Names go to the log, never
-// to the response, and never a value.
-app.use("*", async (c, next) => {
-  const missing = REQUIRED_ENV_VARS.filter((name) => !c.env[name]);
-  if (missing.length > 0) {
-    console.error("[env] missing required vars:", missing.join(", "));
-    return c.json({ error: "Service unavailable", code: "CONFIG_ERROR" }, 503);
-  }
-  await next();
-});
-
+// No hostname of its own: the site's Worker forwards /api/contact and
+// /api/health here through its service binding, so every request is
+// same-origin to the site. Other sites
+// stay out without cors(): their JSON POST needs a preflight, which this 405
+// answers with no Access-Control-* header, and a body sent without one is never
+// parsed.
+//
 // A known path with an unsupported method is 405 with the `Allow` header
-// RFC 9110 requires, built from the routes below. Registered after `cors` so
-// the 405 still carries CORS headers and preflights never reach it.
+// RFC 9110 requires, built from the routes below.
 app.use(
   methodNotAllowed({
     app,
@@ -378,77 +350,76 @@ const contactForm = validator("json", (value, c) => {
 });
 
 // The site posts to /api/contact, which its Worker forwards here unchanged
-// through a service binding (services/www/worker/index.ts). POST / stays for
-// pages loaded before that release, until api.gatezh.com is detached.
-for (const path of ["/api/contact", "/"]) {
-  app.post(path, rateLimited, bodyCap, contactForm, async (c) => {
-    // Without these the Worker cannot send anything. 503 rather than a 500 from
-    // deep inside Resend: this is a deployment that was never configured, not a
-    // request that went wrong.
-    if (!c.env.RESEND_API_KEY || !c.env.TO_EMAIL || !c.env.FROM_EMAIL) {
-      return c.json({ error: "Contact form is not configured on this deployment." }, 503);
+// through a service binding (services/www/worker/index.ts).
+app.post("/api/contact", rateLimited, bodyCap, contactForm, async (c) => {
+  // Without these the Worker cannot send anything. 503 rather than a 500 from
+  // deep inside Resend: this is a deployment that was never configured, not a
+  // request that went wrong.
+  if (!c.env.RESEND_API_KEY || !c.env.TO_EMAIL || !c.env.FROM_EMAIL) {
+    return c.json({ error: "Contact form is not configured on this deployment." }, 503);
+  }
+
+  const data = c.req.valid("json");
+
+  // Verify Turnstile token, when the bot gate is configured at all.
+  if (c.env.TURNSTILE_SECRET_KEY) {
+    const clientIP = c.req.header("CF-Connecting-IP") || null;
+    const outcome = await verifyTurnstile(
+      data.turnstileToken,
+      c.env.TURNSTILE_SECRET_KEY,
+      clientIP,
+      // The binding forwards the site's request unchanged, so this is the
+      // site's own host, the one the widget ran on.
+      new URL(c.req.url).hostname,
+    );
+
+    if (outcome === "expired") {
+      return c.json({ error: "The captcha expired. Please complete it again." }, 400);
     }
-
-    const data = c.req.valid("json");
-
-    // Verify Turnstile token, when the bot gate is configured at all.
-    if (c.env.TURNSTILE_SECRET_KEY) {
-      const clientIP = c.req.header("CF-Connecting-IP") || null;
-      const outcome = await verifyTurnstile(
-        data.turnstileToken,
-        c.env.TURNSTILE_SECRET_KEY,
-        clientIP,
-        new URL(c.env.ALLOWED_ORIGIN).hostname,
-      );
-
-      if (outcome === "expired") {
-        return c.json({ error: "The captcha expired. Please complete it again." }, 400);
-      }
-      if (outcome === "rejected") {
-        return c.json({ error: "Captcha verification failed. Please try again." }, 400);
-      }
+    if (outcome === "rejected") {
+      return c.json({ error: "Captcha verification failed. Please try again." }, 400);
     }
+  }
 
-    const name = oneLine(data.name);
-    const subject = data.subject ? oneLine(data.subject) : null;
+  const name = oneLine(data.name);
+  const subject = data.subject ? oneLine(data.subject) : null;
 
-    // Build email content
-    const htmlContent = await buildHtmlContent(name, data.email, subject, data.message);
-    const textContent = buildTextContent(data.name, data.email, data.subject, data.message);
+  // Build email content
+  const htmlContent = await buildHtmlContent(name, data.email, subject, data.message);
+  const textContent = buildTextContent(data.name, data.email, data.subject, data.message);
 
-    // Send email via Resend
-    const resend = new Resend(c.env.RESEND_API_KEY);
+  // Send email via Resend
+  const resend = new Resend(c.env.RESEND_API_KEY);
 
-    const emailSubject = subject ? `Contact: ${subject}` : `Contact from ${name}`;
+  const emailSubject = subject ? `Contact: ${subject}` : `Contact from ${name}`;
 
-    const email = {
-      from: `Serge Gatezh Blog <${c.env.FROM_EMAIL}>`,
-      to: c.env.TO_EMAIL,
-      replyTo: data.email,
-      subject: emailSubject,
-      html: String(htmlContent),
-      text: textContent,
-    };
+  const email = {
+    from: `Serge Gatezh Blog <${c.env.FROM_EMAIL}>`,
+    to: c.env.TO_EMAIL,
+    replyTo: data.email,
+    subject: emailSubject,
+    html: String(htmlContent),
+    text: textContent,
+  };
 
-    // A hash of exactly what is sent: a resend after a lost reply replays the
-    // first answer instead of delivering twice (Resend keeps a key 24 h), and a
-    // corrected resend gets a new key rather than a 409 for a changed payload.
-    const idempotencyKey = `contact/${await sha256Hex(JSON.stringify(email))}`;
+  // A hash of exactly what is sent: a resend after a lost reply replays the
+  // first answer instead of delivering twice (Resend keeps a key 24 h), and a
+  // corrected resend gets a new key rather than a 409 for a changed payload.
+  const idempotencyKey = `contact/${await sha256Hex(JSON.stringify(email))}`;
 
-    const { data: emailData, error } = await resend.emails.send(email, { idempotencyKey });
+  const { data: emailData, error } = await resend.emails.send(email, { idempotencyKey });
 
-    if (error) {
-      console.error("Resend error:", error);
-      return c.json({ error: "Failed to send message. Please try again later." }, 502);
-    }
+  if (error) {
+    console.error("Resend error:", error);
+    return c.json({ error: "Failed to send message. Please try again later." }, 502);
+  }
 
-    return c.json({
-      success: true,
-      message: "Thank you! Your message has been sent successfully.",
-      id: emailData?.id,
-    });
+  return c.json({
+    success: true,
+    message: "Thank you! Your message has been sent successfully.",
+    id: emailData?.id,
   });
-}
+});
 
 // Errors nothing above handled: the validator's 400 for malformed JSON, the
 // 502 for an unreachable siteverify, or an unexpected throw. Every error body
@@ -462,14 +433,12 @@ app.onError((err, c) => {
   return c.json({ error }, status);
 });
 
-// Googlebot crawls this host and issues GET, not POST. Answering 405 put the
-// API origin in Search Console's "Blocked due to other 4xx issue" bucket, so a
-// bare GET returns a 200 that explicitly asks not to be indexed instead.
-// Worker-Version lets the deploy prove its version override reached the
-// version staged at 0%, rather than silently the live one.
-app.get("/", (c) => {
+// Read by the deploy checks through the site (assets.run_worker_first). The
+// version, also in Worker-Version, lets the deploy prove its version override
+// reached the version staged at 0%, rather than silently the live one.
+app.get("/api/health", (c) => {
   const version = c.env.CF_VERSION_METADATA?.id;
-  return c.json({ service: "gatezh.com contact API", endpoint: "POST /" }, 200, {
+  return c.json({ status: "ok", version }, 200, {
     "X-Robots-Tag": "noindex",
     ...(version ? { "Worker-Version": version } : {}),
   });

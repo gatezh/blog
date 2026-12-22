@@ -24,13 +24,12 @@
   // Wrangler 4.110+ sends every dependency's name and installed version with
   // each upload by default; this keeps that list out of it. Top-level only.
   "dependencies_instrumentation": { "enabled": false },
-  // GET / returns the running version id, so the deploy can tell the version
-  // it staged at 0% from the live one. Not inherited: repeated in every env.
+  // GET /api/health returns the running version id, so the deploy can tell the
+  // version it staged at 0% from the live one. Not inherited: repeated in every env.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
 
-  // The contact form (POST / and /api/contact, one shared counter per IP)
-  // accepts 5 submissions a minute per client IP, then answers 429
-  // (gatezh/blog#104). Counted per Cloudflare location, so the cap is
+  // The contact form (POST /api/contact) accepts 5 submissions a minute per
+  // client IP, then answers 429 (gatezh/blog#104). Counted per Cloudflare location, so the cap is
   // approximate. namespace_id is unique per env (201903 local, 201902 staging,
   // 201901 production): bindings that share an id share their counters across
   // the whole Cloudflare account, so staging traffic would use up production's
@@ -44,9 +43,10 @@
     },
   ],
 
-  // Custom domain only, set per env: top-level `routes` would be inherited by
-  // the local placeholder. preview_urls also covers Version URLs. Both keys
-  // below are inherited by every env.
+  // No hostname of its own: reached only through the site Worker's API service
+  // binding (services/www/wrangler.jsonc). Without routes, workers_dev would
+  // default to true; preview_urls also covers Version URLs. Both keys below are
+  // inherited by every env.
   "workers_dev": false,
   "preview_urls": false,
 
@@ -61,9 +61,6 @@
   // - RESEND_API_KEY, TURNSTILE_SECRET_KEY
   // - TO_EMAIL, FROM_EMAIL — secrets rather than vars because Actions logs of
   //   this public repo are world-readable, and a var's value is printed there.
-  //
-  // Vars (passed with `--var` on the upload):
-  // - ALLOWED_ORIGIN (required — the deploy fails without it)
 
   // Each env names the Worker it deploys today. The names are historical
   // ("email-worker" while the directory is services/api): renaming one deploys
@@ -81,7 +78,6 @@
   "env": {
     "staging": {
       "name": "gatezh-com-email-worker-staging",
-      "routes": [{ "pattern": "staging-api.gatezh.com", "custom_domain": true }],
       "vars": {},
       "secrets": { "required": [] },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
@@ -95,7 +91,6 @@
     },
     "production": {
       "name": "gatezh-com-email-worker",
-      "routes": [{ "pattern": "api.gatezh.com", "custom_domain": true }],
       "vars": {},
       "secrets": { "required": [] },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },

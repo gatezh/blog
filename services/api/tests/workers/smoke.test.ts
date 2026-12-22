@@ -9,8 +9,8 @@ test("runs inside workerd", () => {
   expect(navigator.userAgent).toBe("Cloudflare-Workers");
 });
 
-test("GET / answers with the version from the version_metadata binding", async () => {
-  const res = await exports.default.fetch("https://api.test/");
+test("GET /api/health answers with the version from the version_metadata binding", async () => {
+  const res = await exports.default.fetch("https://site.test/api/health");
 
   expect(res.status).toBe(200);
   expect(res.headers.get("Worker-Version")).toBeTruthy();
@@ -21,7 +21,7 @@ describe("the ratelimits binding from wrangler.jsonc", () => {
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) {
       // `{}` is a 400 from the validator, which runs after the limiter.
-      const res = await exports.default.fetch("https://api.test/", {
+      const res = await exports.default.fetch("https://site.test/api/contact", {
         method: "POST",
         headers: { "CF-Connecting-IP": `${KEY}-ip-1`, "Content-Type": "application/json" },
         body: "{}",

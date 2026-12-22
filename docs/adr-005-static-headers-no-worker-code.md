@@ -43,7 +43,8 @@ Serve `services/www` from Workers static assets alone. `wrangler.jsonc` has no
   parties the build actually includes (Google Analytics in production,
   Remark42, Turnstile when configured), each derived from the same param or
   condition the templates use. `connect-src` takes the contact API's origin from
-  `params.apiUrl`, the URL the form posts to.
+  `params.apiUrl`, the URL the form posts to. Since retired: the form posts
+  same-origin to `/api/contact`, and the api has no host of its own.
 - **No inline scripts.** Every inline `<script>` moved to a TypeScript file
   under `assets/js/`, built by `js.Build`, fingerprinted and loaded with SRI.
   Templates pass values through `data-*` attributes. JSON-LD stays inline: it

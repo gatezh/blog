@@ -39,6 +39,8 @@ The www Worker sets a strict, nonce-based CSP on every HTML response:
   them; nothing in a template is CSP-specific.
 - `connect-src` takes the contact-form origin from the same GitHub variable the
   form posts to (`HUGO_PARAMS_APIURL`, passed to the Worker as `API_URL`).
+  Since retired: the form posts same-origin to `/api/contact`, and the api has
+  no host of its own.
 - `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`,
   `frame-ancestors 'none'`, plus `nosniff`, `Referrer-Policy` and
   `Permissions-Policy`.

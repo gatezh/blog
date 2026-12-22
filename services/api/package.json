@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --env-file=../../.env.local x wrangler dev --env-file=../../.env.local --var ALLOWED_ORIGIN:http://localhost:${WWW_PORT:-1313} --port ${API_PORT:-8787}",
+    "dev": "bun --env-file=../../.env.local x wrangler dev --env-file=../../.env.local --port ${API_PORT:-8787}",
     "build": "wrangler deploy --dry-run --env production --outdir=dist",
     "postinstall": "bun run cf-typegen",
     "cf-typegen": "CI=true WRANGLER_SEND_METRICS=false WRANGLER_HIDE_BANNER=true wrangler types",

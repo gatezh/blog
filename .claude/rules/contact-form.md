@@ -10,12 +10,12 @@ Environments — never in `hugo.yaml`, `wrangler.jsonc` or `wrangler secret put`
 Full tables in `docs/deployment.md`.
 
 - **Route:** the form posts same-origin to `/api/contact`; the site Worker
-  (`services/www/worker/index.ts`, run only for that path) forwards it to the
-  api through its `API` service binding. `POST /` on `api.gatezh.com` stays for
-  pages loaded before that release.
-- **Variables:** `HUGO_PARAMS_TURNSTILESITEKEY`, `ALLOWED_ORIGIN` (required:
-  CORS and Turnstile's expected hostname), `HUGO_PARAMS_APIURL` (the release's
-  api checks).
+  (`services/www/worker/index.ts`, run only for the paths in
+  `assets.run_worker_first`) forwards it to the api through its `API` service
+  binding. The api has no hostname of its own (no routes, no workers.dev); its
+  health, read by the deploy checks, is `<site>/api/health`. Turnstile's
+  expected hostname is the request's own host.
+- **Variables:** `HUGO_PARAMS_TURNSTILESITEKEY`.
 - **Secrets:** `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `TO_EMAIL`,
   `FROM_EMAIL`.
 - **This repo is public and so are its Actions logs.** Variable values are
