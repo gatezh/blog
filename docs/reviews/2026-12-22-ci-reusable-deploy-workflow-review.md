@@ -103,3 +103,33 @@ None beyond what the PR adopts (`triggers deploy --show-diff`, available in the 
 | 1    | New test compares `deploy-workers.yml`'s `go-live.env` keys with `GO_LIVE_ENV`, the variables `go-live.sh` reads; the harness asserts it fills each of them.           | Removing `WWW_URL:` from the job fails the new test (positive control, restored); `bun run test:deploy`: 53 pass. |
 | 2    | `.claude/rules/deployment.md` and `docs/deployment.md` now state the root-job exception (`!failure() && !cancelled()`, no `needs`, the caller's `deploy` job decides). | Read both against `deploy-workers.yml`'s `build` job.                                                             |
 | Nits | Not changed, for the reasons given with each.                                                                                                                          |                                                                                                                   |
+
+## Review Round 2
+
+Scope: commit 9ae67bf, the round 1 fixes only.
+
+| #   | Round 1 finding                       | Status                                                                                                                                                                                                                              |
+| --- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | go-live tests not tied to the job env | **Resolved.** The new test compares the go-live job env keys with `GO_LIVE_ENV` exactly, so an added key without a harness value fails too; the harness asserts it fills each one. Positive control (dropping `WWW_URL:`) fails it. |
+| 2   | docs state a rule the root job breaks | **Resolved.** Both docs now name the root-job exception and why; the wording matches `deploy-workers.yml` build job and its comment.                                                                                                |
+
+### Summary
+
+Both fixes are correct and canonical (`Bun.YAML.parse` and `Array.prototype.toSorted`, both in the pinned Bun 1.5.0; 53 tests pass). No new Important, Minor or Nit findings.
+
+### Important
+
+None.
+
+### Minor
+
+None.
+
+### Nits
+
+None.
+
+### Checked and correct
+
+- `GO_LIVE_ENV` matches the variables `go-live.sh` header lists for the job (the Cloudflare credentials and `PROMOTE`/`*_LIVE` are step-level env, rightly outside it).
+- Splitting the harness env into the job part and the runner part changes no test input: `overrides` still applies before the assertion, so a test that overrides a key keeps it.
