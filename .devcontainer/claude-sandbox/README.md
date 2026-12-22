@@ -105,5 +105,5 @@ with the default variant, so you sign in to each separately:
 
 - Edit `.mise.toml` to update tool versions (bun, hugo)
 - Edit `devcontainer.json` to modify VS Code extensions or settings
-- Edit `allowed-domains.txt` to modify the network allowlist
+- Edit `allowed-domains.txt` to modify the network allowlist (the owner's decision: `.claude/settings.json` denies Claude's edits to it)
 - Edit `../init-plugins.sh` to change the marketplace/plugin list (shared with the default variant)

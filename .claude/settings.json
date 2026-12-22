@@ -14,6 +14,7 @@
     "deny": [
       "EnterWorktree",
       "WorktreeCreate",
+      "Edit(/.devcontainer/claude-sandbox/allowed-domains.txt)",
       "Bash(git *--no-veri*)",
       "Bash(wrangler* deploy*)",
       "Bash(wrangler* versions* upload*)",
@@ -96,7 +97,17 @@
     ],
     "ask": [
       "Bash(curl *api.cloudflare.com*)",
-      "Bash(wget *api.cloudflare.com*)"
+      "Bash(wget *api.cloudflare.com*)",
+      "Bash(*cf* *--force*)",
+      "Bash(*cf* -f)",
+      "Bash(*cf* -f *)",
+      "Bash(*cf* dns records create*)",
+      "Bash(*cf* dns records edit*)",
+      "Bash(*cf* dns records update*)",
+      "Bash(*cf* dns records bulk-apply*)",
+      "Bash(*cf* dns records import*)",
+      "Bash(*cf* dns records scan-review*)",
+      "mcp__*cloudflare*__execute"
     ]
   },
   "attribution": {
@@ -110,6 +121,13 @@
       {
         "matcher": "Bash",
         "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*git*)",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && bun .claude/hooks/run-gate.ts commit",
+            "timeout": 180,
+            "statusMessage": "Running the commit check..."
+          },
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-attribution.sh",

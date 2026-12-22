@@ -28,7 +28,7 @@
     "format:hugo": "gotmplfmt -w services/www/themes services/www/layouts",
     "format:hugo:check": "out=$(gotmplfmt -l services/www/themes services/www/layouts) && [ -z \"$out\" ] || { echo \"$out\"; exit 1; }",
     "check": "bun run lint && bun run lint:actions && bun run format:check && bun run format:hugo:check && bun run typecheck && bun run build && bun dedupe --check && bun run check:extra",
-    "check:extra": "bash .githooks/protect-master.test.sh && bash .claude/hooks/require-green-pr.test.sh && bash .claude/hooks/block-cloudflare-deploy.test.sh && bash .claude/hooks/guard-attribution.test.sh && bash .github/actions/check-deploy-config/check.test.sh && bash .github/actions/check-turnstile-secret/probe.test.sh && bun services/www/scripts/assert-client-config.ts",
+    "check:extra": "bash .githooks/protect-master.test.sh && bash .claude/hooks/require-green-pr.test.sh && bash .claude/hooks/block-cloudflare-deploy.test.sh && bash .claude/hooks/guard-attribution.test.sh && bun test ./.claude/hooks/run-gate.test.ts && bash .github/actions/check-deploy-config/check.test.sh && bash .github/actions/check-turnstile-secret/probe.test.sh && bun services/www/scripts/assert-client-config.ts",
     "outdated": "bun outdated --recursive",
     "test": "bun run test:deploy && bun run --sequential --no-exit-on-error --filter '*' test",
     "test:deploy": "bun test ./.github",
