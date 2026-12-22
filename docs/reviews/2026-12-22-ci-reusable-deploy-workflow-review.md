@@ -133,3 +133,34 @@ None.
 
 - `GO_LIVE_ENV` matches the variables `go-live.sh` header lists for the job (the Cloudflare credentials and `PROMOTE`/`*_LIVE` are step-level env, rightly outside it).
 - Splitting the harness env into the job part and the runner part changes no test input: `overrides` still applies before the assertion, so a test that overrides a key keeps it.
+
+## Review Round 3
+
+Scope: commit 214e663, the fix for the CI typecheck failure on the round 1 test.
+
+| #    | Earlier finding                                 | Status                                                                                                                                                                                                                                                                                               |
+| ---- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1-1 | go-live tests not tied to the job env           | **Resolved** (round 2), now also typechecks                                                                                                                                                                                                                                                          |
+| R1-2 | docs state a rule the root job breaks           | **Resolved** (round 2)                                                                                                                                                                                                                                                                               |
+| R2   | "`toSorted` is in the pinned Bun, so canonical" | **Wrong.** Bun runs it, but `bun check -p .github/actions` types against the root `tsconfig.json` (`target: ES2022`, no `lib`), whose default lib has no ES2023 `Array.prototype.toSorted`; CI's Lint job failed with TS2550 on PR run 51011274064. Round 2 checked the test run, not the typecheck. |
+
+### Summary
+
+The fix sorts copies: `Object.keys()` already returns a new array, and `[...GO_LIVE_ENV].sort()` leaves the shared constant untouched. Typecheck, oxlint, oxfmt and the 53 go-live tests pass locally. No new findings.
+
+### Important
+
+None.
+
+### Minor
+
+None.
+
+### Nits
+
+None. Raising the root `target` to ES2023 to allow `toSorted` would change the workspaces' compile target for one test line; not worth it.
+
+### Checked and correct
+
+- `GO_LIVE_ENV` is not mutated, so the harness assertion that reads it later is unaffected.
+- `bun run typecheck` (the step that failed in CI) passes with the change.
