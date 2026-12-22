@@ -7,6 +7,10 @@
   "categories": {
     "correctness": "error"
   },
+  // A disable comment that suppresses nothing fails lint.
+  "options": {
+    "reportUnusedDisableDirectives": "error"
+  },
   "ignorePatterns": [
     "**/node_modules",
     "**/dist",
