@@ -19,7 +19,7 @@
     "build": "bun --env-file=.env.local run --parallel --filter '*' build",
     "build:www": "bun --env-file=.env.local --filter @gatezh/www build",
     "build:api": "bun --env-file=.env.local --filter @gatezh/api build",
-    "typecheck": "bun --filter '*' typecheck && bun check --no-script -i -p .github/actions",
+    "typecheck": "bun --filter '*' typecheck && bun check --no-script -i -p .github/actions && bun check --no-script -i -p .claude/hooks",
     "lint": "bunx oxlint",
     "lint:fix": "bunx oxlint --fix",
     "lint:actions": "actionlint && shellcheck .github/actions/*/*.sh .claude/hooks/*.sh .githooks/*",
