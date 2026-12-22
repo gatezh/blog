@@ -27,7 +27,7 @@ const immutablePaths = (dir: string) =>
     .map((rule) => rule.path);
 
 function runCheck(dir: string) {
-  const result = Bun.spawnSync(["bun", CHECK, dir], { stdout: "pipe", stderr: "pipe" });
+  const result = Bun.spawnSync([process.execPath, CHECK, dir], { stdout: "pipe", stderr: "pipe" });
   return { status: result.exitCode, output: `${result.stdout}${result.stderr}` };
 }
 
