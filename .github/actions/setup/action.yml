@@ -1,8 +1,17 @@
 name: Set up Bun and dependencies
 description: >-
-  Installs the tools pinned in .mise.toml (Bun, Hugo) and the workspace's
-  dependencies from bun.lock. The calling job checks the repository out first,
-  so this file exists.
+  Installs the .mise.toml tools a job names (Bun and Hugo by default) and the
+  workspace's dependencies from bun.lock. The calling job checks the repository
+  out first, so this file exists.
+
+inputs:
+  tools:
+    description: >-
+      `mise install` arguments; `all` installs every tool in .mise.toml. Tools
+      left out stay uninstalled, so the job must not run them (nor `mise run`
+      or `mise exec`, which would install them).
+    required: false
+    default: bun hugo-extended
 
 runs:
   using: composite
@@ -15,6 +24,9 @@ runs:
     - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
       with:
         minimum_release_age: 7d
+        # Empty installs everything. The default cache key hashes these
+        # arguments, so each tool set caches on its own.
+        install_args: ${{ inputs.tools != 'all' && inputs.tools || '' }}
 
     # `bun ci` is Bun's documented equivalent of `bun install
     # --frozen-lockfile`: it fails if package.json and bun.lock disagree. No
