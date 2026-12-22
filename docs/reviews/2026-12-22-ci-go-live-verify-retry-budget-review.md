@@ -72,3 +72,39 @@ checks, so it is the place to correct it: point at `go-live.sh`'s `verify` comma
 | --- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | 1   | `docs/markdown-for-agents.md` now points at go-live's `verify` in `.github/actions/go-live/go-live.sh`. | Read the file; no other doc names `release.yml` as the verify step (`git grep "verify step"`). |
 | Nit | `check_404` notes that `/404` answers 200 with robots noindex.                                          | `bun run check` (shellcheck)                                                                   |
+
+## Review Round 2
+
+The round 1 fixes (commit `docs(deploy): point the agent-text invariants at go-live's verify`): a doc pointer and a comment. No code paths changed.
+
+| Finding                                                  | Status                                                                     |
+| -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1. Stale verify pointer in `docs/markdown-for-agents.md` | Resolved: names `.github/actions/go-live/go-live.sh`, which holds `verify` |
+| Nit: `/404` note                                         | Resolved, with the path nit below                                          |
+
+### Summary
+
+Both fixes are correct in substance; neither touches behaviour, so steps 2 to 6 have nothing new to audit. One nit in the restored comment. No Important, no Minor.
+
+### Important
+
+None.
+
+### Minor
+
+None.
+
+### Nits
+
+- `go-live.sh` `check_404` comment cites `tests/seo.spec.ts`; the file is `services/www/tests/e2e/seo.spec.ts` (its "404 page is noindex" test, line 59). The old workflow comment had the same short path.
+
+### Checked and correct
+
+- The other "verify step" mentions (`docs/CSP.md`, `docs/seo.md`, `.claude/rules/seo.md`) name no file and stay true.
+- `seo.spec.ts` does pin the 404 page as noindex, so the restored claim is accurate.
+
+## Round 2 resolution
+
+| #   | Done                                                                | Verified                                       |
+| --- | ------------------------------------------------------------------- | ---------------------------------------------- |
+| Nit | `check_404` comment now cites `services/www/tests/e2e/seo.spec.ts`. | `git ls-files "*seo.spec.ts"`; `bun run check` |
