@@ -142,8 +142,10 @@ phases with Cloudflare's
    `version_metadata` binding, reached through www's binding) both name the new versions. Not the commit: a redeploy of the live
    commit would let the live version pass for the new one. The override
    spreads unevenly, so a later request can still land on the live version:
-   the form check, whose live answer (405) looks like a failure, retries the
-   same way. Only
+   every check that reads the staged versions (the served build-id, headers,
+   404, form, robots) is retried until it passes, all on one budget of 12
+   retries 5 s apart, so several failing checks still stop after a minute.
+   The zone's settings (AI crawlers, HTTPS) are read once. Only
    when every check passes does it promote, api first. Each Worker's promote
    first runs `wrangler triggers deploy --show-diff` (still labelled
    experimental): a version upload applies no routes, custom domains or
@@ -179,8 +181,7 @@ phases with Cloudflare's
    no D1 database, so no migration to undo.
 
 `deploy-workers.yml` runs steps 3 to 5 through one composite action,
-`.github/actions/go-live`. Only the checks themselves are written out, one
-step per environment, because they differ (staging must be noindex,
+`.github/actions/go-live`, the checks included (staging must be noindex,
 production indexable). The action's script, `go-live.sh`, is tested by
 `go-live.test.ts` (`bun run test:deploy`) against stubbed wrangler and curl.
 The stubbed Cloudflare applies an override only for the Worker names that

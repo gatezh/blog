@@ -14,6 +14,9 @@
 #            Worker-Version name the new versions: an override that is not
 #            applied falls back to the live version without an error. Outputs
 #            headers, a `curl -H @file` with what it sent, for the checks.
+#   verify   Check the staged versions through those headers (staging must be
+#            noindex, production indexable). Reports every failure, then fails
+#            once.
 #   promote  For the api, then www: apply the Worker's triggers, deploy its new
 #            version at 100% and confirm it alone holds 100%. Then wait until
 #            plain requests reach both.
@@ -38,6 +41,7 @@
 #   DEPLOY_MESSAGE          the deployment message
 #   CLOUDFLARE_ZERO_CLIENT_ID, CLOUDFLARE_ZERO_CLIENT_SECRET  optional Access
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID  stage, promote and restore
+#   HEADERS                 verify only: wait's headers output
 #   PROMOTE, WWW_LIVE, API_LIVE  restore only: the promote step's outcome and
 #                           stage's outputs
 #   CALL_TIMEOUT, RETRY_DELAY  optional, for tests: the bound on each wrangler
@@ -91,6 +95,11 @@ headers_file() {
     } > "${file}"
   )
   echo "${file}"
+}
+
+# From a www page on stdin: its build-id meta, the run id and attempt that built it.
+build_of() {
+  grep -o 'build-id[^>]*' | grep -oE '[0-9]+-[0-9]+' | head -1 || true
 }
 
 # $1: api or www. Prints its deployment. Output that is not JSON with a
@@ -159,7 +168,7 @@ wait_for() {
   [ "$1" = override ] && what="the override reaches"
   headers=$(headers_file "$1")
   for attempt in $(seq 1 12); do
-    www=$(curl -sf --max-time 20 -H @"${headers}" "${WWW_URL}/" | grep -o 'build-id[^>]*' | grep -oE '[0-9]+-[0-9]+' | head -1 || true)
+    www=$(curl -sf --max-time 20 -H @"${headers}" "${WWW_URL}/" | build_of || true)
     api=$(curl -sf -o /dev/null -D - --max-time 20 -H @"${headers}" "${WWW_URL}/api/health" | tr -d '\r' | grep -i '^worker-version:' | cut -d' ' -f2 || true)
     if [ "${www}" = "${EXPECT_BUILD}" ] && [ "${api}" = "${API_VERSION_ID}" ]; then
       echo "headers=${headers}" >> "$GITHUB_OUTPUT"
@@ -171,6 +180,166 @@ wait_for() {
   done
   echo "::error::${what} www build-id '${www}' and api version '${api}', expected ${EXPECT_BUILD} and '${API_VERSION_ID}'"
   return 1
+}
+
+# Every request carries wait's headers (the Access token, the override).
+# Assertions read `<<<`, not a pipe: under pipefail `printf | grep -q` can fail
+# on SIGPIPE when grep matches early.
+cmd_verify() {
+  : "${HEADERS:?HEADERS must name the headers file wait wrote}"
+  local fail=0 retries=12 miss line staging=false
+  [ "${WRANGLER_ENV}" = staging ] && staging=true
+  err() { echo "::error::$*"; fail=1; }
+  # Retries a dropped connection or a 5xx, so one blip does not fail a good
+  # deploy; status() never retries the 4xx it reports.
+  request() { curl -s --max-time 20 --retry 3 --retry-all-errors --retry-delay 2 -H @"${HEADERS}" "$@"; }
+  status() { request -o /dev/null -w '%{http_code}' "$@" || true; }
+  # A failed read is a miss for retried(), not an error of its own.
+  get() { request -f "$1" || { echo "fetch failed: GET $1"; return 1; }; }
+  head_of() {
+    local out
+    out=$(request -f -I "$1") || { echo "fetch failed: HEAD $1"; return 1; }
+    tr -d '\r' <<< "${out}"
+  }
+
+  # The override spreads unevenly, so a read right after wait can still land on
+  # the live version (uxcringe.com run 51019078293 read the live commit just
+  # after its wait passed). retried CHECK runs a check_* function, which prints
+  # one line per miss, until it passes. All checks share 12 retries 5 s apart,
+  # wait's window again: past that a miss is real, and N failing checks cannot
+  # stretch verify to N minutes.
+  retried() {
+    while ! miss=$("$@"); do
+      if [ "${retries}" = 0 ]; then
+        while IFS= read -r line; do err "${line}"; done <<< "${miss}"
+        return 0
+      fi
+      retries=$((retries - 1))
+      echo "Retrying in 5 s (${retries} retries left): ${miss//$'\n'/; }"
+      sleep 5
+    done
+  }
+
+  # Without it, a read that lands on the live version checks the live build.
+  check_build() {
+    local home build
+    home=$(get "${WWW_URL}/") || { echo "${home}"; return 1; }
+    build=$(build_of <<< "${home}")
+    [ "${build}" = "${EXPECT_BUILD}" ] || { echo "www serves build '${build}', not ${EXPECT_BUILD}"; return 1; }
+  }
+
+  # Staging must never be indexed: its pages are self-canonical copies of
+  # production, and its build adds the rule to the generated _headers.
+  # Production must be indexable. The CSP comes from the generated _headers: a
+  # zone Transform Rule that sets the same header would replace it (docs/CSP.md).
+  check_home_headers() {
+    local headers rc=0
+    headers=$(head_of "${WWW_URL}/") || { echo "${headers}"; return 1; }
+    if [ "${staging}" = true ]; then
+      grep -qi '^x-robots-tag: noindex' <<< "${headers}" || { echo "${WWW_URL}/ is missing X-Robots-Tag: noindex"; rc=1; }
+    elif grep -qi '^x-robots-tag:' <<< "${headers}"; then
+      echo "${WWW_URL}/ sends X-Robots-Tag — production would drop out of search"
+      rc=1
+    fi
+    grep -qi '^x-content-type-options: nosniff' <<< "${headers}" \
+      || { echo "${WWW_URL}/ is missing X-Content-Type-Options: nosniff"; rc=1; }
+    grep -qi "^content-security-policy: .*frame-ancestors 'none'" <<< "${headers}" \
+      || { echo "${WWW_URL}/ is not serving the site's CSP — a zone Transform Rule may be overriding it (docs/CSP.md)"; rc=1; }
+    return "${rc}"
+  }
+
+  # Unknown paths must return a real 404 (not_found_handling: 404-page), never
+  # a 200 that Google files as a soft 404.
+  check_404() {
+    local code
+    code=$(status "${WWW_URL}/no-such-page-${GITHUB_RUN_ID}/")
+    [ "${code}" = "404" ] || { echo "an unknown path returned ${code}, expected 404"; return 1; }
+  }
+
+  # The form's path must reach the api through www's binding (the override
+  # carries the api's entry along): its own validation answers an empty body.
+  # A 405 or the site's 404 page means run_worker_first or the binding is wrong.
+  check_form() {
+    local form
+    form=$(request -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' "${WWW_URL}/api/contact" || true)
+    [ "${form##*$'\n'}" = "400" ] && grep -q '"Missing required fields"' <<< "${form%$'\n'*}" && return 0
+    echo "POST ${WWW_URL}/api/contact answered ${form##*$'\n'}, expected the api's 400 Missing required fields"
+    return 1
+  }
+
+  # Agent-facing text stays crawlable but must never be indexed, or every page
+  # ships a full-text duplicate at a second URL. Production sets it by its own
+  # rules in the generated _headers; on staging the site-wide rule covers it.
+  check_agent_text() {
+    local headers path paths=(/llms.txt /about/index.md) rc=0
+    [ "${staging}" = true ] || paths=(/llms.txt /llms-full.txt /index.md /about/index.md)
+    for path in "${paths[@]}"; do
+      headers=$(head_of "${WWW_URL}${path}") || { echo "${headers}"; rc=1; continue; }
+      grep -qi '^x-robots-tag: *noindex' <<< "${headers}" || { echo "${path} is missing X-Robots-Tag: noindex"; rc=1; }
+    done
+    return "${rc}"
+  }
+
+  # Taxonomy listings stay out of the index, and so out of the sitemap.
+  check_taxonomies() {
+    local body path rc=0
+    for path in /tags/ /categories/; do
+      body=$(get "${WWW_URL}${path}") || { echo "${body}"; rc=1; continue; }
+      grep -qE 'name="?robots"?[^>]*noindex' <<< "${body}" || { echo "${path} is missing its noindex robots meta"; rc=1; }
+    done
+    body=$(get "${WWW_URL}/sitemap.xml") || { echo "${body}"; return 1; }
+    if grep -qE '<loc>[^<]*/(tags|categories)/' <<< "${body}"; then
+      echo "sitemap.xml advertises taxonomy URLs"
+      rc=1
+    fi
+    return "${rc}"
+  }
+
+  # robots.txt is Hugo's, granting every content signal. Cloudflare's managed
+  # robots.txt would prepend Disallow rules for AI bots (docs/seo.md).
+  check_robots_txt() {
+    local robots rc=0
+    robots=$(get "${WWW_URL}/robots.txt") || { echo "${robots}"; return 1; }
+    grep -q '^Content-Signal: search=yes, ai-input=yes, ai-train=yes$' <<< "${robots}" \
+      || { echo "robots.txt does not grant every content signal (docs/seo.md)"; rc=1; }
+    if grep -qi '^Disallow:' <<< "${robots}"; then
+      echo "robots.txt disallows something — is Cloudflare's managed robots.txt on? (docs/seo.md)"
+      rc=1
+    fi
+    return "${rc}"
+  }
+
+  # The api's health, through www's binding, is wait's check (its
+  # Worker-Version must name the staged version).
+  retried check_build
+  retried check_home_headers
+  retried check_404
+  retried check_form
+  retried check_agent_text
+  if [ "${staging}" = false ]; then
+    retried check_taxonomies
+    retried check_robots_txt
+  fi
+
+  # The zone's settings, which no deploy changes: not version-dependent, so
+  # not retried, and production only.
+  if [ "${staging}" = false ]; then
+    local bot code home
+    # A 403 is the zone's "Block AI bots" rule (docs/seo.md, "AI crawlers: allowed").
+    for bot in ClaudeBot/1.0 GPTBot/1.2 PerplexityBot/1.0 Google-Extended; do
+      code=$(status -A "Mozilla/5.0 (compatible; ${bot})" "${WWW_URL}/")
+      [ "${code}" = "200" ] || err "${WWW_URL}/ returned ${code} to ${bot} — the zone is blocking AI crawlers (docs/seo.md)"
+    done
+    # Reported, never failed.
+    code=$(status "http://${WWW_URL#https://}/")
+    [ "${code}" = "301" ] || echo "::warning::http://${WWW_URL#https://}/ returned ${code}, expected 301 — turn on Always Use HTTPS"
+    home=$(request -I "${WWW_URL}/" | tr -d '\r' || true)
+    grep -qi '^strict-transport-security:' <<< "${home}" \
+      || echo "::warning::no Strict-Transport-Security header — enable HSTS under SSL/TLS -> Edge Certificates"
+  fi
+
+  [ "${fail}" = 0 ] || exit 1
+  echo "The staged versions passed every check."
 }
 
 # $1 worker, $2 its new version. An uploaded version brings no triggers;
@@ -289,10 +458,11 @@ cmd_restore() {
 case "$1" in
   stage) cmd_stage ;;
   wait) wait_for override ;;
+  verify) cmd_verify ;;
   promote) cmd_promote ;;
   restore) cmd_restore ;;
   *)
-    echo "::error::go-live.sh: unknown command '$1' (stage, wait, promote, restore)"
+    echo "::error::go-live.sh: unknown command '$1' (stage, wait, verify, promote, restore)"
     exit 2
     ;;
 esac
