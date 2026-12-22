@@ -309,7 +309,8 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
-      # Bun only: go-live runs wrangler (bunx) and curl.
+      # Bun only: go-live runs wrangler (bunx); everything else it calls ships
+      # with the runner.
       - uses: $/.github/actions/setup
         with:
           tools: bun

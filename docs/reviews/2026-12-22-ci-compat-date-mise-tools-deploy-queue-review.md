@@ -49,12 +49,12 @@ new tool or step goes there too.
 
 ### Native-first audit
 
-| Custom piece | Built-in checked (where) | Verdict |
-| --- | --- | --- |
-| `tools` input on the setup action | mise-action `install_args` (`action.yml` at the pinned SHA: "such as \"bun\" to only install bun", `--locked` added automatically, cache key has `{{install_args_hash}}`) | **Keep**: it is the built-in, passed through; the input only gives `all` a name |
-| `tools` input vs a job-level `MISE_ENABLE_TOOLS` | mise-action README / cache key options | **Keep** `install_args`: the default cache key omits `MISE_ENABLE_TOOLS`, so each job would need its own `cache_key_prefix`; no job here runs `mise run` or `mise exec` |
-| `compatibility_date` rule comment | wrangler `--latest` / `DEFAULT_COMPAT_DATE` | **Keep**: wrangler has no "follow my workerd" setting in the config; the comment is the only tie |
-| Dropped `nodejs_compat` flag | workerd default from 2026-08-04 (`compatibility-date.capnp`) | **Replace** (done in this PR): the default covers it |
+| Custom piece                                     | Built-in checked (where)                                                                                                                                                  | Verdict                                                                                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools` input on the setup action                | mise-action `install_args` (`action.yml` at the pinned SHA: "such as \"bun\" to only install bun", `--locked` added automatically, cache key has `{{install_args_hash}}`) | **Keep**: it is the built-in, passed through; the input only gives `all` a name                                                                                         |
+| `tools` input vs a job-level `MISE_ENABLE_TOOLS` | mise-action README / cache key options                                                                                                                                    | **Keep** `install_args`: the default cache key omits `MISE_ENABLE_TOOLS`, so each job would need its own `cache_key_prefix`; no job here runs `mise run` or `mise exec` |
+| `compatibility_date` rule comment                | wrangler `--latest` / `DEFAULT_COMPAT_DATE`                                                                                                                               | **Keep**: wrangler has no "follow my workerd" setting in the config; the comment is the only tie                                                                        |
+| Dropped `nodejs_compat` flag                     | workerd default from 2026-08-04 (`compatibility-date.capnp`)                                                                                                              | **Replace** (done in this PR): the default covers it                                                                                                                    |
 
 ### Checked and correct
 
@@ -84,3 +84,10 @@ new tool or step goes there too.
   `cancel-in-progress: true` outside `ci.yml`, whose group is per PR or per caller run.
 - **Security.** The deploy jobs holding the Cloudflare token now download two fewer
   third-party binaries and build nothing from Go source. No secret or token moved.
+
+## Round 1 resolution
+
+| #   | Done                                                                                                                                                                                                                               | Verified                                           |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1   | `.claude/CLAUDE.md` "Tool Version Sync": each job installs what its `tools:` input names (default Bun and Hugo, `all` in CI's lint job, `bun` where nothing else is needed), and a step needing another pinned tool adds it there. | Read against the `tools:` values in the workflows. |
+| Nit | The go-live comment now says everything besides wrangler ships with the runner.                                                                                                                                                    | `bun run lint:actions`                             |
