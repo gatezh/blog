@@ -37,29 +37,41 @@ rules and MCP hook refuse local deploys (docs/deployment.md, "Deploy policy").
 - `rollback.yml` — manual dispatch → puts a Worker of either environment back
   on a version Cloudflare already holds (no rebuild); it shares the `go-live`
   job's concurrency group, so it waits for at most one go-live, never for CI.
-- Both run `preflight → ci → build → upload → go-live` (release adds `target`
+- Both run `preflight → ci → deploy` (release adds `target`
   beside `preflight`, which resolves the commit to ship from `github.sha`, and
-  `release` after `ci`, which tags that SHA). `preflight` checks the
+  `release` after `ci`, which tags that SHA). `deploy` calls the reusable
+  `deploy-workers.yml` (`build → upload → go-live`, shown as `deploy / …`),
+  with the environment's names as inputs and every secret passed by name and
+  declared `required` (never `secrets: inherit`); it has no concurrency group
+  of its own except go-live's lock. Change the build, upload and go-live once,
+  there. `preflight` checks the
   environment's config before CI; in staging it also skips CI when a pull
   request run already passed on the same tree (a `tested-tree-*` artifact from
   `ci.yml`'s lint job, from a same-repo branch only: a fork's PR runs its own
-  `ci.yml`). `build` builds www and hands
+  `ci.yml`). `build` runs CI's `bun audit` (a redeploy skips it), builds www
+  and hands
   `services/www/public` over as an artifact; `upload` puts that site and the api
   up with `wrangler versions upload`; `go-live` reads what is live, stages both
-  new versions at 0% (`triggers deploy` first, api first), verifies them
-  through a `Cloudflare-Workers-Version-Overrides` header, then promotes both
-  to 100%. The checks first wait for www's `build-id` meta (run id and
+  new versions at 0% (api first), verifies them
+  through a `Cloudflare-Workers-Version-Overrides` header, then promotes each
+  (api first), running its `triggers deploy` just before its `@100%`. The
+  checks first wait for www's `build-id` meta (run id and
   attempt, not the commit, which a redeploy of the live commit shares) and the
   api's `Worker-Version` header to name the new versions: a missed override falls
-  back to the live version silently. A failed check promotes nothing, and
-  restore takes the staged versions out again; only a failed promote prints
-  the restore command. `CLOUDFLARE_API_TOKEN` goes on the steps that call
+  back to the live version silently. After any failure, restore takes out each
+  version this run staged and did not promote (only while the deployment is
+  still this run's pair, every wrangler call bounded to fit the cancel
+  window), and prints the rollback command for a Worker whose promote landed.
+  `CLOUDFLARE_API_TOKEN` goes on the steps that call
   Cloudflare, never a job's `env` (setup runs npm code), and never in
   `build`, which runs the site build in a job of its own (a step is not an
   isolation boundary, see docs/deployment.md). CI
   cannot create a Worker — create it in the dashboard first (docs/deployment.md, "Upload, then
   promote").
-- Every job below one that can be skipped needs an explicit
+- A called workflow's root job (`deploy / build`) has no `needs` and uses
+  `if: ${{ !failure() && !cancelled() }}`: a skipped `ci` in the caller would
+  skip it otherwise, and the caller's `deploy` job decides whether it runs.
+- Every other job below one that can be skipped needs an explicit
   `if: ${{ !cancelled() && needs.<job>.result == 'success' }}`: the default
   `success()` covers the whole `needs` chain, so a skipped `ci` would skip the
   deploy.
@@ -77,6 +89,8 @@ rules and MCP hook refuse local deploys (docs/deployment.md, "Deploy policy").
   part of `bun run test`) against stubbed wrangler and curl, and
   `check-deploy-config`'s is `check.sh`, tested by `check.test.sh` (`bun run
   check`); change the shared deploy steps there, not in the workflows.
+  `deploy-workers.yml` loads them with `$/` too; callers call it, like
+  `ci.yml`, with `./` so actionlint checks the inputs and secrets they pass.
 - Only the Release workflow's tagging job gets `contents: write`; every
   checkout sets `persist-credentials: false`.
 

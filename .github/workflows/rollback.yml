@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: ${{ inputs.environment }}
-    # The go-live job's own group in deploy-staging.yml / release.yml: a
+    # The go-live job's own group in deploy-workers.yml: a
     # rollback waits for at most one go-live, never for CI. `queue: max` keeps
     # a waiting go-live or rollback from being replaced.
     concurrency:
