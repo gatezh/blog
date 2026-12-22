@@ -67,3 +67,24 @@ switch; the error annotation still shows in the run), with a one-line comment. A
 | --- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | 1   | `continue-on-error: ${{ inputs.action == 'redeploy' }}` on the release probe step, with a comment; staging and `create` still fail | `lint:actions` (actionlint) passes |
 | Nit | The loops became `:not([href=…])` count-zero assertions                                                                            | The test passes in `desktop-light` |
+
+## Review Round 2
+
+The fixes since round 1 (`release.yml` probe step, the aria-current test).
+
+| Round 1 finding                          | Status                                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. A siteverify outage blocks a rollback | Resolved: step-level `continue-on-error` takes an expression and applies to a `uses:` step; the failure annotation stays in the run, and `create` and staging still fail |
+| Nit: loop assertions                     | Resolved: `:not([href=…])` is a valid attribute negation, and the count-zero form states the invariant                                                                   |
+
+### Important
+
+None.
+
+### Minor
+
+None.
+
+### Nits
+
+None.
