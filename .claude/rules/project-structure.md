@@ -15,7 +15,9 @@ This is a Bun monorepo for gatezh.com:
 │   │   ├── assets/js/          # Site scripts (contact form, Turnstile)
 │   │   ├── assets/brand/       # Favicons + share image (fingerprinted)
 │   │   ├── brand/              # Share-image template + render script (`bun run brand`)
-│   │   ├── tests/              # Playwright: blog, seo, agents, assets
+│   │   ├── tests/e2e/          # Playwright: blog, seo, agents, assets
+│   │   ├── tests/unit/         # `bun test` over real Hugo builds (_headers, _redirects)
+│   │   ├── scripts/            # Build checks; check-immutable-assets.ts runs after `build`
 │   │   ├── layouts/            # Site-specific layouts (override theme),
 │   │   │                       #   incl. the generated _headers/_redirects
 │   │   ├── themes/terminal/    # Custom terminal theme
