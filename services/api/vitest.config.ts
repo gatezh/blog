@@ -11,8 +11,6 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
-      // Deploys pass it with --var; wrangler.jsonc declares no vars.
-      miniflare: { bindings: { ALLOWED_ORIGIN: "https://gatezh.com" } },
     }),
   ],
   test: {
