@@ -75,7 +75,11 @@ jobs:
           # Once expired, the deploy just runs CI.
           retention-days: 30
 
+      # Every pinned tool: `check` runs gotmplfmt (built with go), actionlint
+      # and shellcheck besides Bun and Hugo.
       - uses: $/.github/actions/setup
+        with:
+          tools: all
 
       # `check` is lint + actionlint + format + hugo-format + typecheck +
       # build + dedupe check + `check:extra` (the hook and preflight table

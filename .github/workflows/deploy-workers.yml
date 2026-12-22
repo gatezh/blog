@@ -182,7 +182,10 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
+      # Bun only: wrangler uploads what build produced.
       - uses: $/.github/actions/setup
+        with:
+          tools: bun
 
       # Exactly what `build` produced; never rebuilt here.
       - name: Fetch the built site
@@ -306,7 +309,11 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
+      # Bun only: go-live runs wrangler (bunx); everything else it calls ships
+      # with the runner.
       - uses: $/.github/actions/setup
+        with:
+          tools: bun
 
       # Reads what is live here, not in upload: re-running go-live on an older
       # run (a rollback) must stage beside today's versions. The action comes

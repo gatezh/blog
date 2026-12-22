@@ -53,6 +53,8 @@ jobs:
 
       - uses: $/.github/actions/setup
         if: steps.previous.outputs.pr == ''
+        with:
+          tools: bun
 
       - name: Update the page
         if: steps.previous.outputs.pr == ''
