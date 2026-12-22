@@ -249,7 +249,8 @@ cmd_verify() {
   }
 
   # Unknown paths must return a real 404 (not_found_handling: 404-page), never
-  # a 200 that Google files as a soft 404.
+  # a 200 that Google files as a soft 404. /404 itself answers 200; that page
+  # carries robots noindex (tests/seo.spec.ts).
   check_404() {
     local code
     code=$(status "${WWW_URL}/no-such-page-${GITHUB_RUN_ID}/")
