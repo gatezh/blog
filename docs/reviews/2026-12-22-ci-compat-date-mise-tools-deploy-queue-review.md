@@ -91,3 +91,31 @@ new tool or step goes there too.
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 1   | `.claude/CLAUDE.md` "Tool Version Sync": each job installs what its `tools:` input names (default Bun and Hugo, `all` in CI's lint job, `bun` where nothing else is needed), and a step needing another pinned tool adds it there. | Read against the `tools:` values in the workflows. |
 | Nit | The go-live comment now says everything besides wrangler ships with the runner.                                                                                                                                                    | `bun run lint:actions`                             |
+
+## Review Round 2
+
+Covers the fix commit only (`.claude/CLAUDE.md`, the go-live comment).
+
+| Round 1 finding                    | Status                                                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Instructions omit per-job tools | **Resolved.** The text matches every `tools:` value (lint `all`; test-browser, build default; upload, go-live, rollback, upstream `bun`). |
+| Nit: go-live comment omits jq      | **Resolved.** jq, curl and timeout are runner-image tools; the comment no longer lists them one by one.                                   |
+
+### Summary
+
+Both fixes are accurate and add no new behaviour. No Important, Minor or Nit findings.
+
+### Important
+
+None.
+
+### Minor
+
+None.
+
+### Checked and correct
+
+- `audit.yml` calls mise-action directly with `install_args: bun`, not through the setup
+  action; the CLAUDE.md line describes the setup action's jobs, and `.mise.toml`'s comment
+  names audit.yml, so nothing is left undocumented.
+- `bun run check` passes on the fix commit (format, actionlint and the rest).
