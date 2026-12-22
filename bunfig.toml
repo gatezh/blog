@@ -23,3 +23,8 @@ minimumReleaseAge = 604800
 # runtime pinned in .mise.toml, and they move together on the day Bun is
 # upgraded.
 minimumReleaseAgeExcludes = ["@types/bun", "bun-types"]
+
+[test]
+# A bare root `bun test` must not collect the lanes with their own runner: Playwright
+# (www `test:e2e`) and Vitest in workerd (api `test:workers`).
+pathIgnorePatterns = ["services/www/tests/**", "services/api/tests/workers/**"]
