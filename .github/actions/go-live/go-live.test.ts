@@ -69,7 +69,7 @@ test("deploy-workers.yml's go-live job sets every variable go-live.sh reads", ()
   const yaml = Bun.YAML.parse(
     readFileSync(join(ROOT, ".github/workflows/deploy-workers.yml"), "utf8"),
   ) as { jobs: Record<string, { env?: Record<string, string> }> };
-  expect(Object.keys(yaml.jobs["go-live"].env ?? {}).toSorted()).toEqual(GO_LIVE_ENV.toSorted());
+  expect(Object.keys(yaml.jobs["go-live"].env ?? {}).sort()).toEqual([...GO_LIVE_ENV].sort());
 });
 
 // Stubs. `bunx wrangler` keeps each Worker's deployment in $STATE/<worker>.json;
