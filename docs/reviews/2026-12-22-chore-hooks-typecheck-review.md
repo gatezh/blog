@@ -34,11 +34,11 @@ None.
 
 ### Native-first audit
 
-| Custom piece | Built-in checked (where) | Verdict |
-| --- | --- | --- |
-| `.claude/hooks/tsconfig.json` | A nested `tsconfig` extending the root is TypeScript's own project model; `bun check -p` is how `typecheck` already covers `.github/actions` (`package.json`) | **Keep** |
-| `"lib": ["ESNext"]` | Bun's recommended `compilerOptions` (https://bun.com/docs/typescript) | **Keep**: needed for `Array#findLast` (ES2023) at `run-gate.ts:335` |
-| `errorf` on `remark42Host` | `urls.Parse` (https://gohugo.io/functions/urls/parse/) plus the recipe's pattern; Hugo has no URL-shape validator for params | **Keep** |
+| Custom piece                  | Built-in checked (where)                                                                                                                                      | Verdict                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `.claude/hooks/tsconfig.json` | A nested `tsconfig` extending the root is TypeScript's own project model; `bun check -p` is how `typecheck` already covers `.github/actions` (`package.json`) | **Keep**                                                            |
+| `"lib": ["ESNext"]`           | Bun's recommended `compilerOptions` (https://bun.com/docs/typescript)                                                                                         | **Keep**: needed for `Array#findLast` (ES2023) at `run-gate.ts:335` |
+| `errorf` on `remark42Host`    | `urls.Parse` (https://gohugo.io/functions/urls/parse/) plus the recipe's pattern; Hugo has no URL-shape validator for params                                  | **Keep**                                                            |
 
 ### Checked and correct
 
