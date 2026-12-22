@@ -92,10 +92,12 @@ jobs:
     permissions:
       actions: write
     steps:
-      # audit.yml's schedule too: a quiet repo is when its advisories matter.
+      # audit.yml's and outdated.yml's schedules too: a quiet repo is when
+      # advisories and drift matter.
       - name: Re-enable the scheduled workflows
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/upstream.yml/enable"
           gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/audit.yml/enable"
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/outdated.yml/enable"

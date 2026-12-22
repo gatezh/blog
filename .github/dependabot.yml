@@ -5,7 +5,8 @@
 # There is no `bun` entry: npm dependencies are pinned exactly and upgraded by
 # deliberate decision (.claude/CLAUDE.md), and Dependabot covers Bun for
 # version updates only, never security updates. `bun audit` in ci.yml and the
-# weekly audit.yml is the advisory check.
+# weekly audit.yml is the advisory check. outdated.yml lists what is outdated
+# in an issue once a month.
 version: 2
 updates:
   - package-ecosystem: github-actions

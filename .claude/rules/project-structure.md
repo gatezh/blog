@@ -44,9 +44,12 @@ This is a Bun monorepo for gatezh.com:
 │   ├── workflows/
 │   │   ├── audit.yml           # weekly `bun audit` (ci.yml runs it per PR)
 │   │   ├── ci.yml              # PR checks + tests; also called by both deploys
+│   │   ├── cleanup-pr-caches.yml # deletes a closed PR's Actions caches
 │   │   ├── deploy-staging.yml  # push to master → staging
+│   │   ├── outdated.yml        # monthly "Outdated npm dependencies" issue
 │   │   ├── release.yml         # dispatch → v* tag → production
-│   │   └── rollback.yml        # dispatch → an uploaded version, no rebuild
+│   │   ├── rollback.yml        # dispatch → an uploaded version, no rebuild
+│   │   └── upstream.yml        # monthly PR updating /upstream/
 │   ├── actions/
 │   │   ├── setup/              # mise tools + bun install (composite)
 │   │   ├── check-deploy-config/ # deploy config gate (composite + tested script)
