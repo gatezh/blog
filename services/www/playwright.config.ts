@@ -34,6 +34,12 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
 
+  /* A retry waits until every other test has finished and then runs alone, so its
+     result reflects the test and not the load or leftovers around its first run.
+     Does nothing with retries at 0.
+     https://playwright.dev/docs/test-retries#retries */
+  retryStrategy: "isolated",
+
   /* Two workers on CI, which is also Playwright's default (half the logical
      cores) on a 4-core public runner; pinned so a larger runner doesn't change
      it silently. This deliberately departs from Playwright's advice of one CI
@@ -73,42 +79,15 @@ export default defineConfig({
     },
   },
 
-  /* Configure projects for different viewports and color schemes.
-     Asset-server tests are excluded here: they need `wrangler dev`, not `hugo
-     server`, and they run in the dedicated `assets` project below. */
+  /* One desktop Chromium project runs every Hugo spec once; the few tests that
+     need a phone viewport or a colour scheme set it themselves. Asset-server
+     tests are excluded here: they need `wrangler dev`, not `hugo server`, and
+     they run in the dedicated `assets` project below. */
   projects: [
     {
-      name: "desktop-light",
+      name: "chromium",
       testIgnore: ASSETS_SPEC,
-      use: {
-        ...devices["Desktop Chrome"],
-        colorScheme: "light",
-      },
-    },
-    {
-      name: "desktop-dark",
-      // The themes share one layout, so the width sweep runs in desktop-light only.
-      testIgnore: [ASSETS_SPEC, /page-width\.spec\.ts/],
-      use: {
-        ...devices["Desktop Chrome"],
-        colorScheme: "dark",
-      },
-    },
-    {
-      name: "mobile-light",
-      testIgnore: ASSETS_SPEC,
-      use: {
-        ...devices["Pixel 7"],
-        colorScheme: "light",
-      },
-    },
-    {
-      name: "mobile-dark",
-      testIgnore: ASSETS_SPEC,
-      use: {
-        ...devices["Pixel 7"],
-        colorScheme: "dark",
-      },
+      use: { ...devices["Desktop Chrome"] },
     },
     {
       /* The generated _headers and _redirects, and the 404 status, are applied

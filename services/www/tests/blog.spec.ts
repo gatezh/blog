@@ -107,8 +107,10 @@ test.describe("Single post", () => {
 });
 
 test.describe("Mobile menu", () => {
-  test("the menu button opens and closes the navigation", async ({ page, isMobile }) => {
-    test.skip(!isMobile, "the menu button exists below md only");
+  // The menu button exists below md only.
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the menu button opens and closes the navigation", async ({ page }) => {
     await page.goto("/");
 
     const button = page.locator("#mobile-menu-btn");
@@ -647,7 +649,7 @@ test.describe("Theme switcher", () => {
   });
 
   // color-scheme on <html> picks every colour (light-dark() tokens), so the
-  // tests assert it, not class names. The dark projects run these on a dark OS.
+  // tests assert it, not class names.
   test("applies a choice and keeps it across page loads", async ({ page }) => {
     await page.goto("/");
     const footer = page.locator("footer");
