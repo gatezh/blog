@@ -1,0 +1,97 @@
+# Reusable deploy workflow, go-live v2 and deploy audit — review (PR #209)
+
+Branch `ci/reusable-deploy-workflow` against `master` (c4dcbca), PR #209. No plan document:
+reviewed against the PR description and the convoy recipes it applies
+(`deploy-reusable-workflow` v1, `versioned-deploy-go-live` v2, `deploy-audit-on-reused-tree` v1),
+with gatezh/vysotska.com `master` as the reference shape.
+
+Checked against: wrangler 4.176.0 (bun.lock; `triggers deploy --show-diff` and the
+`version-upload` output entry's `worker_name` read in `wrangler-dist/cli.js`), actionlint and
+shellcheck as pinned in `.mise.toml`, Bun 1.5.0, GitHub Actions docs for reusable workflows and
+re-runs (docs.github.com, fetched 2026-12-22).
+
+## Review Round 1
+
+### Summary
+
+The split is faithful: per environment, the same steps run as before, apart from the
+differences the PR body lists, and every recipe Detect now reads `PRESENT` / `CURRENT`
+(scripted checks of Verify 2 to 7, actionlint with both positive controls, 52 go-live tests).
+No Important findings. Two Minor ones: the go-live tests lost their link to the workflow's
+go-live env, and two docs still state a job-condition rule the called workflow's root job
+deliberately breaks.
+
+### Important
+
+None.
+
+### Minor
+
+#### 1. The go-live tests no longer read the workflow's go-live env, so a dropped or renamed key passes
+
+`.github/actions/go-live/go-live.test.ts:39-50, 180-200`
+
+Before, `harness()` spread `jobs["go-live"].env` from each workflow, so a key missing from a
+workflow (say `EXPECT_BUILD`) made the tests fail. Now the harness builds the whole env itself
+from `callerInputs()`, and nothing reads `deploy-workers.yml`'s `go-live.env`. Deleting
+`WWW_URL:` from that job would pass every test and fail only in the first deploy. Fix: read the
+key set of `deploy-workers.yml`'s `jobs.go-live.env` and assert it contains every variable the
+harness supplies from the workflow side (`WRANGLER_ENV`, `API_WORKER`, `WWW_WORKER`,
+`API_VERSION_ID`, `WWW_VERSION_ID`, `WWW_URL`, `EXPECT_BUILD`, `DEPLOY_LABEL`,
+`DEPLOY_MESSAGE`, `CLOUDFLARE_ZERO_CLIENT_ID`, `CLOUDFLARE_ZERO_CLIENT_SECRET`).
+
+#### 2. Two docs still say every deploy job conditions on its direct `needs`
+
+`.claude/rules/deployment.md:71-74`, `docs/deployment.md:211-213`
+
+Both state that each job below a skippable one uses
+`if: ${{ !cancelled() && needs.<job>.result == 'success' }}`. `deploy / build` has no `needs`
+and uses `if: ${{ !failure() && !cancelled() }}` on purpose: a skipped `ci` in the caller would
+otherwise skip it (the recipe's observed behaviour, stated in the workflow's comment). The rule
+file steers future edits, so someone "fixing" `build` to match it would get an invalid `needs`.
+Fix: add that a called workflow's root job, having no `needs`, uses
+`!failure() && !cancelled()` and leaves the decision to the caller's `deploy` job.
+
+### Nits
+
+- The two upload steps repeat the same eight lines that read and validate the version id and
+  Worker name. An action for two call sites would be more indirection than it saves; keep.
+- The staging and production verify steps share the `fetch`/`status` helpers and the form
+  retry loop. That duplication existed across the two files before and is moved, not added.
+
+### Native-first audit
+
+| Custom piece | Built-in checked (where) | Verdict |
+| --- | --- | --- |
+| `deploy-workers.yml` | GitHub reusable workflow (`workflow_call`), which it is | **Keep** |
+| Secrets passed by name, each `required` | `secrets: inherit` (GitHub reuse docs) | **Keep**: `inherit` hides which secrets the deploy reads and makes a missing one arrive empty with no error |
+| `bounded` (`timeout 15`) and `retry` in `go-live.sh` | wrangler request timeout (none in 4.176.0's CLI options); step `timeout-minutes` (per step, not per call) | **Keep**: nothing bounds one wrangler call |
+| Exact-pair state machine in `unstage_one` | `wrangler rollback` (rolls back the whole deployment, no pair check) | **Keep**: must not undo a later deploy or rollback |
+| Worker names from wrangler's output file | hand-typed names | **Replaced** in this PR (wrangler's own `worker_name`) |
+| `promote_one` confirm read | `versions deploy` exit status only | **Keep**: a 0% leftover or a concurrent change is invisible to the exit status |
+
+### Upgrade opportunities
+
+None beyond what the PR adopts (`triggers deploy --show-diff`, available in the pinned 4.176.0).
+
+### Checked and correct
+
+- Per-environment equivalence of build, upload and go-live with the old copies, step by step;
+  the five intentional differences are listed in the PR body.
+- No `${{ }}` inside any `run:` script of `deploy-workers.yml`; event and input text goes
+  through `env:`.
+- Concurrency: no workflow-level group in the called workflow; go-live's group evaluates to
+  `go-live-staging-<caller ref>` / `go-live-production`, still equal to `rollback.yml`'s.
+- Token scoping: `CLOUDFLARE_API_TOKEN` only on the upload steps and the stage, promote and
+  restore steps; never in `build`.
+- `triggers deploy` runs only in `promote_one`, after the verify step; the stage writes
+  `api_live`/`www_live` before its first `versions deploy`; restore runs on any failure and
+  handles a failed or cancelled promote per Worker.
+- Clean-up bound: 2 calls x (15 + 2 + 15) s per Worker, 128 s for both, inside 285 s; the hang
+  test finishes in about 2 s.
+- Audit: same command as CI (`bun audit --audit-level=high`, no `--ignore`), before the build,
+  skipped on a redeploy via `audit: ${{ inputs.action == 'create' }}`; local run reports no
+  vulnerabilities.
+- Re-running a single called job: GitHub re-runs the chosen job and its dependants and keeps
+  the others' outputs (re-run docs), so `deploy / go-live` re-runs reuse `build_id` and the
+  upload's versions as before.
