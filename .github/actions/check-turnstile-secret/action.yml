@@ -1,0 +1,13 @@
+name: Check the Turnstile secret is live
+description: >-
+  Stops a deploy before anything is uploaded when Cloudflare rejects a Turnstile secret,
+  so a dead or mistyped secret cannot ship a contact form that refuses every visitor.
+
+# The caller puts the secrets only in this step's env:, with SECRET_NAMES (space-separated)
+# and DEPLOY_ENV. It cannot catch another widget's live secret. Tests: probe.test.sh.
+runs:
+  using: composite
+  steps:
+    - name: Check the Turnstile secret is live
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/probe.sh"
