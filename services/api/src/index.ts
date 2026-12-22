@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { cors } from "hono/cors";
-import { createFactory, createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 import { html } from "hono/html";
 import { methodNotAllowed } from "hono/method-not-allowed";
 import { validator } from "hono/validator";
@@ -307,7 +307,7 @@ const RATE_LIMIT_PERIOD_SECONDS = 60;
 // through it, so a client cannot choose its own key. Without an IP there is no
 // key (a constant would pool every such caller), and a limiter outage must not
 // take the form down: both skip the limit.
-const rateLimited = createMiddleware<Env>(async (c, next) => {
+const rateLimited = defineMiddleware<Env>(async (c, next) => {
   const ip = c.req.header("CF-Connecting-IP");
   const limiter = c.env.CONTACT_RATE_LIMIT;
   if (ip && limiter) {
@@ -377,82 +377,78 @@ const contactForm = validator("json", (value, c) => {
   return data;
 });
 
-const factory = createFactory<Env>();
-
-// Contact form submission, registered at both paths below.
-const contact = factory.createHandlers(rateLimited, bodyCap, contactForm, async (c) => {
-  // Without these the Worker cannot send anything. 503 rather than a 500 from
-  // deep inside Resend: this is a deployment that was never configured, not a
-  // request that went wrong.
-  if (!c.env.RESEND_API_KEY || !c.env.TO_EMAIL || !c.env.FROM_EMAIL) {
-    return c.json({ error: "Contact form is not configured on this deployment." }, 503);
-  }
-
-  const data = c.req.valid("json");
-
-  // Verify Turnstile token, when the bot gate is configured at all.
-  if (c.env.TURNSTILE_SECRET_KEY) {
-    const clientIP = c.req.header("CF-Connecting-IP") || null;
-    const outcome = await verifyTurnstile(
-      data.turnstileToken,
-      c.env.TURNSTILE_SECRET_KEY,
-      clientIP,
-      new URL(c.env.ALLOWED_ORIGIN).hostname,
-    );
-
-    if (outcome === "expired") {
-      return c.json({ error: "The captcha expired. Please complete it again." }, 400);
-    }
-    if (outcome === "rejected") {
-      return c.json({ error: "Captcha verification failed. Please try again." }, 400);
-    }
-  }
-
-  const name = oneLine(data.name);
-  const subject = data.subject ? oneLine(data.subject) : null;
-
-  // Build email content
-  const htmlContent = await buildHtmlContent(name, data.email, subject, data.message);
-  const textContent = buildTextContent(data.name, data.email, data.subject, data.message);
-
-  // Send email via Resend
-  const resend = new Resend(c.env.RESEND_API_KEY);
-
-  const emailSubject = subject ? `Contact: ${subject}` : `Contact from ${name}`;
-
-  const email = {
-    from: `Serge Gatezh Blog <${c.env.FROM_EMAIL}>`,
-    to: c.env.TO_EMAIL,
-    replyTo: data.email,
-    subject: emailSubject,
-    html: String(htmlContent),
-    text: textContent,
-  };
-
-  // A hash of exactly what is sent: a resend after a lost reply replays the
-  // first answer instead of delivering twice (Resend keeps a key 24 h), and a
-  // corrected resend gets a new key rather than a 409 for a changed payload.
-  const idempotencyKey = `contact/${await sha256Hex(JSON.stringify(email))}`;
-
-  const { data: emailData, error } = await resend.emails.send(email, { idempotencyKey });
-
-  if (error) {
-    console.error("Resend error:", error);
-    return c.json({ error: "Failed to send message. Please try again later." }, 502);
-  }
-
-  return c.json({
-    success: true,
-    message: "Thank you! Your message has been sent successfully.",
-    id: emailData?.id,
-  });
-});
-
 // The site posts to /api/contact, which its Worker forwards here unchanged
 // through a service binding (services/www/worker/index.ts). POST / stays for
 // pages loaded before that release, until api.gatezh.com is detached.
-app.post("/api/contact", ...contact);
-app.post("/", ...contact);
+for (const path of ["/api/contact", "/"]) {
+  app.post(path, rateLimited, bodyCap, contactForm, async (c) => {
+    // Without these the Worker cannot send anything. 503 rather than a 500 from
+    // deep inside Resend: this is a deployment that was never configured, not a
+    // request that went wrong.
+    if (!c.env.RESEND_API_KEY || !c.env.TO_EMAIL || !c.env.FROM_EMAIL) {
+      return c.json({ error: "Contact form is not configured on this deployment." }, 503);
+    }
+
+    const data = c.req.valid("json");
+
+    // Verify Turnstile token, when the bot gate is configured at all.
+    if (c.env.TURNSTILE_SECRET_KEY) {
+      const clientIP = c.req.header("CF-Connecting-IP") || null;
+      const outcome = await verifyTurnstile(
+        data.turnstileToken,
+        c.env.TURNSTILE_SECRET_KEY,
+        clientIP,
+        new URL(c.env.ALLOWED_ORIGIN).hostname,
+      );
+
+      if (outcome === "expired") {
+        return c.json({ error: "The captcha expired. Please complete it again." }, 400);
+      }
+      if (outcome === "rejected") {
+        return c.json({ error: "Captcha verification failed. Please try again." }, 400);
+      }
+    }
+
+    const name = oneLine(data.name);
+    const subject = data.subject ? oneLine(data.subject) : null;
+
+    // Build email content
+    const htmlContent = await buildHtmlContent(name, data.email, subject, data.message);
+    const textContent = buildTextContent(data.name, data.email, data.subject, data.message);
+
+    // Send email via Resend
+    const resend = new Resend(c.env.RESEND_API_KEY);
+
+    const emailSubject = subject ? `Contact: ${subject}` : `Contact from ${name}`;
+
+    const email = {
+      from: `Serge Gatezh Blog <${c.env.FROM_EMAIL}>`,
+      to: c.env.TO_EMAIL,
+      replyTo: data.email,
+      subject: emailSubject,
+      html: String(htmlContent),
+      text: textContent,
+    };
+
+    // A hash of exactly what is sent: a resend after a lost reply replays the
+    // first answer instead of delivering twice (Resend keeps a key 24 h), and a
+    // corrected resend gets a new key rather than a 409 for a changed payload.
+    const idempotencyKey = `contact/${await sha256Hex(JSON.stringify(email))}`;
+
+    const { data: emailData, error } = await resend.emails.send(email, { idempotencyKey });
+
+    if (error) {
+      console.error("Resend error:", error);
+      return c.json({ error: "Failed to send message. Please try again later." }, 502);
+    }
+
+    return c.json({
+      success: true,
+      message: "Thank you! Your message has been sent successfully.",
+      id: emailData?.id,
+    });
+  });
+}
 
 // Errors nothing above handled: the validator's 400 for malformed JSON, the
 // 502 for an unreachable siteverify, or an unexpected throw. Every error body

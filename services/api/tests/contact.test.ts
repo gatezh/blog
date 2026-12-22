@@ -266,6 +266,21 @@ describe("upstream failures", () => {
     expect(JSON.stringify(await res.json())).not.toContain("secret detail");
   });
 
+  test("a thrown non-Error reaches onError and gets the app's own 500 body", async () => {
+    const env = {
+      ...ENV,
+      get FROM_EMAIL(): string {
+        throw "secret detail";
+      },
+    };
+
+    const res = await app.request("/", request(VALID), env);
+    expect(res.status).toBe(500);
+    expect<unknown>(await res.json()).toEqual({
+      error: "An unexpected error occurred. Please try again.",
+    });
+  });
+
   test("a Resend failure is a JSON 502 that leaks nothing", async () => {
     intercept("api.resend.com", () => {
       throw new TypeError("network down");
