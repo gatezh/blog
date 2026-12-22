@@ -157,6 +157,46 @@ fi
 exit 0
 `;
 
+// For verify: the edge per $STATE/site.json, keyed "<METHOD> <url>" (HEAD falls
+// back to GET, else 404). An entry with a "sequence" answers its nth request
+// with the nth item, then the last. Logs to requests.log; fails on an unknown
+// flag, so verify can't rely on curl behaviour it skips.
+const SITE_CURL = `#!/usr/bin/env bash
+headers=(); url=""; method=GET; out=""; write=""; show_headers=0; fail=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -H) if [[ "$2" == @* ]]; then while IFS= read -r l; do headers+=("$l"); done < "\${2#@}"; else headers+=("$2"); fi; shift 2 ;;
+    -X) method="$2"; shift 2 ;;
+    -o) out="$2"; shift 2 ;;
+    -w) write="$2"; shift 2 ;;
+    -I) method=HEAD; show_headers=1; shift ;;
+    -f) fail=1; shift ;;
+    -s | --retry-all-errors) shift ;;
+    -A | --max-time | --retry | --retry-delay | --data) shift 2 ;;
+    -*) echo "unexpected curl flag: $1" >&2; exit 2 ;;
+    *) url="$1"; shift ;;
+  esac
+done
+{ echo "$method $url"; printf '  %s\\n' "\${headers[@]}"; } >> "$STATE/requests.log"
+n=$(grep -scxF "$method $url" "$STATE/keys.log" || true)
+echo "$method $url" >> "$STATE/keys.log"
+entry=$(jq -c --arg k "$method $url" --arg g "GET $url" --argjson n "\${n:-0}" \\
+  '(.[$k] // (if ($k | startswith("HEAD ")) then .[$g] else null end) // {status: 404})
+   | if .sequence then .sequence[[$n, (.sequence | length) - 1] | min] else . end' "$STATE/site.json")
+code=$(jq -r .status <<< "$entry")
+[ "$fail" = 1 ] && [ "$code" -ge 400 ] && exit 22
+if [ "$show_headers" = 1 ]; then
+  printf 'HTTP/2 %s\\r\\n' "$code"
+  jq -r '.headers // [] | .[] | . + "\\r"' <<< "$entry"
+  printf '\\r\\n'
+fi
+[ "$method" = HEAD ] || [ "$out" = /dev/null ] || jq -j '.body // ""' <<< "$entry"
+[ -z "$write" ] || printf '%b' "\${write//%\\{http_code\\}/$code}"
+exit 0
+`;
+
+type Entry = { status: number; headers?: string[]; body?: string; sequence?: Entry[] };
+
 const SLEEP = `#!/usr/bin/env bash
 echo 1 >> "$STATE/sleeps"
 `;
@@ -183,7 +223,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function harness(workflow: string, overrides: Record<string, string> = {}): Harness {
+function harness(workflow: string, overrides: Record<string, string> = {}, curl = CURL): Harness {
   const state = join(dir, "state");
   const bin = join(dir, "bin");
   const workspace = join(dir, "workspace");
@@ -193,7 +233,7 @@ function harness(workflow: string, overrides: Record<string, string> = {}): Harn
   for (const d of [state, bin, workspace, temp]) mkdirSync(d, { recursive: true });
   for (const [name, body] of [
     ["bunx", BUNX],
-    ["curl", CURL],
+    ["curl", curl],
     ["sleep", SLEEP],
   ]) {
     writeFileSync(join(bin, name), body);
@@ -674,6 +714,114 @@ for (const [workflow, envArg] of [
         `${envArg.replace("--env", "-f environment")} -f worker=www -f version_id=www-old `,
       );
       expect(h.summary()).not.toContain("worker=api");
+    });
+
+    describe("verify", () => {
+      const { environment, url: www } = callerInputs(workflow);
+      const staging = environment === "staging";
+      const OVERRIDE = "Cloudflare-Workers-Version-Overrides: test-override";
+      const RUN_ID = "123";
+      const noindex = ["x-robots-tag: noindex"];
+
+      // An edge that passes every check.
+      function goodSite(): Record<string, Entry> {
+        return {
+          [`GET ${www}/`]: {
+            status: 200,
+            headers: [
+              ...(staging ? noindex : []),
+              "x-content-type-options: nosniff",
+              "content-security-policy: default-src 'self'; frame-ancestors 'none'",
+              "strict-transport-security: max-age=31536000",
+            ],
+            body: `<meta name="build-id" content="${NEW_BUILD}">`,
+          },
+          [`POST ${www}/api/contact`]: {
+            status: 400,
+            body: JSON.stringify({ error: "Missing required fields" }),
+          },
+          ...Object.fromEntries(
+            ["/llms.txt", "/llms-full.txt", "/index.md", "/about/index.md"].map((path) => [
+              `GET ${www}${path}`,
+              { status: 200, headers: noindex },
+            ]),
+          ),
+          ...Object.fromEntries(
+            ["/tags/", "/categories/"].map((path) => [
+              `GET ${www}${path}`,
+              { status: 200, body: '<meta name="robots" content="noindex, follow">' },
+            ]),
+          ),
+          [`GET ${www}/sitemap.xml`]: { status: 200, body: `<loc>${www}/posts/a/</loc>` },
+          [`GET ${www}/robots.txt`]: {
+            status: 200,
+            body: "User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n",
+          },
+          [`GET http://${www.replace("https://", "")}/`]: { status: 301 },
+        };
+      }
+
+      // Runs verify against goodSite with `change` applied, through a headers
+      // file as wait writes it.
+      function verify(change: (site: Record<string, Entry>) => void = () => {}) {
+        const h = harness(workflow, {}, SITE_CURL);
+        const site = goodSite();
+        change(site);
+        writeFileSync(join(h.state, "site.json"), JSON.stringify(site));
+        const headers = join(h.state, "headers");
+        writeFileSync(headers, `${OVERRIDE}\n`);
+        return { ...h.run("verify", { HEADERS: headers, GITHUB_RUN_ID: RUN_ID }), h };
+      }
+
+      test("passes an edge that keeps every promise, sending the override with every request", () => {
+        const { code, out, h } = verify();
+
+        expect(out).not.toContain("::error::");
+        expect(code).toBe(0);
+        expect(out).toContain("The staged versions passed every check.");
+        expect(sleeps(h)).toBe(0);
+        const requests = h.read("requests.log").split(/\n(?=\S)/);
+        for (const r of requests) expect(r).toContain(`  ${OVERRIDE}`);
+      });
+
+      test(`fails a home page that is ${staging ? "indexable" : "noindex"}`, () => {
+        const { code, out } = verify((site) => {
+          const home = site[`GET ${www}/`];
+          home.headers = staging
+            ? home.headers?.filter((x) => !noindex.includes(x))
+            : [...(home.headers ?? []), ...noindex];
+        });
+
+        expect(code).toBe(1);
+        expect(out).toContain(staging ? "is missing X-Robots-Tag: noindex" : "sends X-Robots-Tag");
+      });
+
+      // uxcringe.com run 51019078293: wait passed, then the next read of / got the live version.
+      test("retries each check whose read lands on the live version right after wait", () => {
+        const { code, out, h } = verify((site) => {
+          const home = site[`GET ${www}/`];
+          const old = `<meta name="build-id" content="${OLD_BUILD}">`;
+          site[`GET ${www}/`] = { ...home, sequence: [{ ...home, body: old }, home] };
+          const llms = site[`GET ${www}/llms.txt`];
+          site[`GET ${www}/llms.txt`] = { ...llms, sequence: [{ status: 200 }, llms] };
+        });
+
+        expect(out).not.toContain("::error::");
+        expect(code).toBe(0);
+        expect(sleeps(h)).toBe(2);
+      });
+
+      test("failing checks share one budget of 12 retries, then each reports", () => {
+        const { code, out, h } = verify((site) => {
+          site[`GET ${www}/`].body = `<meta name="build-id" content="${OLD_BUILD}">`;
+          site[`GET ${www}/no-such-page-${RUN_ID}/`] = { status: 200 };
+        });
+
+        expect(code).toBe(1);
+        expect(sleeps(h)).toBe(12);
+        expect(out).toContain(`::error::www serves build '${OLD_BUILD}', not ${NEW_BUILD}`);
+        expect(out).toContain("::error::an unknown path returned 200, expected 404");
+      });
     });
   });
 }

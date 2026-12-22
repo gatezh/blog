@@ -98,7 +98,7 @@ curl -sI localhost:8799/posts/<slug>/index.md
 curl -s localhost:8799/posts/<slug>/ | grep -o '<link rel=alternate type=text/markdown[^>]*>'
 ```
 
-The verify step in `go-live` (`.github/workflows/release.yml`) asserts the same
+go-live's `verify` (`.github/actions/go-live/go-live.sh`) asserts the same
 invariants against production, on the new version before it is promoted.
 
 ## Future: Hugo native llms.txt
