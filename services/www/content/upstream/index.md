@@ -16,6 +16,21 @@ keywords: [open-source, upstream, cloudflare, bun, playwright, better-auth, devc
 # one (scripts/upstream-sync.ts); to reach further back, add the older entry
 # by hand.
 upstream:
+  - project: cloudflare/cloudflare-docs
+    kind: pr
+    number: 36581
+    title: "[Workers] Service bindings: say when request.cf reaches the target Worker"
+    filed: 2026-12-17
+    state: open
+    note: ""
+  - project: cloudflare/cloudflare-docs
+    kind: pr
+    number: 36576
+    title: "[Email Service] Document that a send_email binding deploys without an Email Sending permission; list Email Sending in API token permissions"
+    filed: 2026-12-17
+    state: merged
+    closed: 2026-12-17
+    note: ""
   - project: umputun/agterm
     kind: issue
     number: 915
