@@ -16,6 +16,29 @@ keywords: [open-source, upstream, cloudflare, bun, playwright, better-auth, devc
 # one (scripts/upstream-sync.ts); to reach further back, add the older entry
 # by hand.
 upstream:
+  - project: cloudflare/cloudflare-docs
+    kind: pr
+    number: 36581
+    title: "[Workers] Service bindings: say when request.cf reaches the target Worker"
+    filed: 2026-12-17
+    state: open
+    note: "The service bindings page didn't say whether the called Worker gets the visitor's `request.cf`. Nine ways of forwarding a request, tested: `cf` survives unless the new request copies only the headers, and whatever the caller passes arrives unchecked."
+  - project: cloudflare/cloudflare-docs
+    kind: pr
+    number: 36576
+    title: "[Email Service] Document that a send_email binding deploys without an Email Sending permission; list Email Sending in API token permissions"
+    filed: 2026-12-17
+    state: merged
+    closed: 2026-12-17
+    note: "The docs didn't say whether deploying a Worker with a `send_email` binding needs an Email Sending token permission, and the permissions reference didn't list Email Sending at all. Tested: it deploys without one, and the PR adds both facts."
+  - project: umputun/agterm
+    kind: issue
+    number: 1042
+    title: "Live sessions: one slow zmx daemon still wipes every pane's captured command at quit (follow-up to #915)"
+    filed: 2026-11-17
+    state: fixed
+    closed: 2026-11-17
+    note: "A follow-up to #915: zmx checks its daemons one at a time, up to 1 s each, so one slow daemon at logout still ran the listing past agterm's longer limit and erased every pane's saved command."
   - project: umputun/agterm
     kind: issue
     number: 915
